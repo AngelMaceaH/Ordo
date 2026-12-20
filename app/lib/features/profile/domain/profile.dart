@@ -1,5 +1,9 @@
 import 'package:meta/meta.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
+
+export 'package:ordo/features/finance/domain/entities/account.dart'
+    show AccountKind;
 
 @immutable
 final class Profile {
@@ -15,8 +19,6 @@ final class Profile {
   final Currency defaultCurrency;
   final bool onboarded;
 }
-
-enum AccountKind { cash, debit, credit, savings }
 
 final class ProfileFailure implements Exception {
   const ProfileFailure(this.message, [this.cause]);

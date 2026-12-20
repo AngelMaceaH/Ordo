@@ -1,0 +1,116 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+
+part 'app_database.g.dart';
+
+/// Local mirror of `public.transactions` plus sync bookkeeping.
+/// Enum-like columns keep the server's vocabulary (e.g. `pending_review`).
+@DataClassName('TransactionRow')
+class LocalTransactions extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get accountId => text().nullable()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get direction => text()();
+  IntColumn get amountMinor => integer()();
+  TextColumn get currency => text()();
+  TextColumn get merchant => text().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+  TextColumn get source => text()();
+  TextColumn get status => text()();
+  TextColumn get externalRef => text().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
+  /// True while the row has local changes not yet accepted by the server.
+  BoolColumn get dirty => boolean().withDefault(const Constant(false))();
+
+  /// Bumped on every local write; guards against clearing [dirty] for an edit
+  /// made while a push was in flight.
+  DateTimeColumn get localUpdatedAt => dateTime()();
+
+  /// Set when the server permanently rejected the row; it is not retried until
+  /// edited again.
+  TextColumn get syncError => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('AccountRow')
+class LocalAccounts extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get name => text()();
+  TextColumn get kind => text()();
+  TextColumn get currency => text()();
+  TextColumn get cardLast4 => text().nullable()();
+  DateTimeColumn get archivedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('UserStatsRow')
+class LocalUserStats extends Table {
+  TextColumn get userId => text()();
+  IntColumn get totalXp => integer()();
+  IntColumn get currentStreak => integer()();
+  IntColumn get longestStreak => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {userId};
+}
+
+/// Last server `updated_at` pulled per entity.
+@DataClassName('SyncCursorRow')
+class SyncCursors extends Table {
+  TextColumn get entity => text()();
+  TextColumn get cursor => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entity};
+}
+
+@DriftDatabase(
+  tables: [LocalTransactions, LocalAccounts, LocalUserStats, SyncCursors],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// One database file per user, so data never mixes on a shared device.
+  /// Stored in the app support directory (not the user's Documents folder).
+  factory AppDatabase.forUser(String userId) => AppDatabase(
+    driftDatabase(
+      name: 'ordo_$userId',
+      native: const DriftNativeOptions(
+        databaseDirectory: getApplicationSupportDirectory,
+      ),
+    ),
+  );
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await m.createIndex(
+        Index(
+          'local_transactions_occurred_idx',
+          'CREATE INDEX local_transactions_occurred_idx '
+              'ON local_transactions (occurred_at DESC)',
+        ),
+      );
+      await m.createIndex(
+        Index(
+          'local_transactions_dirty_idx',
+          'CREATE INDEX local_transactions_dirty_idx '
+              'ON local_transactions (dirty) WHERE dirty = 1',
+        ),
+      );
+    },
+  );
+}

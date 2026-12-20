@@ -1,0 +1,31 @@
+/// Server side of the sync protocol. Rows use the Postgres column names.
+abstract interface class SyncRemote {
+  /// Upserts by `id`. Throws [SyncRejected] when the server refuses the data
+  /// itself (constraint / validation), or any other exception for transient
+  /// failures (network, auth) that should be retried later.
+  Future<void> upsertTransactions(List<Map<String, Object?>> rows);
+
+  /// Rows with `updated_at > since` (all rows when null), oldest first.
+  Future<List<Map<String, dynamic>>> transactionsChangedSince(
+    String? since, {
+    required int limit,
+  });
+
+  Future<List<Map<String, dynamic>>> accountsChangedSince(
+    String? since, {
+    required int limit,
+  });
+
+  /// The signed-in user's `user_stats` row, if any.
+  Future<Map<String, dynamic>?> userStats();
+}
+
+/// The server permanently rejected the payload; retrying will not help.
+final class SyncRejected implements Exception {
+  const SyncRejected(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'SyncRejected($message)';
+}
