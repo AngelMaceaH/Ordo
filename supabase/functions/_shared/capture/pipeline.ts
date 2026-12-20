@@ -1,5 +1,5 @@
 import { extractAlias } from "./alias.ts";
-import { parsersFor } from "./parsers/registry.ts";
+import { institutionFor, parsersFor } from "./parsers/registry.ts";
 import { emailAddress, htmlToText, normalizeText } from "./text.ts";
 import {
   type EmailParser,
@@ -35,7 +35,17 @@ export interface CaptureStore {
   userIdForAlias(alias: string): Promise<string | null>;
   /** True if this provider message was already processed. */
   alreadyProcessed(providerMessageId: string): Promise<boolean>;
-  accountIdForCard(userId: string, last4: string): Promise<string | null>;
+  /**
+   * The user's account for this movement: by last-4 digits (preferring the
+   * sending institution when several match), or, without digits, the only
+   * debit, credit or savings account at that institution.
+   */
+  accountFor(
+    userId: string,
+    hint: { last4: string | null; institution: string | null },
+  ): Promise<string | null>;
+  /** The user's own Kash users (lowercase, without "#"). */
+  kashHandles(userId: string): Promise<string[]>;
   /** Inserts a pending_review transaction; returns its id (existing on conflict). */
   insertTransaction(tx: NewCapturedTransaction, accountId: string | null): Promise<string>;
   saveCapture(record: CaptureRecord, transactionId: string | null): Promise<void>;
@@ -111,9 +121,19 @@ export async function processEmail(
       }
       if (!parsed || !isValid(parsed)) continue;
 
-      const accountId = parsed.cardLast4
-        ? await store.accountIdForCard(userId, parsed.cardLast4)
-        : null;
+      const skip = await kashSkip(parser.name, parsed, () => store.kashHandles(userId));
+      if (skip) {
+        await store.saveCapture(
+          { ...record, status: "ignored", parser: parser.name, error: skip },
+          null,
+        );
+        return { status: "ignored" };
+      }
+
+      const accountId = await store.accountFor(userId, {
+        last4: parsed.cardLast4,
+        institution: parsed.institution ?? institutionFor(sender),
+      });
       const transactionId = await store.insertTransaction(
         { ...parsed, userId, externalRef: email.providerMessageId },
         accountId,
@@ -128,6 +148,28 @@ export async function processEmail(
     await store.saveCapture({ ...record, status: "failed", error: message.slice(0, 1000) }, null);
     return { status: "failed" };
   }
+}
+
+/**
+ * Kash's receipt is the record of a Kash transfer: it names the recipient,
+ * which tells an own-account move from a payment to someone else. The paying
+ * bank's notice of the same charge ("KASH ...") is therefore ignored.
+ */
+async function kashSkip(
+  parserName: string,
+  parsed: ParsedTransaction,
+  ownHandles: () => Promise<string[]>,
+): Promise<string | null> {
+  if (parserName !== "kash") {
+    return /\bkash\b/i.test(parsed.merchant ?? "")
+      ? "Cargo de Kash: se registra con el recibo de Kash"
+      : null;
+  }
+  const to = parsed.kashRecipient;
+  if (to && (await ownHandles()).includes(to)) {
+    return `Kash: transferencia entre tus cuentas (#${to})`;
+  }
+  return null;
 }
 
 function isValid(p: ParsedTransaction): boolean {

@@ -12,7 +12,9 @@ final class SupabaseSyncRemote implements SyncRemote {
       'deleted_at, updated_at';
 
   static const _accountColumns =
-      'id, user_id, name, kind, currency, card_last4, archived_at, updated_at';
+      'id, user_id, name, kind, currency, institution, match_last4, '
+      'loan_installment_minor, payment_day, pay_from_account_id, archived_at, '
+      'updated_at';
 
   @override
   Future<void> upsertTransactions(List<Map<String, Object?>> rows) async {

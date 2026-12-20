@@ -6,6 +6,7 @@ import 'package:ordo/core/data/local/local_repositories.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 
 const _user = 'u1';
@@ -247,7 +248,25 @@ void main() {
             'name': 'Efectivo',
             'kind': 'cash',
             'currency': 'HNL',
-            'card_last4': null,
+            'institution': null,
+            'match_last4': <String>[],
+            'loan_installment_minor': null,
+            'payment_day': null,
+            'pay_from_account_id': null,
+            'archived_at': null,
+            'updated_at': '2026-12-20T10:00:00+00:00',
+          },
+          {
+            'id': 'a2',
+            'user_id': _user,
+            'name': 'Préstamo',
+            'kind': 'loan',
+            'currency': 'HNL',
+            'institution': 'ELGA',
+            'match_last4': ['1234', '5678'],
+            'loan_installment_minor': 250000,
+            'payment_day': 20,
+            'pay_from_account_id': 'a1',
             'archived_at': null,
             'updated_at': '2026-12-20T10:00:00+00:00',
           },
@@ -264,7 +283,14 @@ void main() {
       expect(stats.totalXp, 120);
       expect(stats.progress.level, 2);
       final accounts = await LocalAccountRepository(db).watchActive().first;
-      expect(accounts.single.name, 'Efectivo');
+      expect(accounts.map((a) => a.name), ['Efectivo', 'Préstamo']);
+      final loan = accounts.last;
+      expect(loan.kind, AccountKind.loan);
+      expect(loan.institution, 'ELGA');
+      expect(loan.matchLast4, ['1234', '5678']);
+      expect(loan.loanInstallment, const Money(250000, Currency.hnl));
+      expect(loan.paymentDay, 20);
+      expect(loan.payFromAccountId, 'a1');
     });
   });
 
@@ -272,7 +298,10 @@ void main() {
     remote.serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')];
     await engine.sync();
 
-    expect((await repo.watchPendingReview().first).single.id, 's1');
+    final pending = (await repo.watchPendingReview().first).single;
+    expect(pending.id, 's1');
+    expect(pending.occurredAt.isUtc, isFalse);
+    expect(pending.occurredAt.toUtc(), DateTime.utc(2026, 12, 1, 10));
     expect(await repo.watchRecent().first, isEmpty);
 
     await repo.confirm('s1');

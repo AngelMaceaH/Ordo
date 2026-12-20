@@ -23,6 +23,13 @@ export interface ParsedTransaction {
   merchant: string | null;
   occurredAt: Date;
   cardLast4: string | null;
+  /**
+   * Bank that holds the card, when the email comes from someone else (Kash
+   * names the paying bank). Defaults to the sender's institution.
+   */
+  institution?: string;
+  /** Kash user that received the money, without "#", lowercase. */
+  kashRecipient?: string;
 }
 
 export interface ParseContext {

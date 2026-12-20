@@ -33,16 +33,44 @@ export class SupabaseCaptureStore implements CaptureStore {
     return (count ?? 0) > 0;
   }
 
-  async accountIdForCard(userId: string, last4: string): Promise<string | null> {
+  async accountFor(
+    userId: string,
+    hint: { last4: string | null; institution: string | null },
+  ): Promise<string | null> {
+    if (hint.last4) {
+      const { data, error } = await this.db
+        .from("accounts")
+        .select("id, institution")
+        .eq("user_id", userId)
+        .contains("match_last4", [hint.last4])
+        .is("archived_at", null);
+      if (error) throw error;
+      const rows = data ?? [];
+      const sameBank = rows.filter((r) => sameInstitution(r.institution, hint.institution));
+      const match = (sameBank[0] ?? rows[0])?.id;
+      if (match) return match;
+      // Unknown digits (e.g. a card not registered yet): fall back to the bank.
+    }
+    if (!hint.institution) return null;
     const { data, error } = await this.db
       .from("accounts")
-      .select("id")
+      .select("id, institution")
       .eq("user_id", userId)
-      .eq("card_last4", last4)
-      .is("archived_at", null)
-      .limit(1);
+      .in("kind", ["debit", "credit", "savings"])
+      .is("archived_at", null);
     if (error) throw error;
-    return data?.[0]?.id ?? null;
+    const atBank = (data ?? []).filter((r) => sameInstitution(r.institution, hint.institution));
+    return atBank.length === 1 ? atBank[0].id : null;
+  }
+
+  async kashHandles(userId: string): Promise<string[]> {
+    const { data, error } = await this.db
+      .from("profiles")
+      .select("kash_handles")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    return (data?.kash_handles as string[] | undefined) ?? [];
   }
 
   async insertTransaction(tx: NewCapturedTransaction, accountId: string | null): Promise<string> {
@@ -115,4 +143,10 @@ export async function setState(db: SupabaseClient, key: string, value: string): 
     updated_at: new Date().toISOString(),
   });
   if (error) throw error;
+}
+
+function sameInstitution(a: string | null, b: string | null): boolean {
+  if (!a || !b) return false;
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return norm(a) === norm(b);
 }

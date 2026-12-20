@@ -1,6 +1,7 @@
 // Run: npx deno test supabase/functions/_shared/capture
 import { assertEquals } from "jsr:@std/assert@1";
 import * as F from "./fixtures/banks.ts";
+import { originalSender } from "./pipeline.ts";
 import { parsersFor } from "./parsers/registry.ts";
 import { amountOf, field } from "./parsers/util.ts";
 import { emailAddress, htmlToText, normalizeText } from "./text.ts";
@@ -35,6 +36,28 @@ Deno.test("BAC: card purchase with header/value row layout", async () => {
       occurredAt: new Date("2026-12-20T00:43:59Z"),
       cardLast4: "1111",
     },
+  });
+});
+
+Deno.test("BAC: real forwarded plain-text notice", async () => {
+  const f = F.BAC_PURCHASE_FORWARDED_TEXT;
+  const body = normalizeText(f.text);
+  const ctx = {
+    sender: originalSender(f.from, body),
+    subject: f.subject,
+    body,
+    receivedAt: RECEIVED,
+    utcOffsetMinutes: -360,
+  };
+  assertEquals(ctx.sender, "notificacion_hn@baccredomatic.com");
+  const [bac] = parsersFor(ctx.sender);
+  assertEquals(await bac.parse(ctx), {
+    direction: "expense",
+    amountMinor: 10600,
+    currency: "HNL",
+    merchant: "PULPERIA EJEMPLO",
+    occurredAt: new Date("2026-12-20T00:43:59Z"),
+    cardLast4: "1111",
   });
 });
 
@@ -78,10 +101,32 @@ Deno.test("ELGA: purchase receipt", async () => {
   });
 });
 
-Deno.test("Kash receipts are skipped to avoid double counting", async () => {
+Deno.test("Kash: receipt names recipient, paying card and bank", async () => {
   assertEquals(await run(F.KASH_TRANSFER), {
     parser: "kash",
-    result: { skip: "Kash: el banco de origen ya notifica este movimiento" },
+    result: {
+      direction: "expense",
+      amountMinor: 600000,
+      currency: "HNL",
+      merchant: "Kash a Usuario Ejemplo",
+      occurredAt: new Date("2026-12-20T15:54:00Z"),
+      cardLast4: "6219",
+      institution: "ELGA",
+      kashRecipient: "usuario2",
+    },
+  });
+  assertEquals(await run(F.KASH_TO_OTHER), {
+    parser: "kash",
+    result: {
+      direction: "expense",
+      amountMinor: 24000,
+      currency: "HNL",
+      merchant: "Kash a Hermana Ejemplo",
+      occurredAt: new Date("2026-10-17T02:37:00Z"),
+      cardLast4: "5030",
+      institution: "BAC",
+      kashRecipient: "hermana",
+    },
   });
 });
 

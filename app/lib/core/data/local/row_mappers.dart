@@ -32,7 +32,8 @@ extension TransactionRowMapper on TransactionRow {
     userId: userId,
     direction: Wire.parseDirection(direction),
     amount: Money(amountMinor, Currency.fromCode(currency)),
-    occurredAt: occurredAt,
+    // Rows pulled from the server carry UTC; the UI works in local time.
+    occurredAt: occurredAt.toLocal(),
     source: Wire.parseSource(source),
     status: Wire.parseStatus(status),
     accountId: accountId,
@@ -49,6 +50,12 @@ extension AccountRowMapper on AccountRow {
     name: name,
     kind: Wire.parseAccountKind(kind),
     currency: Currency.fromCode(currency),
-    cardLast4: cardLast4,
+    institution: institution,
+    matchLast4: matchLast4.isEmpty ? const [] : matchLast4.split(','),
+    loanInstallment: loanInstallmentMinor == null
+        ? null
+        : Money(loanInstallmentMinor!, Currency.fromCode(currency)),
+    paymentDay: paymentDay,
+    payFromAccountId: payFromAccountId,
   );
 }
