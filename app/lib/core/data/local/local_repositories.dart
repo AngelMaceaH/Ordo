@@ -20,9 +20,25 @@ final class LocalTransactionRepository implements TransactionRepository {
   @override
   Stream<List<Transaction>> watchRecent({int limit = 50}) {
     final query = _db.select(_t)
-      ..where((r) => r.deletedAt.isNull())
+      ..where(
+        (r) =>
+            r.deletedAt.isNull() &
+            r.status.equals(Wire.status(TransactionStatus.confirmed)),
+      )
       ..orderBy([(r) => OrderingTerm.desc(r.occurredAt)])
       ..limit(limit);
+    return query.watch().map(_toDomain);
+  }
+
+  @override
+  Stream<List<Transaction>> watchPendingReview() {
+    final query = _db.select(_t)
+      ..where(
+        (r) =>
+            r.deletedAt.isNull() &
+            r.status.equals(Wire.status(TransactionStatus.pendingReview)),
+      )
+      ..orderBy([(r) => OrderingTerm.desc(r.occurredAt)]);
     return query.watch().map(_toDomain);
   }
 

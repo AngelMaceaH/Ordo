@@ -10,6 +10,10 @@ final recentTransactionsProvider = StreamProvider<List<Transaction>>(
   (ref) => ref.watch(transactionRepositoryProvider).watchRecent(),
 );
 
+final pendingReviewProvider = StreamProvider<List<Transaction>>(
+  (ref) => ref.watch(transactionRepositoryProvider).watchPendingReview(),
+);
+
 final monthSummaryProvider = StreamProvider<Map<Currency, CurrencyTotals>>((
   ref,
 ) {
