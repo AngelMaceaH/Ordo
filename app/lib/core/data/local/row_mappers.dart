@@ -1,0 +1,54 @@
+import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
+import 'package:ordo/features/finance/domain/entities/transaction.dart';
+
+/// Translates between domain enums and the server vocabulary used in both the
+/// local DB and the API.
+abstract final class Wire {
+  static String status(TransactionStatus s) => switch (s) {
+    TransactionStatus.confirmed => 'confirmed',
+    TransactionStatus.pendingReview => 'pending_review',
+  };
+
+  static TransactionStatus parseStatus(String s) => switch (s) {
+    'confirmed' => TransactionStatus.confirmed,
+    'pending_review' => TransactionStatus.pendingReview,
+    _ => throw FormatException('Unknown transaction status', s),
+  };
+
+  static TransactionDirection parseDirection(String s) =>
+      TransactionDirection.values.byName(s);
+
+  static TransactionSource parseSource(String s) =>
+      TransactionSource.values.byName(s);
+
+  static AccountKind parseAccountKind(String s) => AccountKind.values.byName(s);
+}
+
+extension TransactionRowMapper on TransactionRow {
+  Transaction toDomain() => Transaction(
+    id: id,
+    userId: userId,
+    direction: Wire.parseDirection(direction),
+    amount: Money(amountMinor, Currency.fromCode(currency)),
+    occurredAt: occurredAt,
+    source: Wire.parseSource(source),
+    status: Wire.parseStatus(status),
+    accountId: accountId,
+    categoryId: categoryId,
+    merchant: merchant,
+    note: note,
+    externalRef: externalRef,
+  );
+}
+
+extension AccountRowMapper on AccountRow {
+  Account toDomain() => Account(
+    id: id,
+    name: name,
+    kind: Wire.parseAccountKind(kind),
+    currency: Currency.fromCode(currency),
+    cardLast4: cardLast4,
+  );
+}

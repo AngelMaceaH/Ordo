@@ -1,0 +1,289 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/data/sync/sync_remote.dart';
+
+enum SyncPhase { idle, syncing, failed }
+
+/// Two-way sync between the local DB and Supabase.
+///
+/// * Push: dirty rows are upserted by id. Ids are client-generated UUIDs, so a
+///   retried push is idempotent.
+/// * Pull: rows with `updated_at` newer than the stored cursor. A local row
+///   with unpushed changes is never overwritten (local edit wins and is
+///   pushed next).
+/// * XP and streaks are server-computed and only pulled.
+final class SyncEngine {
+  SyncEngine(this._db, this._remote, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final AppDatabase _db;
+  final SyncRemote _remote;
+  final DateTime Function() _clock;
+
+  /// Max rows per upsert. Each upsert is one server transaction, so at most
+  /// this many rows share an `updated_at`; it must stay below [pullPageSize].
+  static const int pushBatchSize = 100;
+  static const int pullPageSize = 500;
+
+  /// Re-reads a short window before the cursor on each pull: a transaction
+  /// that started earlier may commit after a later one was already pulled.
+  static const Duration pullOverlap = Duration(minutes: 2);
+
+  static const String _txCursor = 'transactions';
+  static const String _accountCursor = 'accounts';
+
+  final StreamController<SyncPhase> _phase =
+      StreamController<SyncPhase>.broadcast();
+  SyncPhase _current = SyncPhase.idle;
+  Future<void>? _running;
+  bool _rerun = false;
+
+  SyncPhase get phase => _current;
+  Stream<SyncPhase> get phases => _phase.stream;
+
+  /// Runs a sync, or schedules one more right after the sync in flight.
+  /// Never throws: failures are reported through [phases].
+  Future<void> sync() {
+    if (_running != null) {
+      _rerun = true;
+      return _running!;
+    }
+    return _running = _loop().whenComplete(() => _running = null);
+  }
+
+  Future<void> dispose() => _phase.close();
+
+  Future<void> _loop() async {
+    do {
+      _rerun = false;
+      _emit(SyncPhase.syncing);
+      try {
+        await _push();
+        await _pullTransactions();
+        await _pullAccounts();
+        await _pullStats();
+        _emit(SyncPhase.idle);
+      } on Object {
+        // Offline or server unavailable: keep local data, retry later.
+        _emit(SyncPhase.failed);
+        return;
+      }
+    } while (_rerun);
+  }
+
+  void _emit(SyncPhase p) {
+    _current = p;
+    if (!_phase.isClosed) _phase.add(p);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Push
+  // ---------------------------------------------------------------------------
+
+  Future<void> _push() async {
+    final t = _db.localTransactions;
+    while (true) {
+      final batch =
+          await (_db.select(t)
+                ..where((r) => r.dirty & r.syncError.isNull())
+                ..orderBy([(r) => OrderingTerm.asc(r.localUpdatedAt)])
+                ..limit(pushBatchSize))
+              .get();
+      if (batch.isEmpty) return;
+
+      try {
+        await _remote.upsertTransactions(batch.map(_toWire).toList());
+        await _markPushed(batch);
+      } on SyncRejected {
+        // Find the offending rows one by one so they do not block the rest.
+        for (final row in batch) {
+          try {
+            await _remote.upsertTransactions([_toWire(row)]);
+            await _markPushed([row]);
+          } on SyncRejected catch (e) {
+            await (_db.update(t)..where((r) => r.id.equals(row.id))).write(
+              LocalTransactionsCompanion(syncError: Value(e.message)),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /// Clears `dirty` only if the row was not edited again during the push.
+  Future<void> _markPushed(List<TransactionRow> rows) => _db.transaction(
+    () async {
+      for (final row in rows) {
+        await (_db.update(_db.localTransactions)..where(
+              (r) =>
+                  r.id.equals(row.id) &
+                  r.localUpdatedAt.equals(row.localUpdatedAt),
+            ))
+            .write(const LocalTransactionsCompanion(dirty: Value(false)));
+      }
+    },
+  );
+
+  static Map<String, Object?> _toWire(TransactionRow r) => {
+    'id': r.id,
+    'user_id': r.userId,
+    'account_id': r.accountId,
+    'category_id': r.categoryId,
+    'direction': r.direction,
+    'amount_minor': r.amountMinor,
+    'currency': r.currency,
+    'merchant': r.merchant,
+    'note': r.note,
+    'occurred_at': r.occurredAt.toUtc().toIso8601String(),
+    'source': r.source,
+    'status': r.status,
+    'external_ref': r.externalRef,
+    'deleted_at': r.deletedAt?.toUtc().toIso8601String(),
+  };
+
+  // ---------------------------------------------------------------------------
+  // Pull
+  // ---------------------------------------------------------------------------
+
+  Future<void> _pullTransactions() => _pullPaged(
+    cursorKey: _txCursor,
+    fetch: (since) =>
+        _remote.transactionsChangedSince(since, limit: pullPageSize),
+    apply: (rows) async {
+      final t = _db.localTransactions;
+      final ids = rows.map((r) => r['id'] as String).toList();
+      final dirtyIds =
+          (await (_db.selectOnly(t)
+                    ..addColumns([t.id])
+                    ..where(t.id.isIn(ids) & t.dirty))
+                  .get())
+              .map((r) => r.read(t.id)!)
+              .toSet();
+      await _db.batch((b) {
+        for (final row in rows) {
+          if (dirtyIds.contains(row['id'])) continue;
+          b.insert(t, _txFromWire(row), mode: InsertMode.insertOrReplace);
+        }
+      });
+    },
+  );
+
+  Future<void> _pullAccounts() => _pullPaged(
+    cursorKey: _accountCursor,
+    fetch: (since) => _remote.accountsChangedSince(since, limit: pullPageSize),
+    apply: (rows) => _db.batch((b) {
+      for (final row in rows) {
+        b.insert(
+          _db.localAccounts,
+          LocalAccountsCompanion.insert(
+            id: row['id'] as String,
+            userId: row['user_id'] as String,
+            name: row['name'] as String,
+            kind: row['kind'] as String,
+            currency: row['currency'] as String,
+            cardLast4: Value(row['card_last4'] as String?),
+            archivedAt: Value(_parseTs(row['archived_at'])),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+    }),
+  );
+
+  Future<void> _pullStats() async {
+    final row = await _remote.userStats();
+    if (row == null) return;
+    await _db
+        .into(_db.localUserStats)
+        .insertOnConflictUpdate(
+          LocalUserStatsCompanion.insert(
+            userId: row['user_id'] as String,
+            totalXp: (row['total_xp'] as num).toInt(),
+            currentStreak: (row['current_streak'] as num).toInt(),
+            longestStreak: (row['longest_streak'] as num).toInt(),
+          ),
+        );
+  }
+
+  Future<void> _pullPaged({
+    required String cursorKey,
+    required Future<List<Map<String, dynamic>>> Function(String? since) fetch,
+    required Future<void> Function(List<Map<String, dynamic>> rows) apply,
+  }) async {
+    final stored = await _readCursor(cursorKey);
+    var since = stored == null
+        ? null
+        : DateTime.parse(
+            stored,
+          ).subtract(pullOverlap).toUtc().toIso8601String();
+
+    while (true) {
+      var page = await fetch(since);
+      if (page.isEmpty) return;
+
+      final full = page.length >= pullPageSize;
+      if (full) {
+        // Rows sharing the last timestamp may continue on the next page;
+        // drop them here and re-read them from the previous timestamp.
+        final lastTs = page.last['updated_at'];
+        final trimmed = page.where((r) => r['updated_at'] != lastTs).toList();
+        if (trimmed.isNotEmpty) page = trimmed;
+      }
+
+      await apply(page);
+      final newest = page.last['updated_at'] as String;
+      await _writeCursor(cursorKey, newest, previous: stored);
+      if (!full) return;
+      since = newest;
+    }
+  }
+
+  Future<String?> _readCursor(String key) async {
+    final row = await (_db.select(
+      _db.syncCursors,
+    )..where((r) => r.entity.equals(key))).getSingleOrNull();
+    return row?.cursor;
+  }
+
+  /// Never moves a cursor backwards (the overlap window re-reads older rows).
+  Future<void> _writeCursor(
+    String key,
+    String value, {
+    required String? previous,
+  }) async {
+    if (previous != null &&
+        DateTime.parse(value).isBefore(DateTime.parse(previous))) {
+      return;
+    }
+    await _db
+        .into(_db.syncCursors)
+        .insertOnConflictUpdate(
+          SyncCursorsCompanion.insert(entity: key, cursor: value),
+        );
+  }
+
+  LocalTransactionsCompanion _txFromWire(Map<String, dynamic> r) =>
+      LocalTransactionsCompanion.insert(
+        id: r['id'] as String,
+        userId: r['user_id'] as String,
+        accountId: Value(r['account_id'] as String?),
+        categoryId: Value(r['category_id'] as String?),
+        direction: r['direction'] as String,
+        amountMinor: (r['amount_minor'] as num).toInt(),
+        currency: r['currency'] as String,
+        merchant: Value(r['merchant'] as String?),
+        note: Value(r['note'] as String?),
+        occurredAt: DateTime.parse(r['occurred_at'] as String),
+        source: r['source'] as String,
+        status: r['status'] as String,
+        externalRef: Value(r['external_ref'] as String?),
+        deletedAt: Value(_parseTs(r['deleted_at'])),
+        dirty: const Value(false),
+        localUpdatedAt: _clock(),
+      );
+
+  static DateTime? _parseTs(Object? v) =>
+      v == null ? null : DateTime.parse(v as String);
+}

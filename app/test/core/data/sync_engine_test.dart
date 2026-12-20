@@ -1,0 +1,286 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/data/local/local_repositories.dart';
+import 'package:ordo/core/data/sync/sync_engine.dart';
+import 'package:ordo/core/data/sync/sync_remote.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/finance/domain/entities/transaction.dart';
+
+const _user = 'u1';
+
+final class FakeRemote implements SyncRemote {
+  final List<List<Map<String, Object?>>> upserts = [];
+  final List<String?> txSinceCalls = [];
+  List<Map<String, dynamic>> serverTx = [];
+  List<Map<String, dynamic>> serverAccounts = [];
+  Map<String, dynamic>? stats;
+  bool offline = false;
+  Set<String> rejectIds = {};
+  Future<void> Function()? duringUpsert;
+
+  @override
+  Future<void> upsertTransactions(List<Map<String, Object?>> rows) async {
+    if (offline) throw Exception('offline');
+    await duringUpsert?.call();
+    if (rows.any((r) => rejectIds.contains(r['id']))) {
+      throw const SyncRejected('23514: check violation');
+    }
+    upserts.add(rows);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> transactionsChangedSince(
+    String? since, {
+    required int limit,
+  }) async {
+    if (offline) throw Exception('offline');
+    txSinceCalls.add(since);
+    return _page(serverTx, since, limit);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> accountsChangedSince(
+    String? since, {
+    required int limit,
+  }) async => _page(serverAccounts, since, limit);
+
+  @override
+  Future<Map<String, dynamic>?> userStats() async => stats;
+
+  static List<Map<String, dynamic>> _page(
+    List<Map<String, dynamic>> rows,
+    String? since,
+    int limit,
+  ) {
+    final filtered =
+        rows
+            .where(
+              (r) =>
+                  since == null ||
+                  DateTime.parse(
+                    r['updated_at'] as String,
+                  ).isAfter(DateTime.parse(since)),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a['updated_at'] as String).compareTo(
+              b['updated_at'] as String,
+            ),
+          );
+    return filtered.take(limit).toList();
+  }
+}
+
+Map<String, dynamic> serverRow(
+  String id,
+  String updatedAt, {
+  int amount = 100,
+}) => {
+  'id': id,
+  'user_id': _user,
+  'account_id': null,
+  'category_id': null,
+  'direction': 'expense',
+  'amount_minor': amount,
+  'currency': 'HNL',
+  'merchant': 'Server $id',
+  'note': null,
+  'occurred_at': '2026-12-01T10:00:00Z',
+  'source': 'email',
+  'status': 'pending_review',
+  'external_ref': 'gmail-$id',
+  'deleted_at': null,
+  'updated_at': updatedAt,
+};
+
+Transaction manual(String id, {int amount = 15050}) => Transaction(
+  id: id,
+  userId: _user,
+  direction: TransactionDirection.expense,
+  amount: Money(amount, Currency.hnl),
+  occurredAt: DateTime.utc(2026, 12, 20, 15),
+  source: TransactionSource.manual,
+  status: TransactionStatus.confirmed,
+  merchant: 'Café',
+);
+
+void main() {
+  late AppDatabase db;
+  late FakeRemote remote;
+  late SyncEngine engine;
+  late LocalTransactionRepository repo;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    remote = FakeRemote();
+    engine = SyncEngine(db, remote);
+    repo = LocalTransactionRepository(db, onLocalChange: () {});
+  });
+
+  tearDown(() async {
+    await engine.dispose();
+    await db.close();
+  });
+
+  Future<TransactionRow> local(String id) => (db.select(
+    db.localTransactions,
+  )..where((r) => r.id.equals(id))).getSingle();
+
+  group('push', () {
+    test('uploads dirty rows in server format and clears dirty', () async {
+      await repo.save(manual('t1'));
+      await engine.sync();
+
+      expect(remote.upserts, hasLength(1));
+      final wire = remote.upserts.single.single;
+      expect(wire['id'], 't1');
+      expect(wire['amount_minor'], 15050);
+      expect(wire['status'], 'confirmed');
+      expect(wire['occurred_at'], '2026-12-20T15:00:00.000Z');
+      expect((await local('t1')).dirty, isFalse);
+      expect(engine.phase, SyncPhase.idle);
+    });
+
+    test('an edit made during the push stays dirty', () async {
+      await repo.save(manual('t1'));
+      remote.duringUpsert = () async {
+        remote.duringUpsert = null;
+        await repo.save(manual('t1', amount: 999));
+      };
+      await engine.sync();
+
+      // Pushed again in the same run because of the re-edit.
+      expect(remote.upserts.last.single['amount_minor'], 999);
+      expect((await local('t1')).dirty, isFalse);
+    });
+
+    test('a rejected row is parked without blocking the others', () async {
+      await repo.save(manual('bad'));
+      await repo.save(manual('good'));
+      remote.rejectIds = {'bad'};
+      await engine.sync();
+
+      expect(remote.upserts.expand((b) => b).map((r) => r['id']), ['good']);
+      final bad = await local('bad');
+      expect(bad.dirty, isTrue);
+      expect(bad.syncError, contains('23514'));
+
+      // Editing the row clears the error so it is retried.
+      remote.rejectIds = {};
+      await repo.save(manual('bad', amount: 1));
+      await engine.sync();
+      expect(remote.upserts.last.single['id'], 'bad');
+    });
+
+    test('offline keeps data locally and reports failure', () async {
+      remote.offline = true;
+      await repo.save(manual('t1'));
+      await engine.sync();
+
+      expect(engine.phase, SyncPhase.failed);
+      expect((await local('t1')).dirty, isTrue);
+
+      remote.offline = false;
+      await engine.sync();
+      expect((await local('t1')).dirty, isFalse);
+    });
+  });
+
+  group('pull', () {
+    test('inserts server rows and never overwrites unpushed edits', () async {
+      await repo.save(manual('t1', amount: 777));
+      remote
+        ..offline = false
+        ..rejectIds =
+            {'t1'} // keep t1 dirty through this sync
+        ..serverTx = [
+          serverRow('t1', '2026-12-20T10:00:00.000001+00:00', amount: 1),
+          serverRow('s1', '2026-12-20T10:00:01+00:00'),
+        ];
+      await engine.sync();
+
+      expect((await local('t1')).amountMinor, 777);
+      final s1 = await local('s1');
+      expect(s1.status, 'pending_review');
+      expect(s1.dirty, isFalse);
+    });
+
+    test('re-reads an overlap window before the stored cursor', () async {
+      remote.serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')];
+      await engine.sync();
+      await engine.sync();
+
+      expect(remote.txSinceCalls.first, isNull);
+      expect(
+        DateTime.parse(remote.txSinceCalls.last!),
+        DateTime.parse(
+          '2026-12-20T10:00:00Z',
+        ).subtract(SyncEngine.pullOverlap),
+      );
+    });
+
+    test('pages without losing rows that share a timestamp', () async {
+      final rows = <Map<String, dynamic>>[];
+      for (var i = 0; i < SyncEngine.pullPageSize - 3; i++) {
+        final ts = DateTime.utc(2026, 12).add(Duration(seconds: i));
+        rows.add(serverRow('a$i', ts.toIso8601String()));
+      }
+      // A group of 10 rows from one server transaction straddles the page end.
+      for (var i = 0; i < 10; i++) {
+        rows.add(serverRow('g$i', '2026-12-10T00:00:00.000Z'));
+      }
+      remote.serverTx = rows;
+      await engine.sync();
+
+      final count = await db.localTransactions.count().getSingle();
+      expect(count, rows.length);
+    });
+
+    test('pulls accounts and server-computed stats', () async {
+      remote
+        ..serverAccounts = [
+          {
+            'id': 'a1',
+            'user_id': _user,
+            'name': 'Efectivo',
+            'kind': 'cash',
+            'currency': 'HNL',
+            'card_last4': null,
+            'archived_at': null,
+            'updated_at': '2026-12-20T10:00:00+00:00',
+          },
+        ]
+        ..stats = {
+          'user_id': _user,
+          'total_xp': 120,
+          'current_streak': 3,
+          'longest_streak': 5,
+        };
+      await engine.sync();
+
+      final stats = await LocalUserStatsRepository(db).watch().first;
+      expect(stats.totalXp, 120);
+      expect(stats.progress.level, 2);
+      final accounts = await LocalAccountRepository(db).watchActive().first;
+      expect(accounts.single.name, 'Efectivo');
+    });
+  });
+
+  test('soft delete is pushed and hidden locally', () async {
+    await repo.save(manual('t1'));
+    await engine.sync();
+    await repo.delete('t1');
+    await engine.sync();
+
+    expect(remote.upserts.last.single['deleted_at'], isNotNull);
+    expect(await repo.watchRecent().first, isEmpty);
+
+    // Undo restores it.
+    await repo.save(manual('t1'));
+    expect(await repo.watchRecent().first, hasLength(1));
+    await engine.sync();
+    expect(remote.upserts.last.single['deleted_at'], isNull);
+  });
+}

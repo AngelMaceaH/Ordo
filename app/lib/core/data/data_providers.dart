@@ -1,0 +1,88 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/data/local/local_repositories.dart';
+import 'package:ordo/core/data/sync/supabase_sync_remote.dart';
+import 'package:ordo/core/data/sync/sync_engine.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
+import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
+import 'package:ordo/features/gamification/domain/user_stats.dart';
+
+/// Id of the signed-in user. Throws when signed out; user-scoped providers
+/// below are only read from screens behind the session gate.
+final currentUserIdProvider = Provider<String>((ref) {
+  final user = ref.watch(authUserProvider).value;
+  if (user == null) throw StateError('No signed-in user');
+  return user.id;
+});
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase.forUser(ref.watch(currentUserIdProvider));
+  ref.onDispose(db.close);
+  return db;
+});
+
+final syncControllerProvider = Provider<SyncController>((ref) {
+  final engine = SyncEngine(
+    ref.watch(databaseProvider),
+    SupabaseSyncRemote(ref.watch(supabaseClientProvider)),
+  );
+  final controller = SyncController(engine)..start();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+final syncPhaseProvider = StreamProvider<SyncPhase>((ref) {
+  final controller = ref.watch(syncControllerProvider);
+  return controller.engine.phases;
+});
+
+final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
+  final sync = ref.watch(syncControllerProvider);
+  return LocalTransactionRepository(
+    ref.watch(databaseProvider),
+    onLocalChange: sync.requestSync,
+  );
+});
+
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => LocalAccountRepository(ref.watch(databaseProvider)),
+);
+
+final userStatsRepositoryProvider = Provider<UserStatsRepository>(
+  (ref) => LocalUserStatsRepository(ref.watch(databaseProvider)),
+);
+
+/// Decides *when* to sync: at start, shortly after local writes (debounced),
+/// periodically while the app is open, and on demand.
+final class SyncController {
+  SyncController(this.engine);
+
+  final SyncEngine engine;
+
+  static const Duration debounce = Duration(milliseconds: 800);
+  static const Duration interval = Duration(minutes: 2);
+
+  Timer? _debounce;
+  Timer? _periodic;
+
+  void start() {
+    unawaited(engine.sync());
+    _periodic = Timer.periodic(interval, (_) => engine.sync());
+  }
+
+  void requestSync() {
+    _debounce?.cancel();
+    _debounce = Timer(debounce, engine.sync);
+  }
+
+  Future<void> syncNow() => engine.sync();
+
+  void dispose() {
+    _debounce?.cancel();
+    _periodic?.cancel();
+    unawaited(engine.dispose());
+  }
+}

@@ -11,3 +11,5 @@ analyzer:
 linter:
   rules:
     public_member_api_docs: false
+    # Ports (repository interfaces) intentionally have one member.
+    one_member_abstracts: false
