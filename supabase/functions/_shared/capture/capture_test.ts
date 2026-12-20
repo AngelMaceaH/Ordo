@@ -198,6 +198,10 @@ class FakeStore implements CaptureStore {
     return Promise.resolve(this.captures.has(id));
   }
   hints: Array<{ last4: string | null; institution: string | null }> = [];
+  ownKash: string[] = [];
+  kashHandles(_userId: string) {
+    return Promise.resolve(this.ownKash);
+  }
   accountFor(_userId: string, hint: { last4: string | null; institution: string | null }) {
     this.hints.push(hint);
     return Promise.resolve(hint.last4 === "4321" ? "acc-visa" : null);
@@ -313,7 +317,7 @@ Deno.test("pipeline stops on a bank parser's skip without trying the fallback", 
     },
   };
   const r = await processEmail(
-    email({ from: "no-reply@kashlatam.com", text: "Transferencia realizada L6000" }),
+    email({ from: "no-reply@kashlatam.com", text: "Tu código de verificación es 1234" }),
     store,
     { ...CONFIG, fallback },
   );
@@ -334,4 +338,60 @@ Deno.test("pipeline passes the sending institution to account matching", async (
     CONFIG,
   );
   assertEquals(store.hints, [{ last4: null, institution: "ELGA" }]);
+});
+
+const KASH_RECEIPT = [
+  "¡Transferencia realizada, Angel!",
+  "MONTO TRANSFERIDO",
+  "L6000",
+  "Fecha y hora",
+  "20/12/2026",
+  "09:54 am",
+  "Destinatario",
+  "Angel Ejemplo",
+  "#yo2",
+  "Método de pago",
+  "Tarjeta ****6219",
+  "ELGA",
+].join("\n");
+
+Deno.test("Kash transfer to one of the user's own Kash users is ignored", async () => {
+  const store = new FakeStore();
+  store.ownKash = ["yo2"];
+  const r = await processEmail(
+    email({ from: "no-reply@kashlatam.com", text: KASH_RECEIPT }),
+    store,
+    CONFIG,
+  );
+  assertEquals(r.status, "ignored");
+  assertEquals(store.transactions.size, 0);
+  assertEquals(store.captures.get("m1")?.record.error, "Kash: transferencia entre tus cuentas (#yo2)");
+});
+
+Deno.test("Kash transfer to someone else is an expense on the paying bank", async () => {
+  const store = new FakeStore();
+  store.ownKash = ["otro"];
+  const r = await processEmail(
+    email({ from: "no-reply@kashlatam.com", text: KASH_RECEIPT }),
+    store,
+    CONFIG,
+  );
+  assertEquals(r.status, "parsed");
+  assertEquals(store.transactions.get("tx-m1")?.merchant, "Kash a Angel Ejemplo");
+  assertEquals(store.hints, [{ last4: "6219", institution: "ELGA" }]);
+});
+
+Deno.test("the paying bank's KASH charge is ignored", async () => {
+  const store = new FakeStore();
+  const r = await processEmail(
+    email({
+      from: "NOTIFICACION ELGA <notificaciones@coopelga.hn>",
+      text: "TIPO TRANSACCION COMPRA\nCOMERCIO KASH HNyo2 Kash TEGUCIGALPA HND\n" +
+        "MONTO L6,000.00\nESTADO APROBADO\nFECHA Y HORA 20/12/2026 09:54:22",
+    }),
+    store,
+    CONFIG,
+  );
+  assertEquals(r.status, "ignored");
+  assertEquals(store.transactions.size, 0);
 });

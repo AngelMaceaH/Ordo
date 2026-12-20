@@ -47,7 +47,9 @@ export class SupabaseCaptureStore implements CaptureStore {
       if (error) throw error;
       const rows = data ?? [];
       const sameBank = rows.filter((r) => sameInstitution(r.institution, hint.institution));
-      return (sameBank[0] ?? rows[0])?.id ?? null;
+      const match = (sameBank[0] ?? rows[0])?.id;
+      if (match) return match;
+      // Unknown digits (e.g. a card not registered yet): fall back to the bank.
     }
     if (!hint.institution) return null;
     const { data, error } = await this.db
@@ -59,6 +61,16 @@ export class SupabaseCaptureStore implements CaptureStore {
     if (error) throw error;
     const atBank = (data ?? []).filter((r) => sameInstitution(r.institution, hint.institution));
     return atBank.length === 1 ? atBank[0].id : null;
+  }
+
+  async kashHandles(userId: string): Promise<string[]> {
+    const { data, error } = await this.db
+      .from("profiles")
+      .select("kash_handles")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    return (data?.kash_handles as string[] | undefined) ?? [];
   }
 
   async insertTransaction(tx: NewCapturedTransaction, accountId: string | null): Promise<string> {

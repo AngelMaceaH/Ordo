@@ -101,10 +101,32 @@ Deno.test("ELGA: purchase receipt", async () => {
   });
 });
 
-Deno.test("Kash receipts are skipped to avoid double counting", async () => {
+Deno.test("Kash: receipt names recipient, paying card and bank", async () => {
   assertEquals(await run(F.KASH_TRANSFER), {
     parser: "kash",
-    result: { skip: "Kash: el banco de origen ya notifica este movimiento" },
+    result: {
+      direction: "expense",
+      amountMinor: 600000,
+      currency: "HNL",
+      merchant: "Kash a Usuario Ejemplo",
+      occurredAt: new Date("2026-12-20T15:54:00Z"),
+      cardLast4: "6219",
+      institution: "ELGA",
+      kashRecipient: "usuario2",
+    },
+  });
+  assertEquals(await run(F.KASH_TO_OTHER), {
+    parser: "kash",
+    result: {
+      direction: "expense",
+      amountMinor: 24000,
+      currency: "HNL",
+      merchant: "Kash a Hermana Ejemplo",
+      occurredAt: new Date("2026-10-17T02:37:00Z"),
+      cardLast4: "5030",
+      institution: "BAC",
+      kashRecipient: "hermana",
+    },
   });
 });
 

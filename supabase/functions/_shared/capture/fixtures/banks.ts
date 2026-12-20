@@ -40,9 +40,19 @@ export const KASH_TRANSFER = {
   from: "no-reply@kashlatam.com",
   subject: "¡Tu transacción fue realizada correctamente!",
   html: `<h1>¡Transferencia realizada, Usuario!</h1><p>MONTO TRANSFERIDO</p><p>L6000</p>
-<table><tr><td>Fecha y hora</td><td>20/12/2026 09:54 am</td></tr>
-<tr><td>Destinatario</td><td>Usuario Ejemplo #usuario1</td></tr>
-<tr><td>Método de pago</td><td>Tarjeta ****0000 ELGA</td></tr></table>`,
+<p>Nº de referencia: 5NTwAP</p>
+<table><tr><td>Fecha y hora</td><td><b>20/12/2026</b><br>09:54 am</td></tr>
+<tr><td>Destinatario</td><td><b>Usuario Ejemplo</b><br>#usuario2</td></tr>
+<tr><td>Método de pago</td><td><b>Tarjeta ****6219</b><br>ELGA</td></tr></table>`,
+};
+
+export const KASH_TO_OTHER = {
+  from: "no-reply@kashlatam.com",
+  subject: "¡Tu transacción fue realizada correctamente!",
+  html: `<h1>¡Transferencia realizada, Usuario!</h1><p>MONTO TRANSFERIDO</p><p>L240</p>
+<table><tr><td>Fecha y hora</td><td><b>16/10/2026</b><br>08:37 pm</td></tr>
+<tr><td>Destinatario</td><td><b>Hermana Ejemplo</b><br>#hermana</td></tr>
+<tr><td>Método de pago</td><td><b>Tarjeta ****5030</b><br>BAC CREDOMATIC</td></tr></table>`,
 };
 
 export const BANPAIS_ACH = {
