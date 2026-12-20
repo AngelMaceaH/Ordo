@@ -272,7 +272,10 @@ void main() {
     remote.serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')];
     await engine.sync();
 
-    expect((await repo.watchPendingReview().first).single.id, 's1');
+    final pending = (await repo.watchPendingReview().first).single;
+    expect(pending.id, 's1');
+    expect(pending.occurredAt.isUtc, isFalse);
+    expect(pending.occurredAt.toUtc(), DateTime.utc(2026, 12, 1, 10));
     expect(await repo.watchRecent().first, isEmpty);
 
     await repo.confirm('s1');

@@ -32,7 +32,8 @@ extension TransactionRowMapper on TransactionRow {
     userId: userId,
     direction: Wire.parseDirection(direction),
     amount: Money(amountMinor, Currency.fromCode(currency)),
-    occurredAt: occurredAt,
+    // Rows pulled from the server carry UTC; the UI works in local time.
+    occurredAt: occurredAt.toLocal(),
     source: Wire.parseSource(source),
     status: Wire.parseStatus(status),
     accountId: accountId,

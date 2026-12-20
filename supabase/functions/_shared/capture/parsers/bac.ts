@@ -1,12 +1,17 @@
 import { fold } from "../text.ts";
 import type { EmailParser, ParseContext, ParseResult } from "../types.ts";
-import { amountOf, field, isApproved, localDate } from "./util.ts";
+import { amountOf, localDate } from "./util.ts";
 
 const CUR = String.raw`US\$|USD|HNL|Lps?\.?|L\.?|\$`;
 const NUM = String.raw`\d[\d.,]*`;
 const DATE = String.raw`(\d{4})\/(\d{2})\/(\d{2})-(\d{2}):(\d{2}):(\d{2})`;
 // Header row then value row: "Comercio Monto Horario PULPERIA X L 106 2026/12/19-18:43:59"
 const ROW = new RegExp(String.raw`horario\s+(.+?)\s+(${CUR})\s?(${NUM})\s+${DATE}`, "i");
+// Plain-text part: "Comercio Monto PULPERIA X L 106 Horario 2026/12/19-18:43:59"
+const TEXT = new RegExp(
+  String.raw`comercio\s+monto\s+(.+?)\s+(${CUR})\s?(${NUM})\s+horario\s+${DATE}`,
+  "i",
+);
 // Label/value blocks: "Comercio PULPERIA X Monto L 106 Horario 2026/12/19-18:43:59"
 const BLOCKS = new RegExp(
   String.raw`comercio\s+(.+?)\s+monto\s+(${CUR})\s?(${NUM})\s+horario\s+${DATE}`,
@@ -17,11 +22,12 @@ const BLOCKS = new RegExp(
 export const bacParser: EmailParser = {
   name: "bac",
   parse(ctx: ParseContext): ParseResult {
-    const flat = ctx.body.replace(/\n/g, " ");
-    const m = ROW.exec(flat) ?? BLOCKS.exec(flat);
+    // The plain-text part marks bold labels with asterisks: "*Comercio*".
+    const flat = ctx.body.replace(/\*/g, "").replace(/\n/g, " ").replace(/ {2,}/g, " ");
+    const m = TEXT.exec(flat) ?? ROW.exec(flat) ?? BLOCKS.exec(flat);
     if (!m) return null;
 
-    if (!isApproved(field(ctx.body, "Estado") ?? estadoAfterHeader(ctx.body))) {
+    if (/rechazad|declinad|denegad|no aprobad/.test(fold(flat))) {
       return { skip: "transacción no aprobada" };
     }
     const amount = amountOf(`${m[2]} ${m[3]}`);
@@ -40,11 +46,3 @@ export const bacParser: EmailParser = {
     };
   },
 };
-
-/** "Tipo de compra Estado\nTarjeta Presente Aprobada": status is the last word. */
-function estadoAfterHeader(body: string): string | null {
-  const lines = body.split("\n");
-  const i = lines.findIndex((l) => /\bestado$/i.test(l.trim()));
-  if (i < 0 || i + 1 >= lines.length) return null;
-  return lines[i + 1].trim().split(" ").pop() ?? null;
-}

@@ -67,3 +67,30 @@ export const FICOHSA_OWN_TRANSFER = {
 <h4>Datos de la operación</h4><table><tr><td>Monto:</td><td>HNL 3,000.00</td></tr><tr><td>Fecha:</td><td>10/12/2026</td></tr></table>
 <h4>Resultado</h4><table><tr><td>Estado:</td><td>Procesada</td></tr></table>`,
 };
+
+/** Plain-text part of a real BAC notice, forwarded from Gmail (anonymized). */
+export const BAC_PURCHASE_FORWARDED_TEXT = {
+  from: "Usuario <usuario@gmail.com>",
+  subject: "Fwd: BAC Credomatic Informa",
+  text: `---------- Forwarded message ---------
+De: <notificacion_hn@baccredomatic.com>
+Date: sáb, 19 dic 2026 a las 18:44
+Subject: BAC Credomatic Informa
+[image: Logo BAC Credomatic]
+BAC Credomatic Informa:
+*VISA* *1111*
+Estimado cliente, notificamos que se ha realizado la siguiente transacción
+con su tarjeta. A continuación el detalle de la misma.
+*Detalles del movimiento:*
+*Comercio*
+*Monto*
+PULPERIA EJEMPLO
+L 106
+*Horario*
+2026/12/19-18:43:59
+*Tipo de compra*
+*Estado*
+Tarjeta Presente
+Aprobada
+Para consultas o dudas sobre esta transacción, escríbenos a WhatsApp`,
+};
