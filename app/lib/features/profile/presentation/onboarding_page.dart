@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/domain/credentials_validator.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/profile/domain/profile.dart';
+
+class OnboardingPage extends ConsumerStatefulWidget {
+  const OnboardingPage({super.key});
+
+  @override
+  ConsumerState<OnboardingPage> createState() => _OnboardingPageState();
+}
+
+class _OnboardingPageState extends ConsumerState<OnboardingPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _account = TextEditingController(text: 'Efectivo');
+  Currency _currency = Currency.hnl;
+  AccountKind _kind = AccountKind.cash;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _account.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .completeOnboarding(
+            displayName: _name.text,
+            currency: _currency,
+            accountName: _account.text,
+            accountKind: _kind,
+          );
+      // Reloading the profile flips the session to ready; the router moves on.
+      ref.invalidate(profileProvider);
+    } on ProfileFailure {
+      if (mounted) {
+        setState(() => _error = 'No pudimos guardar. Intenta de nuevo.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '¡Bienvenido a Ordo!',
+                    style: theme.textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Primera misión: cuéntanos lo básico. Te toma 30 segundos.',
+                  ),
+                  const SizedBox(height: 32),
+                  TextFormField(
+                    key: const Key('onboarding.name'),
+                    controller: _name,
+                    decoration: const InputDecoration(
+                      labelText: '¿Cómo te llamamos?',
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    validator: CredentialsValidator.displayName,
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Moneda principal', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<Currency>(
+                    segments: [
+                      for (final c in Currency.values)
+                        ButtonSegment(
+                          value: c,
+                          label: Text('${c.code} (${c.symbol})'),
+                        ),
+                    ],
+                    selected: {_currency},
+                    onSelectionChanged: (s) =>
+                        setState(() => _currency = s.single),
+                  ),
+                  const SizedBox(height: 24),
+                  Text('Tu primera cuenta', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    key: const Key('onboarding.account'),
+                    controller: _account,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                    validator: CredentialsValidator.accountName,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final k in AccountKind.values)
+                        ChoiceChip(
+                          label: Text(_kindLabel(k)),
+                          selected: _kind == k,
+                          onSelected: (_) => setState(() => _kind = k),
+                        ),
+                    ],
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+                  FilledButton(
+                    key: const Key('onboarding.submit'),
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Empezar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _kindLabel(AccountKind kind) => switch (kind) {
+  AccountKind.cash => 'Efectivo',
+  AccountKind.debit => 'Débito',
+  AccountKind.credit => 'Crédito',
+  AccountKind.savings => 'Ahorro',
+};
