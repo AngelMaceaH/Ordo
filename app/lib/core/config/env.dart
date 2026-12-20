@@ -9,6 +9,12 @@ abstract final class Env {
     'SUPABASE_PUBLISHABLE_KEY',
   );
 
+  /// Dedicated Ordo inbox for automatic capture, e.g. `ordo@gmail.com`.
+  /// Each user forwards bank emails to `ordo+<alias>@gmail.com`.
+  static const String captureInboxAddress = String.fromEnvironment(
+    'CAPTURE_INBOX_ADDRESS',
+  );
+
   static bool get hasSupabase =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

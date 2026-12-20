@@ -5,6 +5,7 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String onboarding = '/onboarding';
   static const String home = '/';
+  static const String capture = '/capture';
 }
 
 /// Decides where the router should send the user for a given session state.

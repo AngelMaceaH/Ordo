@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
@@ -65,12 +67,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     final stats = ref.watch(userStatsProvider).value ?? UserStats.empty;
     final summary = ref.watch(monthSummaryProvider).value ?? const {};
     final recent = ref.watch(recentTransactionsProvider);
+    final pending = ref.watch(pendingReviewProvider).value ?? const [];
     final currency = profile?.defaultCurrency ?? Currency.hnl;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(profile == null ? 'Ordo' : 'Hola, ${profile.displayName}'),
         actions: [
+          IconButton(
+            tooltip: 'Captura automática',
+            icon: const Icon(Icons.forward_to_inbox_outlined),
+            onPressed: () => context.push(AppRoutes.capture),
+          ),
           const _SyncButton(),
           IconButton(
             tooltip: 'Cerrar sesión',
@@ -99,6 +107,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                   if (e.key != currency) e.key: e.value,
               },
             ),
+            if (pending.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                'Por revisar (${pending.length})',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              const Text('Capturados de tus correos. Confírmalos y gana XP.'),
+              const SizedBox(height: 8),
+              for (final tx in pending) _PendingTile(tx: tx),
+            ],
             const SizedBox(height: 24),
             Text('Movimientos', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -288,6 +307,61 @@ class _TransactionTile extends ConsumerWidget {
         action: SnackBarAction(
           label: 'Deshacer',
           onPressed: () => unawaited(repo.save(tx)),
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingTile extends ConsumerWidget {
+  const _PendingTile({required this.tx});
+
+  final Transaction tx;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final isExpense = tx.direction == TransactionDirection.expense;
+    final repo = ref.read(transactionRepositoryProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tx.merchant ?? (isExpense ? 'Gasto' : 'Ingreso'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '${isExpense ? '-' : '+'}'
+                  '${tx.amount.format(locale: _moneyLocale)}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            Text(
+              DateFormat.MMMd('es').add_jm().format(tx.occurredAt),
+              style: theme.textTheme.bodySmall,
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => unawaited(repo.delete(tx.id)),
+                  child: const Text('Descartar'),
+                ),
+                FilledButton.tonal(
+                  onPressed: () => unawaited(repo.confirm(tx.id)),
+                  child: const Text('Confirmar'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

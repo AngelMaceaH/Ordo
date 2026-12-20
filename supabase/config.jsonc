@@ -465,6 +465,13 @@
     // },
   },
 
+  // Called by Google Pub/Sub and email webhooks, not by app users: they
+  // authenticate with their own shared secret instead of a Supabase JWT.
+  "functions": {
+    "ingest-email": { "verify_jwt": false },
+    "gmail-push": { "verify_jwt": false }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

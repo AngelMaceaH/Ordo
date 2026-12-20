@@ -3,8 +3,11 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 /// Port implemented by the data layer (local DB synced with Supabase).
 /// Writes are local-first and never wait for the network.
 abstract interface class TransactionRepository {
-  /// Most recent non-deleted transactions, newest first.
+  /// Most recent confirmed, non-deleted transactions, newest first.
   Stream<List<Transaction>> watchRecent({int limit = 50});
+
+  /// Auto-captured transactions awaiting the user's confirmation.
+  Stream<List<Transaction>> watchPendingReview();
 
   /// Non-deleted transactions with `from <= occurredAt < to`.
   Stream<List<Transaction>> watchRange({

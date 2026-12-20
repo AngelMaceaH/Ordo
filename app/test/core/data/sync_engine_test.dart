@@ -268,6 +268,24 @@ void main() {
     });
   });
 
+  test('captured rows wait in review until confirmed', () async {
+    remote.serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')];
+    await engine.sync();
+
+    expect((await repo.watchPendingReview().first).single.id, 's1');
+    expect(await repo.watchRecent().first, isEmpty);
+
+    await repo.confirm('s1');
+    expect(await repo.watchPendingReview().first, isEmpty);
+    expect((await repo.watchRecent().first).single.id, 's1');
+
+    await engine.sync();
+    final pushed = remote.upserts.last.single;
+    expect(pushed['status'], 'confirmed');
+    expect(pushed['source'], 'email');
+    expect(pushed['external_ref'], 'gmail-s1');
+  });
+
   test('soft delete is pushed and hidden locally', () async {
     await repo.save(manual('t1'));
     await engine.sync();
