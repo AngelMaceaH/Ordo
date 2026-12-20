@@ -1,0 +1,23 @@
+enum SessionStatus { loading, error, signedOut, needsOnboarding, ready }
+
+abstract final class AppRoutes {
+  static const String splash = '/splash';
+  static const String login = '/login';
+  static const String onboarding = '/onboarding';
+  static const String home = '/';
+}
+
+/// Decides where the router should send the user for a given session state.
+/// Returns `null` to stay on [location].
+String? redirectFor(SessionStatus status, String location) {
+  final target = switch (status) {
+    SessionStatus.loading || SessionStatus.error => AppRoutes.splash,
+    SessionStatus.signedOut => AppRoutes.login,
+    SessionStatus.needsOnboarding => AppRoutes.onboarding,
+    SessionStatus.ready => null,
+  };
+  if (target != null) return location == target ? null : target;
+
+  const gated = {AppRoutes.splash, AppRoutes.login, AppRoutes.onboarding};
+  return gated.contains(location) ? AppRoutes.home : null;
+}
