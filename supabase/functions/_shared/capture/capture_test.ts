@@ -197,8 +197,10 @@ class FakeStore implements CaptureStore {
   alreadyProcessed(id: string) {
     return Promise.resolve(this.captures.has(id));
   }
-  accountIdForCard(_userId: string, last4: string) {
-    return Promise.resolve(last4 === "4321" ? "acc-visa" : null);
+  hints: Array<{ last4: string | null; institution: string | null }> = [];
+  accountFor(_userId: string, hint: { last4: string | null; institution: string | null }) {
+    this.hints.push(hint);
+    return Promise.resolve(hint.last4 === "4321" ? "acc-visa" : null);
   }
   insertTransaction(tx: NewCapturedTransaction, accountId: string | null) {
     const id = `tx-${tx.externalRef}`;
@@ -319,4 +321,17 @@ Deno.test("pipeline stops on a bank parser's skip without trying the fallback", 
   assertEquals(calls, 0);
   assertEquals(store.transactions.size, 0);
   assertEquals(store.captures.get("m1")?.record.parser, "kash");
+});
+
+Deno.test("pipeline passes the sending institution to account matching", async () => {
+  const store = new FakeStore();
+  await processEmail(
+    email({
+      from: "NOTIFICACION ELGA <notificaciones@coopelga.hn>",
+      text: "TIPO TRANSACCIÓN COMPRA\nCOMERCIO TIENDA\nMONTO L50.00\nESTADO APROBADO",
+    }),
+    store,
+    CONFIG,
+  );
+  assertEquals(store.hints, [{ last4: null, institution: "ELGA" }]);
 });

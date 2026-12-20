@@ -1,5 +1,5 @@
 import { extractAlias } from "./alias.ts";
-import { parsersFor } from "./parsers/registry.ts";
+import { institutionFor, parsersFor } from "./parsers/registry.ts";
 import { emailAddress, htmlToText, normalizeText } from "./text.ts";
 import {
   type EmailParser,
@@ -35,7 +35,15 @@ export interface CaptureStore {
   userIdForAlias(alias: string): Promise<string | null>;
   /** True if this provider message was already processed. */
   alreadyProcessed(providerMessageId: string): Promise<boolean>;
-  accountIdForCard(userId: string, last4: string): Promise<string | null>;
+  /**
+   * The user's account for this movement: by last-4 digits (preferring the
+   * sending institution when several match), or, without digits, the only
+   * debit/credit account at that institution.
+   */
+  accountFor(
+    userId: string,
+    hint: { last4: string | null; institution: string | null },
+  ): Promise<string | null>;
   /** Inserts a pending_review transaction; returns its id (existing on conflict). */
   insertTransaction(tx: NewCapturedTransaction, accountId: string | null): Promise<string>;
   saveCapture(record: CaptureRecord, transactionId: string | null): Promise<void>;
@@ -111,9 +119,10 @@ export async function processEmail(
       }
       if (!parsed || !isValid(parsed)) continue;
 
-      const accountId = parsed.cardLast4
-        ? await store.accountIdForCard(userId, parsed.cardLast4)
-        : null;
+      const accountId = await store.accountFor(userId, {
+        last4: parsed.cardLast4,
+        institution: institutionFor(sender),
+      });
       const transactionId = await store.insertTransaction(
         { ...parsed, userId, externalRef: email.providerMessageId },
         accountId,

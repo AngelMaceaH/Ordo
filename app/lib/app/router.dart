@@ -6,6 +6,7 @@ import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/auth/presentation/splash_page.dart';
 import 'package:ordo/features/capture/presentation/capture_page.dart';
+import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
 
@@ -26,6 +27,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const HomePage()),
       GoRoute(path: AppRoutes.capture, builder: (_, _) => const CapturePage()),
+      GoRoute(
+        path: AppRoutes.accounts,
+        builder: (_, _) => const AccountsPage(),
+      ),
     ],
   );
   ref.onDispose(() {

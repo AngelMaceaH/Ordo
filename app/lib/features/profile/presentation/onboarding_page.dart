@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/credentials_validator.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/presentation/account_labels.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
 
 class OnboardingPage extends ConsumerStatefulWidget {
@@ -114,9 +115,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      for (final k in AccountKind.values)
+                      for (final k in const [
+                        AccountKind.cash,
+                        AccountKind.debit,
+                        AccountKind.credit,
+                        AccountKind.savings,
+                      ])
                         ChoiceChip(
-                          label: Text(_kindLabel(k)),
+                          label: Text(accountKindLabel(k)),
                           selected: _kind == k,
                           onSelected: (_) => setState(() => _kind = k),
                         ),
@@ -149,10 +155,3 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     );
   }
 }
-
-String _kindLabel(AccountKind kind) => switch (kind) {
-  AccountKind.cash => 'Efectivo',
-  AccountKind.debit => 'Débito',
-  AccountKind.credit => 'Crédito',
-  AccountKind.savings => 'Ahorro',
-};

@@ -75,6 +75,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         title: Text(profile == null ? 'Ordo' : 'Hola, ${profile.displayName}'),
         actions: [
           IconButton(
+            tooltip: 'Mis cuentas',
+            icon: const Icon(Icons.account_balance_outlined),
+            onPressed: () => context.push(AppRoutes.accounts),
+          ),
+          IconButton(
             tooltip: 'Captura automática',
             icon: const Icon(Icons.forward_to_inbox_outlined),
             onPressed: () => context.push(AppRoutes.capture),

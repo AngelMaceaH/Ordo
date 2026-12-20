@@ -45,7 +45,13 @@ class LocalAccounts extends Table {
   TextColumn get name => text()();
   TextColumn get kind => text()();
   TextColumn get currency => text()();
-  TextColumn get cardLast4 => text().nullable()();
+  TextColumn get institution => text().nullable()();
+
+  /// Comma-separated last-4 groups, e.g. "1234,5678".
+  TextColumn get matchLast4 => text().withDefault(const Constant(''))();
+  IntColumn get loanInstallmentMinor => integer().nullable()();
+  IntColumn get paymentDay => integer().nullable()();
+  TextColumn get payFromAccountId => text().nullable()();
   DateTimeColumn get archivedAt => dateTime().nullable()();
 
   @override
@@ -91,7 +97,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -111,6 +117,17 @@ class AppDatabase extends _$AppDatabase {
               'ON local_transactions (dirty) WHERE dirty = 1',
         ),
       );
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // Accounts are a pull-only server mirror: rebuild with the new
+        // columns and pull them again from scratch.
+        await m.deleteTable(localAccounts.actualTableName);
+        await m.createTable(localAccounts);
+        await (delete(
+          syncCursors,
+        )..where((c) => c.entity.equals('accounts'))).go();
+      }
     },
   );
 }

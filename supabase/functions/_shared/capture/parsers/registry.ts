@@ -7,19 +7,28 @@ import { genericParser } from "./generic.ts";
 import { kashParser } from "./kash.ts";
 
 /** Bank-specific parsers, keyed by the sender domains they handle. */
-const BANK_PARSERS: Array<{ domains: string[]; parser: EmailParser }> = [
-  { domains: ["baccredomatic.com", "bac.net"], parser: bacParser },
-  { domains: ["banpais.hn"], parser: banpaisParser },
-  { domains: ["coopelga.hn"], parser: elgaParser },
-  { domains: ["ficohsa.com", "ficohsa.hn"], parser: ficohsaParser },
-  { domains: ["kashlatam.com"], parser: kashParser },
+/** `institution` matches the names the app offers for accounts. */
+const BANK_PARSERS: Array<{ domains: string[]; institution: string; parser: EmailParser }> = [
+  { domains: ["baccredomatic.com", "bac.net"], institution: "BAC", parser: bacParser },
+  { domains: ["banpais.hn"], institution: "Banpaís", parser: banpaisParser },
+  { domains: ["coopelga.hn"], institution: "ELGA", parser: elgaParser },
+  { domains: ["ficohsa.com", "ficohsa.hn"], institution: "Ficohsa", parser: ficohsaParser },
+  { domains: ["kashlatam.com"], institution: "Kash", parser: kashParser },
 ];
+
+function banksFor(sender: string) {
+  const domain = sender.split("@")[1] ?? "";
+  return BANK_PARSERS.filter((p) =>
+    p.domains.some((d) => domain === d || domain.endsWith(`.${d}`))
+  );
+}
+
+/** Institution that sent the email, if it is a known bank. */
+export function institutionFor(sender: string): string | null {
+  return banksFor(sender)[0]?.institution ?? null;
+}
 
 /** Parsers to try, most specific first. */
 export function parsersFor(sender: string): EmailParser[] {
-  const domain = sender.split("@")[1] ?? "";
-  const specific = BANK_PARSERS
-    .filter((p) => p.domains.some((d) => domain === d || domain.endsWith(`.${d}`)))
-    .map((p) => p.parser);
-  return [...specific, genericParser];
+  return [...banksFor(sender).map((p) => p.parser), genericParser];
 }

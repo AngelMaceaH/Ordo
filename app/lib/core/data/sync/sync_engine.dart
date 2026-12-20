@@ -183,7 +183,17 @@ final class SyncEngine {
             name: row['name'] as String,
             kind: row['kind'] as String,
             currency: row['currency'] as String,
-            cardLast4: Value(row['card_last4'] as String?),
+            institution: Value(row['institution'] as String?),
+            matchLast4: Value(
+              ((row['match_last4'] as List<dynamic>?) ?? const [])
+                  .cast<String>()
+                  .join(','),
+            ),
+            loanInstallmentMinor: Value(
+              (row['loan_installment_minor'] as num?)?.toInt(),
+            ),
+            paymentDay: Value((row['payment_day'] as num?)?.toInt()),
+            payFromAccountId: Value(row['pay_from_account_id'] as String?),
             archivedAt: Value(_parseTs(row['archived_at'])),
           ),
           mode: InsertMode.insertOrReplace,

@@ -1024,12 +1024,56 @@ class $LocalAccountsTable extends LocalAccounts
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _cardLast4Meta = const VerificationMeta(
-    'cardLast4',
+  static const VerificationMeta _institutionMeta = const VerificationMeta(
+    'institution',
   );
   @override
-  late final GeneratedColumn<String> cardLast4 = GeneratedColumn<String>(
-    'card_last4',
+  late final GeneratedColumn<String> institution = GeneratedColumn<String>(
+    'institution',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _matchLast4Meta = const VerificationMeta(
+    'matchLast4',
+  );
+  @override
+  late final GeneratedColumn<String> matchLast4 = GeneratedColumn<String>(
+    'match_last4',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _loanInstallmentMinorMeta =
+      const VerificationMeta('loanInstallmentMinor');
+  @override
+  late final GeneratedColumn<int> loanInstallmentMinor = GeneratedColumn<int>(
+    'loan_installment_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _paymentDayMeta = const VerificationMeta(
+    'paymentDay',
+  );
+  @override
+  late final GeneratedColumn<int> paymentDay = GeneratedColumn<int>(
+    'payment_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _payFromAccountIdMeta = const VerificationMeta(
+    'payFromAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> payFromAccountId = GeneratedColumn<String>(
+    'pay_from_account_id',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -1053,7 +1097,11 @@ class $LocalAccountsTable extends LocalAccounts
     name,
     kind,
     currency,
-    cardLast4,
+    institution,
+    matchLast4,
+    loanInstallmentMinor,
+    paymentDay,
+    payFromAccountId,
     archivedAt,
   ];
   @override
@@ -1105,10 +1153,43 @@ class $LocalAccountsTable extends LocalAccounts
     } else if (isInserting) {
       context.missing(_currencyMeta);
     }
-    if (data.containsKey('card_last4')) {
+    if (data.containsKey('institution')) {
       context.handle(
-        _cardLast4Meta,
-        cardLast4.isAcceptableOrUnknown(data['card_last4']!, _cardLast4Meta),
+        _institutionMeta,
+        institution.isAcceptableOrUnknown(
+          data['institution']!,
+          _institutionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('match_last4')) {
+      context.handle(
+        _matchLast4Meta,
+        matchLast4.isAcceptableOrUnknown(data['match_last4']!, _matchLast4Meta),
+      );
+    }
+    if (data.containsKey('loan_installment_minor')) {
+      context.handle(
+        _loanInstallmentMinorMeta,
+        loanInstallmentMinor.isAcceptableOrUnknown(
+          data['loan_installment_minor']!,
+          _loanInstallmentMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('payment_day')) {
+      context.handle(
+        _paymentDayMeta,
+        paymentDay.isAcceptableOrUnknown(data['payment_day']!, _paymentDayMeta),
+      );
+    }
+    if (data.containsKey('pay_from_account_id')) {
+      context.handle(
+        _payFromAccountIdMeta,
+        payFromAccountId.isAcceptableOrUnknown(
+          data['pay_from_account_id']!,
+          _payFromAccountIdMeta,
+        ),
       );
     }
     if (data.containsKey('archived_at')) {
@@ -1146,9 +1227,25 @@ class $LocalAccountsTable extends LocalAccounts
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
       )!,
-      cardLast4: attachedDatabase.typeMapping.read(
+      institution: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}card_last4'],
+        data['${effectivePrefix}institution'],
+      ),
+      matchLast4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}match_last4'],
+      )!,
+      loanInstallmentMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}loan_installment_minor'],
+      ),
+      paymentDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}payment_day'],
+      ),
+      payFromAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pay_from_account_id'],
       ),
       archivedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -1169,7 +1266,13 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String name;
   final String kind;
   final String currency;
-  final String? cardLast4;
+  final String? institution;
+
+  /// Comma-separated last-4 groups, e.g. "1234,5678".
+  final String matchLast4;
+  final int? loanInstallmentMinor;
+  final int? paymentDay;
+  final String? payFromAccountId;
   final DateTime? archivedAt;
   const AccountRow({
     required this.id,
@@ -1177,7 +1280,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     required this.name,
     required this.kind,
     required this.currency,
-    this.cardLast4,
+    this.institution,
+    required this.matchLast4,
+    this.loanInstallmentMinor,
+    this.paymentDay,
+    this.payFromAccountId,
     this.archivedAt,
   });
   @override
@@ -1188,8 +1295,18 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     map['name'] = Variable<String>(name);
     map['kind'] = Variable<String>(kind);
     map['currency'] = Variable<String>(currency);
-    if (!nullToAbsent || cardLast4 != null) {
-      map['card_last4'] = Variable<String>(cardLast4);
+    if (!nullToAbsent || institution != null) {
+      map['institution'] = Variable<String>(institution);
+    }
+    map['match_last4'] = Variable<String>(matchLast4);
+    if (!nullToAbsent || loanInstallmentMinor != null) {
+      map['loan_installment_minor'] = Variable<int>(loanInstallmentMinor);
+    }
+    if (!nullToAbsent || paymentDay != null) {
+      map['payment_day'] = Variable<int>(paymentDay);
+    }
+    if (!nullToAbsent || payFromAccountId != null) {
+      map['pay_from_account_id'] = Variable<String>(payFromAccountId);
     }
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<DateTime>(archivedAt);
@@ -1204,9 +1321,19 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       name: Value(name),
       kind: Value(kind),
       currency: Value(currency),
-      cardLast4: cardLast4 == null && nullToAbsent
+      institution: institution == null && nullToAbsent
           ? const Value.absent()
-          : Value(cardLast4),
+          : Value(institution),
+      matchLast4: Value(matchLast4),
+      loanInstallmentMinor: loanInstallmentMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanInstallmentMinor),
+      paymentDay: paymentDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paymentDay),
+      payFromAccountId: payFromAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payFromAccountId),
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
@@ -1224,7 +1351,13 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       name: serializer.fromJson<String>(json['name']),
       kind: serializer.fromJson<String>(json['kind']),
       currency: serializer.fromJson<String>(json['currency']),
-      cardLast4: serializer.fromJson<String?>(json['cardLast4']),
+      institution: serializer.fromJson<String?>(json['institution']),
+      matchLast4: serializer.fromJson<String>(json['matchLast4']),
+      loanInstallmentMinor: serializer.fromJson<int?>(
+        json['loanInstallmentMinor'],
+      ),
+      paymentDay: serializer.fromJson<int?>(json['paymentDay']),
+      payFromAccountId: serializer.fromJson<String?>(json['payFromAccountId']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
     );
   }
@@ -1237,7 +1370,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'name': serializer.toJson<String>(name),
       'kind': serializer.toJson<String>(kind),
       'currency': serializer.toJson<String>(currency),
-      'cardLast4': serializer.toJson<String?>(cardLast4),
+      'institution': serializer.toJson<String?>(institution),
+      'matchLast4': serializer.toJson<String>(matchLast4),
+      'loanInstallmentMinor': serializer.toJson<int?>(loanInstallmentMinor),
+      'paymentDay': serializer.toJson<int?>(paymentDay),
+      'payFromAccountId': serializer.toJson<String?>(payFromAccountId),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
     };
   }
@@ -1248,7 +1385,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     String? name,
     String? kind,
     String? currency,
-    Value<String?> cardLast4 = const Value.absent(),
+    Value<String?> institution = const Value.absent(),
+    String? matchLast4,
+    Value<int?> loanInstallmentMinor = const Value.absent(),
+    Value<int?> paymentDay = const Value.absent(),
+    Value<String?> payFromAccountId = const Value.absent(),
     Value<DateTime?> archivedAt = const Value.absent(),
   }) => AccountRow(
     id: id ?? this.id,
@@ -1256,7 +1397,15 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     name: name ?? this.name,
     kind: kind ?? this.kind,
     currency: currency ?? this.currency,
-    cardLast4: cardLast4.present ? cardLast4.value : this.cardLast4,
+    institution: institution.present ? institution.value : this.institution,
+    matchLast4: matchLast4 ?? this.matchLast4,
+    loanInstallmentMinor: loanInstallmentMinor.present
+        ? loanInstallmentMinor.value
+        : this.loanInstallmentMinor,
+    paymentDay: paymentDay.present ? paymentDay.value : this.paymentDay,
+    payFromAccountId: payFromAccountId.present
+        ? payFromAccountId.value
+        : this.payFromAccountId,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
   AccountRow copyWithCompanion(LocalAccountsCompanion data) {
@@ -1266,7 +1415,21 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       name: data.name.present ? data.name.value : this.name,
       kind: data.kind.present ? data.kind.value : this.kind,
       currency: data.currency.present ? data.currency.value : this.currency,
-      cardLast4: data.cardLast4.present ? data.cardLast4.value : this.cardLast4,
+      institution: data.institution.present
+          ? data.institution.value
+          : this.institution,
+      matchLast4: data.matchLast4.present
+          ? data.matchLast4.value
+          : this.matchLast4,
+      loanInstallmentMinor: data.loanInstallmentMinor.present
+          ? data.loanInstallmentMinor.value
+          : this.loanInstallmentMinor,
+      paymentDay: data.paymentDay.present
+          ? data.paymentDay.value
+          : this.paymentDay,
+      payFromAccountId: data.payFromAccountId.present
+          ? data.payFromAccountId.value
+          : this.payFromAccountId,
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
@@ -1281,15 +1444,30 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('name: $name, ')
           ..write('kind: $kind, ')
           ..write('currency: $currency, ')
-          ..write('cardLast4: $cardLast4, ')
+          ..write('institution: $institution, ')
+          ..write('matchLast4: $matchLast4, ')
+          ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
+          ..write('paymentDay: $paymentDay, ')
+          ..write('payFromAccountId: $payFromAccountId, ')
           ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, userId, name, kind, currency, cardLast4, archivedAt);
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    name,
+    kind,
+    currency,
+    institution,
+    matchLast4,
+    loanInstallmentMinor,
+    paymentDay,
+    payFromAccountId,
+    archivedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1299,7 +1477,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.name == this.name &&
           other.kind == this.kind &&
           other.currency == this.currency &&
-          other.cardLast4 == this.cardLast4 &&
+          other.institution == this.institution &&
+          other.matchLast4 == this.matchLast4 &&
+          other.loanInstallmentMinor == this.loanInstallmentMinor &&
+          other.paymentDay == this.paymentDay &&
+          other.payFromAccountId == this.payFromAccountId &&
           other.archivedAt == this.archivedAt);
 }
 
@@ -1309,7 +1491,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String> name;
   final Value<String> kind;
   final Value<String> currency;
-  final Value<String?> cardLast4;
+  final Value<String?> institution;
+  final Value<String> matchLast4;
+  final Value<int?> loanInstallmentMinor;
+  final Value<int?> paymentDay;
+  final Value<String?> payFromAccountId;
   final Value<DateTime?> archivedAt;
   final Value<int> rowid;
   const LocalAccountsCompanion({
@@ -1318,7 +1504,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     this.name = const Value.absent(),
     this.kind = const Value.absent(),
     this.currency = const Value.absent(),
-    this.cardLast4 = const Value.absent(),
+    this.institution = const Value.absent(),
+    this.matchLast4 = const Value.absent(),
+    this.loanInstallmentMinor = const Value.absent(),
+    this.paymentDay = const Value.absent(),
+    this.payFromAccountId = const Value.absent(),
     this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1328,7 +1518,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     required String name,
     required String kind,
     required String currency,
-    this.cardLast4 = const Value.absent(),
+    this.institution = const Value.absent(),
+    this.matchLast4 = const Value.absent(),
+    this.loanInstallmentMinor = const Value.absent(),
+    this.paymentDay = const Value.absent(),
+    this.payFromAccountId = const Value.absent(),
     this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1342,7 +1536,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<String>? name,
     Expression<String>? kind,
     Expression<String>? currency,
-    Expression<String>? cardLast4,
+    Expression<String>? institution,
+    Expression<String>? matchLast4,
+    Expression<int>? loanInstallmentMinor,
+    Expression<int>? paymentDay,
+    Expression<String>? payFromAccountId,
     Expression<DateTime>? archivedAt,
     Expression<int>? rowid,
   }) {
@@ -1352,7 +1550,12 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       if (name != null) 'name': name,
       if (kind != null) 'kind': kind,
       if (currency != null) 'currency': currency,
-      if (cardLast4 != null) 'card_last4': cardLast4,
+      if (institution != null) 'institution': institution,
+      if (matchLast4 != null) 'match_last4': matchLast4,
+      if (loanInstallmentMinor != null)
+        'loan_installment_minor': loanInstallmentMinor,
+      if (paymentDay != null) 'payment_day': paymentDay,
+      if (payFromAccountId != null) 'pay_from_account_id': payFromAccountId,
       if (archivedAt != null) 'archived_at': archivedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1364,7 +1567,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String>? name,
     Value<String>? kind,
     Value<String>? currency,
-    Value<String?>? cardLast4,
+    Value<String?>? institution,
+    Value<String>? matchLast4,
+    Value<int?>? loanInstallmentMinor,
+    Value<int?>? paymentDay,
+    Value<String?>? payFromAccountId,
     Value<DateTime?>? archivedAt,
     Value<int>? rowid,
   }) {
@@ -1374,7 +1581,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       name: name ?? this.name,
       kind: kind ?? this.kind,
       currency: currency ?? this.currency,
-      cardLast4: cardLast4 ?? this.cardLast4,
+      institution: institution ?? this.institution,
+      matchLast4: matchLast4 ?? this.matchLast4,
+      loanInstallmentMinor: loanInstallmentMinor ?? this.loanInstallmentMinor,
+      paymentDay: paymentDay ?? this.paymentDay,
+      payFromAccountId: payFromAccountId ?? this.payFromAccountId,
       archivedAt: archivedAt ?? this.archivedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1398,8 +1609,20 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
     }
-    if (cardLast4.present) {
-      map['card_last4'] = Variable<String>(cardLast4.value);
+    if (institution.present) {
+      map['institution'] = Variable<String>(institution.value);
+    }
+    if (matchLast4.present) {
+      map['match_last4'] = Variable<String>(matchLast4.value);
+    }
+    if (loanInstallmentMinor.present) {
+      map['loan_installment_minor'] = Variable<int>(loanInstallmentMinor.value);
+    }
+    if (paymentDay.present) {
+      map['payment_day'] = Variable<int>(paymentDay.value);
+    }
+    if (payFromAccountId.present) {
+      map['pay_from_account_id'] = Variable<String>(payFromAccountId.value);
     }
     if (archivedAt.present) {
       map['archived_at'] = Variable<DateTime>(archivedAt.value);
@@ -1418,7 +1641,11 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('name: $name, ')
           ..write('kind: $kind, ')
           ..write('currency: $currency, ')
-          ..write('cardLast4: $cardLast4, ')
+          ..write('institution: $institution, ')
+          ..write('matchLast4: $matchLast4, ')
+          ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
+          ..write('paymentDay: $paymentDay, ')
+          ..write('payFromAccountId: $payFromAccountId, ')
           ..write('archivedAt: $archivedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2451,7 +2678,11 @@ typedef $$LocalAccountsTableCreateCompanionBuilder =
       required String name,
       required String kind,
       required String currency,
-      Value<String?> cardLast4,
+      Value<String?> institution,
+      Value<String> matchLast4,
+      Value<int?> loanInstallmentMinor,
+      Value<int?> paymentDay,
+      Value<String?> payFromAccountId,
       Value<DateTime?> archivedAt,
       Value<int> rowid,
     });
@@ -2462,7 +2693,11 @@ typedef $$LocalAccountsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> kind,
       Value<String> currency,
-      Value<String?> cardLast4,
+      Value<String?> institution,
+      Value<String> matchLast4,
+      Value<int?> loanInstallmentMinor,
+      Value<int?> paymentDay,
+      Value<String?> payFromAccountId,
       Value<DateTime?> archivedAt,
       Value<int> rowid,
     });
@@ -2501,8 +2736,28 @@ class $$LocalAccountsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get cardLast4 => $composableBuilder(
-    column: $table.cardLast4,
+  ColumnFilters<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get matchLast4 => $composableBuilder(
+    column: $table.matchLast4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get loanInstallmentMinor => $composableBuilder(
+    column: $table.loanInstallmentMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get paymentDay => $composableBuilder(
+    column: $table.paymentDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payFromAccountId => $composableBuilder(
+    column: $table.payFromAccountId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2546,8 +2801,28 @@ class $$LocalAccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get cardLast4 => $composableBuilder(
-    column: $table.cardLast4,
+  ColumnOrderings<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get matchLast4 => $composableBuilder(
+    column: $table.matchLast4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get loanInstallmentMinor => $composableBuilder(
+    column: $table.loanInstallmentMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get paymentDay => $composableBuilder(
+    column: $table.paymentDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payFromAccountId => $composableBuilder(
+    column: $table.payFromAccountId,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2581,8 +2856,30 @@ class $$LocalAccountsTableAnnotationComposer
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
 
-  GeneratedColumn<String> get cardLast4 =>
-      $composableBuilder(column: $table.cardLast4, builder: (column) => column);
+  GeneratedColumn<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get matchLast4 => $composableBuilder(
+    column: $table.matchLast4,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get loanInstallmentMinor => $composableBuilder(
+    column: $table.loanInstallmentMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get paymentDay => $composableBuilder(
+    column: $table.paymentDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payFromAccountId => $composableBuilder(
+    column: $table.payFromAccountId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
@@ -2626,7 +2923,11 @@ class $$LocalAccountsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<String> currency = const Value.absent(),
-                Value<String?> cardLast4 = const Value.absent(),
+                Value<String?> institution = const Value.absent(),
+                Value<String> matchLast4 = const Value.absent(),
+                Value<int?> loanInstallmentMinor = const Value.absent(),
+                Value<int?> paymentDay = const Value.absent(),
+                Value<String?> payFromAccountId = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion(
@@ -2635,7 +2936,11 @@ class $$LocalAccountsTableTableManager
                 name: name,
                 kind: kind,
                 currency: currency,
-                cardLast4: cardLast4,
+                institution: institution,
+                matchLast4: matchLast4,
+                loanInstallmentMinor: loanInstallmentMinor,
+                paymentDay: paymentDay,
+                payFromAccountId: payFromAccountId,
                 archivedAt: archivedAt,
                 rowid: rowid,
               ),
@@ -2646,7 +2951,11 @@ class $$LocalAccountsTableTableManager
                 required String name,
                 required String kind,
                 required String currency,
-                Value<String?> cardLast4 = const Value.absent(),
+                Value<String?> institution = const Value.absent(),
+                Value<String> matchLast4 = const Value.absent(),
+                Value<int?> loanInstallmentMinor = const Value.absent(),
+                Value<int?> paymentDay = const Value.absent(),
+                Value<String?> payFromAccountId = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion.insert(
@@ -2655,7 +2964,11 @@ class $$LocalAccountsTableTableManager
                 name: name,
                 kind: kind,
                 currency: currency,
-                cardLast4: cardLast4,
+                institution: institution,
+                matchLast4: matchLast4,
+                loanInstallmentMinor: loanInstallmentMinor,
+                paymentDay: paymentDay,
+                payFromAccountId: payFromAccountId,
                 archivedAt: archivedAt,
                 rowid: rowid,
               ),
