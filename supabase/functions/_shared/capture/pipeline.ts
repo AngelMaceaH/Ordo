@@ -38,7 +38,7 @@ export interface CaptureStore {
   /**
    * The user's account for this movement: by last-4 digits (preferring the
    * sending institution when several match), or, without digits, the only
-   * debit/credit account at that institution.
+   * debit, credit or savings account at that institution.
    */
   accountFor(
     userId: string,

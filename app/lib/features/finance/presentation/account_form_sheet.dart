@@ -41,6 +41,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   late AccountKind _kind;
   late Currency _currency;
   String? _payFrom;
+  int? _paymentDay;
   bool _saving = false;
   String? _error;
 
@@ -65,7 +66,8 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
         final m => '${m ~/ 100}.${(m % 100).toString().padLeft(2, '0')}',
       },
     );
-    _day = TextEditingController(text: a?.paymentDay?.toString() ?? '');
+    _paymentDay = a?.paymentDay;
+    _day = TextEditingController(text: _dayLabel(_paymentDay));
     _kind = a?.kind ?? AccountKind.debit;
     _currency = a?.currency ?? Currency.hnl;
     _payFrom = a?.payFromAccountId;
@@ -83,6 +85,30 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
 
   bool get _isLoan => _kind == AccountKind.loan;
 
+  static String _dayLabel(int? day) => day == null ? '' : 'El $day de cada mes';
+
+  /// A loan is charged on a day of the month; the calendar picks a date and
+  /// only its day is kept.
+  Future<void> _pickPaymentDay() async {
+    final now = DateTime.now();
+    final day = _paymentDay;
+    final lastOfMonth = DateTime(now.year, now.month + 1, 0).day;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: day == null
+          ? now
+          : DateTime(now.year, now.month, day.clamp(1, lastOfMonth)),
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 2, 12, 31),
+      helpText: 'Fecha de pago',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _paymentDay = picked.day;
+      _day.text = _dayLabel(picked.day);
+    });
+  }
+
   Future<void> _save() async {
     if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
     final draft = AccountDraft(
@@ -98,7 +124,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       loanInstallment: _isLoan
           ? parseAmount(_installment.text, _currency)
           : null,
-      paymentDay: _isLoan ? int.tryParse(_day.text.trim()) : null,
+      paymentDay: _isLoan ? _paymentDay : null,
       payFromAccountId: _isLoan ? _payFrom : null,
     );
     setState(() {
@@ -281,18 +307,18 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                 TextFormField(
                   key: const Key('account.day'),
                   controller: _day,
-                  keyboardType: TextInputType.number,
+                  readOnly: true,
+                  onTap: _pickPaymentDay,
                   decoration: const InputDecoration(
                     labelText: 'Día de pago',
+                    suffixIcon: Icon(Icons.calendar_month_outlined),
                     helperText:
-                        'Ese día la cuota aparece en "Por revisar" '
-                        'para confirmarla.',
+                        'Elige la próxima fecha de pago; se repite ese '
+                        'día cada mes y la cuota aparece en "Por revisar".',
                     helperMaxLines: 2,
                   ),
-                  validator: (v) {
-                    final d = int.tryParse((v ?? '').trim());
-                    return d == null || d < 1 || d > 31 ? 'Del 1 al 31' : null;
-                  },
+                  validator: (_) =>
+                      _paymentDay == null ? 'Elige el día de pago' : null,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(

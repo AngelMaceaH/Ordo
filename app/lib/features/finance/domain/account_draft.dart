@@ -3,7 +3,9 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 
 /// Institutions the app offers; must match the names the capture pipeline
 /// uses for bank senders (supabase/functions/_shared/capture/parsers/registry.ts).
-const knownInstitutions = ['BAC', 'Banpaís', 'ELGA', 'Ficohsa', 'Kash'];
+/// Kash is not listed: it is an app that moves money between banks, not a
+/// place where money is held.
+const knownInstitutions = ['BAC', 'Banpaís', 'ELGA', 'Ficohsa'];
 
 /// Values for creating or editing an account, validated before saving.
 final class AccountDraft {

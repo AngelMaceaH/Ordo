@@ -54,7 +54,7 @@ export class SupabaseCaptureStore implements CaptureStore {
       .from("accounts")
       .select("id, institution")
       .eq("user_id", userId)
-      .in("kind", ["debit", "credit"])
+      .in("kind", ["debit", "credit", "savings"])
       .is("archived_at", null);
     if (error) throw error;
     const atBank = (data ?? []).filter((r) => sameInstitution(r.institution, hint.institution));
