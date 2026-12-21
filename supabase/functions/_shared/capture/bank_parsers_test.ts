@@ -62,6 +62,20 @@ Deno.test("BAC: real forwarded plain-text notice", async () => {
   });
 });
 
+Deno.test("BAC: account movement notice from alerta@", async () => {
+  assertEquals(await run(F.BAC_ACCOUNT_MOVEMENT), {
+    parser: "bac",
+    result: {
+      direction: "expense",
+      amountMinor: 15000,
+      currency: "HNL",
+      merchant: "Transferencia enviada BAC",
+      occurredAt: new Date("2026-12-21T14:11:27Z"),
+      cardLast4: "1111",
+    },
+  });
+});
+
 Deno.test("BAC: declined purchases are skipped", async () => {
   const declined = {
     ...F.BAC_PURCHASE,

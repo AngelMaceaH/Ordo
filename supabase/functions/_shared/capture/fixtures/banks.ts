@@ -133,3 +133,16 @@ export const GMAIL_FORWARDING = {
   html: `<p>cliente@example.com ha solicitado reenviar automáticamente el correo a tu dirección ordo.aapp+alias@gmail.com.</p>
 <p>Para permitir que cliente@example.com reenvíe automáticamente el correo a tu dirección, haz clic en el enlace que aparece más abajo para confirmar la solicitud.</p>`,
 };
+
+// Real "Notificación Movimiento Monetario" layout (personal data changed).
+export const BAC_ACCOUNT_MOVEMENT = {
+  from: "BAC Honduras <alerta@baccredomatic.com>",
+  subject: "Notificación Movimiento Monetario",
+  html: `<table><tr><td><h3>Hola CLIENTE EJEMPLO ,</h3></td></tr>
+<tr><td>Se ha realizado una transacción por</td><td>LPS 150.00</td></tr></table>
+<p>Estimado(a) CLIENTE EJEMPLO</p>
+<p>BAC Credomatic le informa que se ha realizado una transacción en su cuenta en LPS, número *****1111, por un monto de 150.00 LPS.</p>
+<table><tr><td>Fecha</td><td>21/12/2026 a las 8:11:27</td></tr>
+<tr><td>Monto enviado</td><td>150.00 LPS.</td></tr></table>
+<p>Por favor verifique su transacción en el histórico transaccional de nuestra Banca en Línea.</p>`,
+};

@@ -113,6 +113,7 @@ final budgetLimitsProvider = Provider<Map<String, int>>(
 
 IconData categoryIcon(String key) => switch (key) {
   'restaurant' => Icons.restaurant,
+  'dining' => Icons.dinner_dining_outlined,
   'shopping_cart' => Icons.shopping_cart_outlined,
   'directions_car' => Icons.directions_car_outlined,
   'medical' => Icons.medical_services_outlined,
@@ -137,6 +138,7 @@ IconData categoryIcon(String key) => switch (key) {
 const pickableIcons = [
   'tag',
   'restaurant',
+  'dining',
   'shopping_cart',
   'directions_car',
   'medical',
