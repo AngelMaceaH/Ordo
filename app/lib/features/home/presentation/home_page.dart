@@ -23,6 +23,7 @@ import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/home/presentation/insight_cards.dart';
+import 'package:ordo/features/home/presentation/mobile_home.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/home_planning_cards.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -206,17 +207,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     } else if (width >= 640) {
       cards = stack([
         alerts,
-        kpis,
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: month),
-              const SizedBox(width: 16),
-              Expanded(child: level),
-            ],
+        if (wide)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: month),
+                const SizedBox(width: 16),
+                Expanded(child: level),
+              ],
+            ),
           ),
-        ),
+        kpis,
+        if (!wide) level,
         review,
         upcoming,
         daily,
@@ -226,9 +229,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     } else {
       cards = stack([
         alerts,
-        month,
-        kpis,
         review,
+        kpis,
         upcoming,
         daily,
         movements,
@@ -239,17 +241,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     return Scaffold(
-      floatingActionButton: wide
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 76),
-              child: FloatingActionButton.extended(
-                key: const Key('home.add'),
-                onPressed: () => showAddTransactionSheet(context),
-                icon: const Icon(Icons.add),
-                label: const Text('Registrar'),
-              ),
-            ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => ref.read(syncControllerProvider).syncNow(),
@@ -262,12 +253,16 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
             children: [
               FadeSlideIn(
-                child: _Header(
-                  name: profile?.displayName ?? '',
-                  pending: pending.length,
-                  stats: stats,
-                  wide: wide,
-                ),
+                child: wide
+                    ? _Header(
+                        name: profile?.displayName ?? '',
+                        pending: pending.length,
+                        stats: stats,
+                        wide: wide,
+                      )
+                    // Phones: banking-style top (net worth, quick actions,
+                    // month), which replaces the month card.
+                    : MobileHomeTop(name: profile?.displayName ?? ''),
               ),
               const SizedBox(height: 24),
               ...cards,
@@ -279,7 +274,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
-String _greeting(DateTime now) => switch (now.hour) {
+/// Greeting for the time of day.
+String greeting(DateTime now) => switch (now.hour) {
   < 5 => 'Buenas noches',
   < 12 => 'Buenos días',
   < 19 => 'Buenas tardes',
@@ -346,7 +342,7 @@ class _Header extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          name.isEmpty ? _greeting(now) : '${_greeting(now)}, $name',
+          name.isEmpty ? greeting(now) : '${greeting(now)}, $name',
           style: wide
               ? theme.textTheme.displaySmall
               : theme.textTheme.headlineLarge,

@@ -23,6 +23,7 @@ Future<void> showAddTransactionSheet(
   String? loanWith,
   String? transferTo,
   Money? amount,
+  TransactionDirection? direction,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -34,6 +35,7 @@ Future<void> showAddTransactionSheet(
     loanWith: loanWith,
     transferTo: transferTo,
     amount: amount,
+    direction: direction,
   ),
 );
 
@@ -61,6 +63,7 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
     this.loan,
     this.loanWith,
     this.transferTo,
+    this.direction,
     this.amount,
     super.key,
   });
@@ -78,6 +81,9 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
   /// Starts a new transfer into this account (e.g. paying a credit card),
   /// from a debit account of the same bank when there is one.
   final String? transferTo;
+
+  /// Starts a new movement of this kind (quick actions on the home page).
+  final TransactionDirection? direction;
 
   /// Prefilled amount of a new movement.
   final Money? amount;
@@ -116,6 +122,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   void initState() {
     super.initState();
     final tx = widget.edit;
+    if (tx == null && widget.direction != null) _direction = widget.direction!;
     if (tx == null && widget.loan != null) {
       _direction = widget.loan == LoanRole.lent
           ? TransactionDirection.expense

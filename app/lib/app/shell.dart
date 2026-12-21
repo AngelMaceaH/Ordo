@@ -12,6 +12,7 @@ import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 900;
@@ -115,9 +116,9 @@ class AppShell extends StatelessWidget {
       children: [
         Positioned.fill(child: child),
         Positioned(
-          left: 16,
-          right: 16,
-          bottom: 12 + MediaQuery.paddingOf(context).bottom,
+          left: 0,
+          right: 0,
+          bottom: 0,
           child: _BottomBar(index: _index),
         ),
       ],
@@ -436,103 +437,175 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
+/// Phone navigation, banking-app style: four tabs and a raised "+" in the
+/// middle that registers a movement. "Más" holds the rest of the pages.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({required this.index});
 
+  /// Index into [_destinations] of the current page.
   final int index;
 
+  static const List<String> _tabs = [AppRoutes.home, AppRoutes.movements];
+  static const List<String> _tabsRight = [AppRoutes.accounts];
+
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(26),
-    child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-      child: Container(
-        height: 64,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: OrdoColors.ink.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: OrdoColors.glassBorder),
-        ),
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final w = c.maxWidth / _destinations.length;
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutCubic,
-                  left: w * index,
-                  width: w,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: OrdoColors.indigo,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: OrdoColors.indigo.withValues(alpha: 0.5),
-                          blurRadius: 16,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    for (final (i, d) in _destinations.indexed)
-                      Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => context.go(d.path),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                i == index ? d.selectedIcon : d.icon,
-                                size: 20,
-                                color: i == index
-                                    ? Colors.white
-                                    : OrdoColors.textMuted,
-                              ),
-                              // Narrow bars only label the current tab.
-                              if (w >= 64 || i == index) ...[
-                                const SizedBox(height: 2),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    d.label,
-                                    maxLines: 1,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: i == index
-                                              ? Colors.white
-                                              : OrdoColors.textMuted,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
+  Widget build(BuildContext context) {
+    final current = _destinations[index].path;
+    final inMore = ![..._tabs, ..._tabsRight].contains(current);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    Widget tab(String path) {
+      final d = _destinations.firstWhere((d) => d.path == path);
+      return _BarItem(
+        label: d.path == AppRoutes.home ? 'Inicio' : d.label,
+        icon: current == path ? d.selectedIcon : d.icon,
+        selected: current == path,
+        onTap: () => context.go(path),
+      );
+    }
+
+    final bar = Container(
+      height: 66 + bottom,
+      padding: EdgeInsets.only(bottom: bottom),
+      decoration: BoxDecoration(
+        color: OrdoColors.isLight ? Colors.white : OrdoColors.sheet,
+        border: Border(top: BorderSide(color: OrdoColors.glassBorder)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
       ),
-    ),
-  );
+      child: Row(
+        children: [
+          for (final p in _tabs) Expanded(child: tab(p)),
+          const Expanded(child: SizedBox()),
+          for (final p in _tabsRight) Expanded(child: tab(p)),
+          Expanded(
+            child: _BarItem(
+              key: const Key('shell.more'),
+              label: 'Más',
+              icon: Icons.menu,
+              selected: inMore,
+              onTap: () => unawaited(_showMore(context, current)),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        bar,
+        Positioned(
+          top: -22,
+          child: Material(
+            key: const Key('shell.add'),
+            shape: const CircleBorder(),
+            color: OrdoColors.isLight ? OrdoColors.indigo : Colors.white,
+            elevation: 6,
+            shadowColor: Colors.black38,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => unawaited(showAddTransactionSheet(context)),
+              child: SizedBox(
+                width: 62,
+                height: 62,
+                child: Icon(
+                  Icons.add,
+                  size: 30,
+                  color: OrdoColors.isLight
+                      ? Colors.white
+                      : OrdoColors.palette.heroEnd,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showMore(BuildContext context, String current) =>
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final d in _destinations)
+                  if (![..._tabs, ..._tabsRight].contains(d.path))
+                    ListTile(
+                      leading: Icon(
+                        d.path == current ? d.selectedIcon : d.icon,
+                        color: d.path == current ? OrdoColors.mint : null,
+                      ),
+                      title: Text(d.label),
+                      selected: d.path == current,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        context.go(d.path);
+                      },
+                    ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _BarItem extends StatelessWidget {
+  const _BarItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? OrdoColors.text : OrdoColors.textFaint;
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 24, color: color),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Sync state as a small pill; tap to sync now.
 class SyncStatusChip extends ConsumerWidget {
-  const SyncStatusChip({super.key});
+  const SyncStatusChip({this.compact = false, super.key});
+
+  /// Only the icon (phone headers).
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -570,13 +643,15 @@ class SyncStatusChip extends ConsumerWidget {
                 spinning: phase == SyncPhase.syncing,
                 child: Icon(icon, size: 16, color: color),
               ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: color),
-              ),
+              if (!compact) ...[
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: color),
+                ),
+              ],
             ],
           ),
         ),
