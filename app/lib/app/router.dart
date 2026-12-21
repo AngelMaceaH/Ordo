@@ -1,6 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ordo/app/shell.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
@@ -25,11 +26,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingPage(),
       ),
-      GoRoute(path: AppRoutes.home, builder: (_, _) => const HomePage()),
-      GoRoute(path: AppRoutes.capture, builder: (_, _) => const CapturePage()),
-      GoRoute(
-        path: AppRoutes.accounts,
-        builder: (_, _) => const AccountsPage(),
+      ShellRoute(
+        builder: (_, state, child) =>
+            AppShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            pageBuilder: (_, state) => _fade(state, const HomePage()),
+          ),
+          GoRoute(
+            path: AppRoutes.accounts,
+            pageBuilder: (_, state) => _fade(state, const AccountsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.capture,
+            pageBuilder: (_, state) => _fade(state, const CapturePage()),
+          ),
+        ],
       ),
     ],
   );
@@ -39,3 +52,25 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// Tabs cross-fade with a slight zoom instead of sliding like pushed pages.
+Page<void> _fade(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 380),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      child: child,
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );

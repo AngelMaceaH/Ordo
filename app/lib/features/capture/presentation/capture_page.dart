@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/core/config/env.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/data/supabase_capture_alias_repository.dart';
@@ -66,48 +69,43 @@ class _CapturePageState extends ConsumerState<CapturePage> {
     final alias = ref.watch(captureAliasProvider);
     final profile = ref.watch(profileProvider).value;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Captura automática')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const Text(
-            'Reenvía los correos de tu banco a tu dirección de Ordo y tus '
-            'gastos aparecerán solos en "Por revisar". Confirmarlos te da XP.',
-          ),
-          const SizedBox(height: 24),
-          ...alias.when(
-            loading: () => [const Center(child: CircularProgressIndicator())],
-            error: (_, _) => [
-              const Text('No pudimos cargar tu alias. Revisa tu conexión.'),
-              TextButton(
-                onPressed: () => ref.invalidate(captureAliasProvider),
-                child: const Text('Reintentar'),
-              ),
-            ],
-            data: (value) {
-              if (value == null || _editing) {
-                if (_alias.text.isEmpty) {
-                  _alias.text =
-                      value ?? CaptureAlias.suggest(profile?.displayName ?? '');
-                }
-                return [_aliasForm()];
+    return ShellPage(
+      title: 'Captura automática',
+      subtitle:
+          'Reenvía los correos de tu banco y tus gastos aparecen solos en '
+          '"Por revisar".',
+      children: [
+        ...alias.when(
+          loading: () => [const Center(child: CircularProgressIndicator())],
+          error: (_, _) => [
+            const Text('No pudimos cargar tu alias. Revisa tu conexión.'),
+            TextButton(
+              onPressed: () => ref.invalidate(captureAliasProvider),
+              child: const Text('Reintentar'),
+            ),
+          ],
+          data: (value) {
+            if (value == null || _editing) {
+              if (_alias.text.isEmpty) {
+                _alias.text =
+                    value ?? CaptureAlias.suggest(profile?.displayName ?? '');
               }
-              return [
-                _AddressCard(
-                  alias: value,
-                  onEdit: () => setState(() {
-                    _alias.text = value;
-                    _editing = true;
-                  }),
-                ),
-                const SizedBox(height: 24),
-                const _Steps(),
-              ];
-            },
-          ),
-        ],
-      ),
+              return [GlassCard(child: _aliasForm())];
+            }
+            return [
+              _AddressCard(
+                alias: value,
+                onEdit: () => setState(() {
+                  _alias.text = value;
+                  _editing = true;
+                }),
+              ),
+              const SizedBox(height: 16),
+              const _Steps(),
+            ];
+          },
+        ),
+      ],
     );
   }
 
@@ -154,42 +152,44 @@ class _AddressCard extends StatelessWidget {
     final address = Env.captureInboxAddress.isEmpty
         ? null
         : CaptureAlias.address(Env.captureInboxAddress, alias);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Tu dirección de captura', style: theme.textTheme.bodySmall),
-            const SizedBox(height: 4),
-            SelectableText(
-              address ?? 'Alias: $alias (falta configurar la bandeja de Ordo)',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                if (address != null)
-                  TextButton.icon(
-                    icon: const Icon(Icons.copy),
-                    label: const Text('Copiar'),
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: address));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Dirección copiada')),
-                        );
-                      }
-                    },
-                  ),
-                TextButton(
-                  onPressed: onEdit,
-                  child: const Text('Cambiar alias'),
+    return GlassCard(
+      tint: OrdoColors.indigoLight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CardHeader(
+            'Tu dirección de captura',
+            icon: Icons.alternate_email,
+          ),
+          const SizedBox(height: 14),
+          SelectableText(
+            address ?? 'Alias: $alias (falta configurar la bandeja de Ordo)',
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            children: [
+              if (address != null)
+                FilledButton.icon(
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('Copiar'),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: address));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Dirección copiada')),
+                      );
+                    }
+                  },
                 ),
-              ],
-            ),
-          ],
-        ),
+              OutlinedButton(
+                onPressed: onEdit,
+                child: const Text('Cambiar alias'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -207,18 +207,49 @@ class _Steps extends StatelessWidget {
       _step3,
       'Listo: cada compra llega a "Por revisar". Confírmala y gana 5 XP.',
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Cómo activarlo', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final (i, s) in steps.indexed)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(radius: 14, child: Text('${i + 1}')),
-            title: Text(s),
-          ),
-      ],
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CardHeader('Cómo activarlo', icon: Icons.route_outlined),
+          const SizedBox(height: 16),
+          for (final (i, s) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i == steps.length - 1
+                          ? OrdoColors.mint
+                          : OrdoColors.indigo,
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      style: sora(13, FontWeight.w700).copyWith(
+                        color: i == steps.length - 1
+                            ? OrdoColors.ink
+                            : Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(s, style: theme.textTheme.bodyMedium),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

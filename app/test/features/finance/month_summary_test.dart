@@ -61,4 +61,17 @@ void main() {
     expect(ids.every(re.hasMatch), isTrue);
     expect(ids.toSet(), hasLength(1000));
   });
+
+  test('monthsWithData keeps distinct months, newest first', () {
+    expect(
+      monthsWithData([
+        DateTime(2026, 12, 20),
+        DateTime(2026, 11, 2),
+        DateTime(2026, 12, 5),
+        DateTime(2025, 12, 31),
+      ]),
+      [DateTime(2026, 12), DateTime(2026, 11), DateTime(2025, 12)],
+    );
+    expect(monthsWithData(const []), isEmpty);
+  });
 }

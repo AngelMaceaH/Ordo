@@ -57,6 +57,16 @@ final class Money implements Comparable<Money> {
 
   Money abs() => Money(minorUnits.abs(), currency);
 
+  /// Plain decimal text that [Money.parse] reads back, e.g. `1234.50`.
+  String toDecimalString() {
+    final f = currency.factor;
+    final sign = minorUnits < 0 ? '-' : '';
+    final abs = minorUnits.abs();
+    if (currency.decimals == 0) return '$sign$abs';
+    final frac = (abs % f).toString().padLeft(currency.decimals, '0');
+    return '$sign${abs ~/ f}.$frac';
+  }
+
   String format({String? locale}) {
     final formatter = NumberFormat.currency(
       locale: locale,

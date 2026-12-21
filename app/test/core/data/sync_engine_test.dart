@@ -294,6 +294,36 @@ void main() {
     });
   });
 
+  test('active months list only months with confirmed data', () async {
+    Transaction tx(String id, DateTime at, TransactionStatus status) =>
+        Transaction(
+          id: id,
+          userId: 'u1',
+          direction: TransactionDirection.expense,
+          amount: const Money(100, Currency.hnl),
+          occurredAt: at,
+          source: TransactionSource.manual,
+          status: status,
+        );
+    await repo.save(
+      tx('a', DateTime(2026, 11, 3), TransactionStatus.confirmed),
+    );
+    await repo.save(
+      tx('b', DateTime(2026, 12, 9), TransactionStatus.confirmed),
+    );
+    await repo.save(
+      tx('c', DateTime(2026, 12, 2), TransactionStatus.confirmed),
+    );
+    await repo.save(
+      tx('d', DateTime(2027, 1, 2), TransactionStatus.pendingReview),
+    );
+
+    expect(await repo.watchActiveMonths().first, [
+      DateTime(2026, 12),
+      DateTime(2026, 11),
+    ]);
+  });
+
   test('captured rows wait in review until confirmed', () async {
     remote.serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')];
     await engine.sync();

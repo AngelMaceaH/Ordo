@@ -4,17 +4,22 @@ import 'package:intl/intl.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/uuid.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 
-Future<void> showAddTransactionSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const AddTransactionSheet(),
-    );
+/// Opens the sheet to add a movement, or to edit [edit] when given.
+Future<void> showAddTransactionSheet(
+  BuildContext context, {
+  Transaction? edit,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => AddTransactionSheet(edit: edit),
+);
 
 /// Parses a user-typed amount for [currency]. Returns `null` if invalid or
 /// not positive.
@@ -30,7 +35,10 @@ Money? parseAmount(String input, Currency currency) {
 }
 
 class AddTransactionSheet extends ConsumerStatefulWidget {
-  const AddTransactionSheet({super.key});
+  const AddTransactionSheet({this.edit, super.key});
+
+  /// The movement being edited; `null` to add a new one.
+  final Transaction? edit;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -41,10 +49,29 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _merchant = TextEditingController();
-  TransactionDirection _direction = TransactionDirection.expense;
+  // Expenses mostly arrive from bank emails; manual entries are usually
+  // income, so that is the default.
+  TransactionDirection _direction = TransactionDirection.income;
   String? _accountId;
+  String? _bank;
   DateTime _date = DateTime.now();
   bool _saving = false;
+
+  /// Main banks where income usually lands.
+  static const _incomeBanks = ['BAC', 'Ficohsa'];
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = widget.edit;
+    if (tx != null) {
+      _direction = tx.direction;
+      _accountId = tx.accountId;
+      _date = tx.occurredAt;
+      _amount.text = tx.amount.toDecimalString();
+      _merchant.text = tx.merchant ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -53,12 +80,18 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     super.dispose();
   }
 
-  Account? _selected(List<Account> accounts) {
+  Account? _selected(List<Account> accounts, Currency currency) {
     if (accounts.isEmpty) return null;
-    return accounts.firstWhere(
-      (a) => a.id == _accountId,
-      orElse: () => accounts.first,
-    );
+    final picked = accounts.where((a) => a.id == _accountId).firstOrNull;
+    if (picked != null) return picked;
+    // Income usually lands in a debit account in the main currency.
+    if (_direction == TransactionDirection.income) {
+      final debit = accounts
+          .where((a) => a.kind == AccountKind.debit && a.currency == currency)
+          .firstOrNull;
+      if (debit != null) return debit;
+    }
+    return accounts.first;
   }
 
   Future<void> _pickDate() async {
@@ -70,14 +103,16 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       lastDate: now,
     );
     if (picked != null) {
-      // Keep the current time of day so ordering within a day stays natural.
+      // Keep the time of day (now, or the edited movement's) so ordering
+      // within a day stays natural.
+      final time = widget.edit == null ? now : _date;
       setState(
         () => _date = DateTime(
           picked.year,
           picked.month,
           picked.day,
-          now.hour,
-          now.minute,
+          time.hour,
+          time.minute,
         ),
       );
     }
@@ -93,15 +128,18 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           .read(transactionRepositoryProvider)
           .save(
             Transaction(
-              id: uuidV4(),
-              userId: ref.read(currentUserIdProvider),
+              id: widget.edit?.id ?? uuidV4(),
+              userId: widget.edit?.userId ?? ref.read(currentUserIdProvider),
               direction: _direction,
               amount: amount,
               occurredAt: _date,
-              source: TransactionSource.manual,
-              status: TransactionStatus.confirmed,
+              source: widget.edit?.source ?? TransactionSource.manual,
+              status: widget.edit?.status ?? TransactionStatus.confirmed,
               accountId: account.id,
+              categoryId: widget.edit?.categoryId,
               merchant: merchant.isEmpty ? null : merchant,
+              note: widget.edit?.note,
+              externalRef: widget.edit?.externalRef,
             ),
           );
       if (mounted) Navigator.of(context).pop();
@@ -118,8 +156,24 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accounts = ref.watch(accountsProvider).value ?? const [];
-    final account = _selected(accounts);
+    final all = ref.watch(accountsProvider).value ?? const <Account>[];
+    final banks = groupByInstitution(
+      all,
+      first: _direction == TransactionDirection.income
+          ? _incomeBanks
+          : const [],
+    );
+    // With no bank picked yet, use the selected account's (when editing).
+    final current = all.where((a) => a.id == _accountId).firstOrNull;
+    final bankName =
+        _bank ??
+        (current == null ? null : current.institution ?? cashGroupTitle);
+    final bank =
+        banks.where((b) => b.$1 == bankName).firstOrNull ?? banks.firstOrNull;
+    final accounts = bank?.$2 ?? const <Account>[];
+    final currency =
+        ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
+    final account = _selected(accounts, currency);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -134,7 +188,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Registrar movimiento', style: theme.textTheme.titleLarge),
+            Text(
+              widget.edit == null
+                  ? 'Registrar movimiento'
+                  : 'Editar movimiento',
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             SegmentedButton<TransactionDirection>(
               segments: const [
@@ -150,7 +209,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 ),
               ],
               selected: {_direction},
-              onSelectionChanged: (s) => setState(() => _direction = s.single),
+              onSelectionChanged: (s) => setState(() {
+                _direction = s.single;
+                // New movements start again from the first bank for the new
+                // direction; an edited one keeps its account.
+                if (widget.edit == null) {
+                  _bank = null;
+                  _accountId = null;
+                }
+              }),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -183,8 +250,30 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               maxLength: 120,
               textCapitalization: TextCapitalization.sentences,
             ),
+            if (banks.length > 1) ...[
+              Text('Banco', style: theme.textTheme.labelMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (name, _) in banks)
+                    ChoiceChip(
+                      key: Key('tx.bank.$name'),
+                      label: Text(name),
+                      selected: name == bank?.$1,
+                      onSelected: (_) => setState(() {
+                        _bank = name;
+                        _accountId = null;
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             if (accounts.length > 1)
               DropdownButtonFormField<String>(
+                key: ValueKey('tx.account.${bank?.$1}'),
                 initialValue: account?.id,
                 decoration: const InputDecoration(labelText: 'Cuenta'),
                 items: [

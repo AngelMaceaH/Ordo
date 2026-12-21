@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/data/supabase_kash_handles_repository.dart';
@@ -28,15 +31,24 @@ final kashHandlesProvider = FutureProvider<List<String>>(
 
 const _moneyLocale = 'es_HN';
 
+/// Group title for accounts without an institution.
+const cashGroupTitle = 'Efectivo y otras';
+
 /// Groups accounts by institution: known banks in a fixed order, then any
 /// other institution alphabetically, then accounts without one (cash).
-List<(String, List<Account>)> groupByInstitution(List<Account> accounts) {
+/// Institutions in [first] go ahead of everything, in that order.
+List<(String, List<Account>)> groupByInstitution(
+  List<Account> accounts, {
+  List<String> first = const [],
+}) {
   final groups = <String, List<Account>>{};
   for (final a in accounts) {
     groups.putIfAbsent(a.institution ?? '', () => []).add(a);
   }
   int rank(String k) {
     if (k.isEmpty) return 1 << 20;
+    final f = first.indexOf(k);
+    if (f >= 0) return f - first.length;
     final i = knownInstitutions.indexOf(k);
     return i >= 0 ? i : knownInstitutions.length;
   }
@@ -47,7 +59,7 @@ List<(String, List<Account>)> groupByInstitution(List<Account> accounts) {
       return r != 0 ? r : a.compareTo(b);
     });
   return [
-    for (final k in keys) (k.isEmpty ? 'Efectivo y otras' : k, groups[k]!),
+    for (final k in keys) (k.isEmpty ? cashGroupTitle : k, groups[k]!),
   ];
 }
 
@@ -57,58 +69,146 @@ class AccountsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(accountsProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mis cuentas')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Agregar cuenta'),
+    final count = accounts.value?.length ?? 0;
+    return ShellPage(
+      title: 'Mis cuentas',
+      subtitle: count == 0
+          ? 'Ordénalas por banco'
+          : '$count ${count == 1 ? 'cuenta' : 'cuentas'} organizadas por banco',
+      action: PageAction(
+        label: 'Agregar cuenta',
+        icon: Icons.add,
         onPressed: () => unawaited(showAccountForm(context)),
       ),
-      body: accounts.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('No se pudieron cargar.')),
-        data: (list) {
-          if (list.isEmpty) {
-            return const Center(
-              child: Text('Agrega tus cuentas para organizar tus movimientos.'),
-            );
-          }
-          final byId = {for (final a in list) a.id: a};
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-            children: [
-              for (final (title, group) in groupByInstitution(list)) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+      children: [
+        ...accounts.when(
+          loading: () => [const Center(child: CircularProgressIndicator())],
+          error: (_, _) => [const Text('No se pudieron cargar.')],
+          data: (list) {
+            if (list.isEmpty) {
+              return [
+                const GlassCard(
                   child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    'Agrega tus cuentas para organizar tus movimientos.',
                   ),
                 ),
-                Card(
-                  child: Column(
-                    children: [
-                      for (final a in group)
-                        ListTile(
-                          leading: Icon(accountKindIcon(a.kind)),
-                          title: Text(a.name),
-                          subtitle: Text(_subtitle(a, byId)),
-                          onTap: () => unawaited(
-                            showAccountForm(context, existing: a),
-                          ),
-                        ),
-                    ],
+              ];
+            }
+            final byId = {for (final a in list) a.id: a};
+            return [
+              ResponsiveColumns(
+                items: [
+                  for (final (title, group) in groupByInstitution(list))
+                    _InstitutionCard(title: title, accounts: group, byId: byId),
+                ],
+              ),
+            ];
+          },
+        ),
+        const SizedBox(height: 16),
+        const _KashSection(),
+      ],
+    );
+  }
+}
+
+class _InstitutionCard extends StatelessWidget {
+  const _InstitutionCard({
+    required this.title,
+    required this.accounts,
+    required this.byId,
+  });
+
+  final String title;
+  final List<Account> accounts;
+  final Map<String, Account> byId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [OrdoColors.indigo, Color(0xFF6D28D9)],
                   ),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-              ],
-              const _KashSection(),
+                child: Text(
+                  title.characters.first.toUpperCase(),
+                  style: sora(17, FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+              GlassPill(child: Text('${accounts.length}')),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 10),
+          for (final a in accounts)
+            _AccountRow(account: a, subtitle: _subtitle(a, byId)),
+        ],
       ),
     );
   }
 }
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({required this.account, required this.subtitle});
+
+  final Account account;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(16),
+    onTap: () => unawaited(showAccountForm(context, existing: account)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      child: Row(
+        children: [
+          IconTile(
+            accountKindIcon(account.kind),
+            color: _kindColor(account.kind),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  account.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: OrdoColors.textFaint),
+        ],
+      ),
+    ),
+  );
+}
+
+Color _kindColor(AccountKind kind) => switch (kind) {
+  AccountKind.cash => OrdoColors.warning,
+  AccountKind.debit => OrdoColors.indigoLight,
+  AccountKind.credit => OrdoColors.expense,
+  AccountKind.savings => OrdoColors.mint,
+  AccountKind.contribution => const Color(0xFFC4B5FD),
+  AccountKind.loan => const Color(0xFFFDBA74),
+};
 
 /// Kash moves money between banks; it holds no money, so it is not an
 /// account. The user's own Kash users tell own-account moves from payments.
@@ -122,27 +222,28 @@ class _KashSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
-          child: Text('Kash', style: Theme.of(context).textTheme.titleMedium),
-        ),
-        Card(
+        GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          onTap: handles.isLoading
+              ? null
+              : () => unawaited(_edit(context, ref, value)),
           child: ListTile(
-            leading: const Icon(Icons.swap_horiz),
+            leading: const IconTile(Icons.swap_horiz, color: OrdoColors.mint),
             title: Text(
               handles.isLoading
                   ? 'Cargando…'
                   : value.isEmpty
                   ? 'Agrega tu usuario de Kash'
-                  : 'Tus usuarios: ${KashHandles.format(value)}',
+                  : 'Kash: ${KashHandles.format(value)}',
             ),
             subtitle: const Text(
               'Lo que envíes a estos usuarios es un movimiento entre tus '
               'cuentas y no cuenta como gasto. A otras personas, sí.',
             ),
-            onTap: handles.isLoading
-                ? null
-                : () => unawaited(_edit(context, ref, value)),
+            trailing: const Icon(
+              Icons.chevron_right,
+              color: OrdoColors.textFaint,
+            ),
           ),
         ),
       ],

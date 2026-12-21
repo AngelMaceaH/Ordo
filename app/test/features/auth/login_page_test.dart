@@ -39,12 +39,19 @@ final class _FakeAuthRepository implements AuthRepository {
 void main() {
   late _FakeAuthRepository repo;
 
-  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
-    ProviderScope(
-      overrides: [authRepositoryProvider.overrideWithValue(repo)],
-      child: const MaterialApp(home: LoginPage()),
-    ),
-  );
+  Future<void> pump(WidgetTester tester) {
+    // Desktop-sized window so the whole form is on screen.
+    tester.view
+      ..physicalSize = const Size(1400, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: LoginPage()),
+      ),
+    );
+  }
 
   setUp(() => repo = _FakeAuthRepository());
 

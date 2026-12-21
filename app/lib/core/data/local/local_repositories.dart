@@ -3,6 +3,7 @@ import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/local/row_mappers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
@@ -28,6 +29,19 @@ final class LocalTransactionRepository implements TransactionRepository {
       ..orderBy([(r) => OrderingTerm.desc(r.occurredAt)])
       ..limit(limit);
     return query.watch().map(_toDomain);
+  }
+
+  @override
+  Stream<List<DateTime>> watchActiveMonths() {
+    final query = _db.selectOnly(_t)
+      ..addColumns([_t.occurredAt])
+      ..where(
+        _t.deletedAt.isNull() &
+            _t.status.equals(Wire.status(TransactionStatus.confirmed)),
+      );
+    return query.watch().map(
+      (rows) => monthsWithData(rows.map((r) => r.read(_t.occurredAt)!)),
+    );
   }
 
   @override

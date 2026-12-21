@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:ordo/app/shell.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/motion.dart';
+
+/// Main action of a page: a header button on wide screens, a floating button
+/// above the bottom bar on narrow ones.
+class PageAction {
+  const PageAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final Key? key;
+}
+
+/// Layout of a signed-in screen: big title, optional subtitle and action,
+/// then [children] entering with a stagger.
+class ShellPage extends StatelessWidget {
+  const ShellPage({
+    required this.title,
+    required this.children,
+    this.subtitle,
+    this.action,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final PageAction? action;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= wideLayout;
+    final action = this.action;
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: wide
+                    ? theme.textTheme.displaySmall
+                    : theme.textTheme.headlineLarge,
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: OrdoColors.textMuted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (wide && action != null) ...[
+          const SizedBox(width: 16),
+          FilledButton.icon(
+            key: action.key,
+            onPressed: action.onPressed,
+            icon: Icon(action.icon, size: 18),
+            label: Text(action.label),
+          ),
+        ],
+      ],
+    );
+    return Scaffold(
+      floatingActionButton: wide || action == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 76),
+              child: FloatingActionButton.extended(
+                key: action.key,
+                onPressed: action.onPressed,
+                icon: Icon(action.icon),
+                label: Text(action.label),
+              ),
+            ),
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            wide ? 28 : 16,
+            wide ? 28 : 12,
+            wide ? 28 : 16,
+            wide ? 32 : 170,
+          ),
+          children: [
+            FadeSlideIn(child: header),
+            const SizedBox(height: 24),
+            for (final (i, c) in children.indexed)
+              FadeSlideIn.nth(i + 1, child: c),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays [items] out in as many columns as fit [minWidth], filling columns
+/// in turn (cards of different heights stay compact).
+class ResponsiveColumns extends StatelessWidget {
+  const ResponsiveColumns({
+    required this.items,
+    this.minWidth = 340,
+    this.gap = 16,
+    super.key,
+  });
+
+  final List<Widget> items;
+  final double minWidth;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, c) {
+      final n = (c.maxWidth / minWidth).floor().clamp(1, 3);
+      final columns = List.generate(n, (_) => <Widget>[]);
+      for (final (i, w) in items.indexed) {
+        final col = columns[i % n];
+        if (col.isNotEmpty) col.add(SizedBox(height: gap));
+        col.add(FadeSlideIn.nth(i, child: w));
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, col) in columns.indexed) ...[
+            if (i > 0) SizedBox(width: gap),
+            Expanded(child: Column(children: col)),
+          ],
+        ],
+      );
+    },
+  );
+}

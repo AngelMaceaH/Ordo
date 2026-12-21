@@ -30,6 +30,14 @@ Map<Currency, CurrencyTotals> summarize(Iterable<Transaction> transactions) {
   return totals;
 }
 
+/// Distinct months (day 1, local time) of [dates], newest first.
+List<DateTime> monthsWithData(Iterable<DateTime> dates) {
+  final months = {
+    for (final d in dates.map((d) => d.toLocal())) DateTime(d.year, d.month),
+  }.toList()..sort((a, b) => b.compareTo(a));
+  return months;
+}
+
 /// `[start of month, start of next month)` in local time.
 ({DateTime from, DateTime to}) monthRange(DateTime now) => (
   from: DateTime(now.year, now.month),

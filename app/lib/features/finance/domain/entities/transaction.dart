@@ -4,7 +4,7 @@ import 'package:ordo/core/money/money.dart';
 enum TransactionDirection { expense, income }
 
 /// Where a transaction came from. Mirrors `transaction_source` in Postgres.
-enum TransactionSource { manual, email, notification }
+enum TransactionSource { manual, email, notification, scheduled }
 
 /// Auto-captured transactions land as [pendingReview] until the user
 /// confirms them. Mirrors `transaction_status` in Postgres.
