@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:ordo/core/data/local/app_database.dart';
@@ -34,6 +35,14 @@ final class SyncEngine {
   static const String _txCursor = 'transactions';
   static const String _accountCursor = 'accounts';
 
+  /// Tables mirrored into `local_docs` (pull only).
+  static const List<String> docTables = [
+    'categories',
+    'budgets',
+    'recurring_payments',
+    'savings_goals',
+  ];
+
   final StreamController<SyncPhase> _phase =
       StreamController<SyncPhase>.broadcast();
   SyncPhase _current = SyncPhase.idle;
@@ -63,6 +72,9 @@ final class SyncEngine {
         await _push();
         await _pullTransactions();
         await _pullAccounts();
+        for (final table in docTables) {
+          await _pullDocs(table);
+        }
         await _pullStats();
         _emit(SyncPhase.idle);
       } on Object {
@@ -198,6 +210,7 @@ final class SyncEngine {
               (row['loan_installment_minor'] as num?)?.toInt(),
             ),
             paymentDay: Value((row['payment_day'] as num?)?.toInt()),
+            statementDay: Value((row['statement_day'] as num?)?.toInt()),
             payFromAccountId: Value(row['pay_from_account_id'] as String?),
             balanceMinor: Value((row['balance_minor'] as num?)?.toInt()),
             balanceAt: Value(_parseTs(row['balance_at'])),
@@ -205,6 +218,34 @@ final class SyncEngine {
           ),
           mode: InsertMode.insertOrReplace,
         );
+      }
+    }),
+  );
+
+  /// Soft-deleted rows (`deleted_at` set) are removed locally.
+  Future<void> _pullDocs(String table) => _pullPaged(
+    cursorKey: 'doc:$table',
+    fetch: (since) =>
+        _remote.rowsChangedSince(table, since, limit: pullPageSize),
+    apply: (rows) => _db.batch((b) {
+      for (final row in rows) {
+        final id = row['id'] as String;
+        if (row['deleted_at'] != null) {
+          b.deleteWhere(
+            _db.localDocs,
+            (d) => d.kind.equals(table) & d.id.equals(id),
+          );
+        } else {
+          b.insert(
+            _db.localDocs,
+            LocalDocsCompanion.insert(
+              kind: table,
+              id: id,
+              data: jsonEncode(row),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
+        }
       }
     }),
   );

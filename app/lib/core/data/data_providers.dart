@@ -9,6 +9,8 @@ import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/data/planning_store.dart';
+import 'package:ordo/features/planning/domain/planning_repository.dart';
 
 /// Id of the signed-in user. Throws when signed out; user-scoped providers
 /// below are only read from screens behind the session gate.
@@ -49,6 +51,14 @@ final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
 
 final accountRepositoryProvider = Provider<AccountRepository>(
   (ref) => LocalAccountRepository(ref.watch(databaseProvider)),
+);
+
+final planningRepositoryProvider = Provider<PlanningRepository>(
+  (ref) => PlanningStore(
+    ref.watch(databaseProvider),
+    ref.watch(supabaseClientProvider),
+    refresh: ref.watch(syncControllerProvider).syncNow,
+  ),
 );
 
 final userStatsRepositoryProvider = Provider<UserStatsRepository>(

@@ -23,6 +23,9 @@ import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/home/presentation/insight_cards.dart';
+import 'package:ordo/features/planning/domain/planning_logic.dart';
+import 'package:ordo/features/planning/presentation/home_planning_cards.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 const String _moneyLocale = 'es_419';
 
@@ -100,7 +103,27 @@ class _HomePageState extends ConsumerState<HomePage> {
     final review = pending.isEmpty ? null : _PendingCard(items: pending);
     final movements = _TodayCard(today: today);
     final insights = ref.watch(monthInsightsProvider);
-    final payments = ref.watch(upcomingPaymentsProvider);
+    final due = ref.watch(dueSoonProvider);
+    final now = DateTime.now();
+    final cardAlerts = [
+      for (final d in due)
+        if (d.kind == DueKind.card && d.daysLeft(now) <= cardWarningDays)
+          CardDueAlert(item: d),
+    ];
+    final lastMonth = ref.watch(lastMonthMovementsProvider).value ?? const [];
+    final close = now.day <= 7 && lastMonth.isNotEmpty
+        ? MonthCloseBanner(month: DateTime(now.year, now.month - 1))
+        : null;
+    final alerts = cardAlerts.isEmpty && close == null
+        ? null
+        : Column(
+            children: [
+              for (final (i, w) in [...cardAlerts, ?close].indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                w,
+              ],
+            ],
+          );
     final kpis = insights == null
         ? null
         : KpiStrip(insights: insights, month: shownMonth);
@@ -125,9 +148,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             buckets: insights.byAccount,
             empty: 'Sin gastos este mes.',
           );
-    final upcoming = payments.isEmpty
-        ? null
-        : UpcomingPaymentsCard(payments: payments);
+    final upcoming = due.isEmpty ? null : DueSoonCard(items: due);
 
     // Interleaves cards with gaps and a staggered entrance.
     var order = 1;
@@ -161,7 +182,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final List<Widget> cards;
     if (width >= 1180) {
       cards = [
-        ...stack([kpis]),
+        ...stack([alerts, kpis]),
         const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,6 +205,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ];
     } else if (width >= 640) {
       cards = stack([
+        alerts,
         kpis,
         IntrinsicHeight(
           child: Row(
@@ -203,6 +225,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       ]);
     } else {
       cards = stack([
+        alerts,
         month,
         kpis,
         review,

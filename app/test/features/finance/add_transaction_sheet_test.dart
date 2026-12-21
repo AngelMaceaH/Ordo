@@ -10,6 +10,7 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 final class _Repo implements TransactionRepository {
   final saved = <Transaction>[];
@@ -62,6 +63,8 @@ Future<_Repo> _pump(WidgetTester tester, {Transaction? edit}) async {
         transactionRepositoryProvider.overrideWithValue(repo),
         currentUserIdProvider.overrideWithValue('u1'),
         profileProvider.overrideWith((_) async => null),
+        categoriesProvider.overrideWith((_) => Stream.value(const [])),
+        merchantCategoryProvider.overrideWithValue(const {}),
       ],
       child: MaterialApp(
         home: Scaffold(body: AddTransactionSheet(edit: edit)),

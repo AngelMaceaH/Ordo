@@ -60,6 +60,7 @@ void main() {
       'match_last4': ['1234'],
       'loan_installment_minor': 250000,
       'payment_day': 20,
+      'statement_day': null,
       'pay_from_account_id': 'a1',
       'balance_minor': null,
     });

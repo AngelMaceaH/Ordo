@@ -38,6 +38,13 @@ const _destinations = [
     Icons.receipt_long,
   ),
   _Dest(
+    AppRoutes.budget,
+    'Presupuesto',
+    Icons.pie_chart_outline,
+    Icons.pie_chart,
+  ),
+  _Dest(AppRoutes.goals, 'Metas', Icons.flag_outlined, Icons.flag),
+  _Dest(
     AppRoutes.loans,
     'Préstamos',
     Icons.handshake_outlined,
@@ -334,16 +341,25 @@ class _BottomBar extends StatelessWidget {
                                     ? Colors.white
                                     : OrdoColors.textMuted,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                d.label,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: i == index
-                                          ? Colors.white
-                                          : OrdoColors.textMuted,
-                                    ),
-                              ),
+                              // Narrow bars only label the current tab.
+                              if (w >= 64 || i == index) ...[
+                                const SizedBox(height: 2),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    d.label,
+                                    maxLines: 1,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: i == index
+                                              ? Colors.white
+                                              : OrdoColors.textMuted,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

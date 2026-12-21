@@ -24,6 +24,7 @@ final class Account {
     this.matchLast4 = const [],
     this.loanInstallment,
     this.paymentDay,
+    this.statementDay,
     this.payFromAccountId,
     this.balance,
     this.balanceAt,
@@ -41,9 +42,13 @@ final class Account {
   /// emails to this account.
   final List<String> matchLast4;
 
-  /// Loans only: monthly installment and day of the month it is charged.
+  /// Loans: monthly installment and day of the month it is charged.
+  /// Credit cards: [paymentDay] is the statement's due day.
   final Money? loanInstallment;
   final int? paymentDay;
+
+  /// Credit cards only: day of the month the statement closes (corte).
+  final int? statementDay;
 
   /// Loans only: account the installment is paid from.
   final String? payFromAccountId;

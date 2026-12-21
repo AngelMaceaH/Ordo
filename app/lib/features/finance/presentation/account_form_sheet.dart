@@ -43,6 +43,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   late Currency _currency;
   String? _payFrom;
   int? _paymentDay;
+  int? _statementDay;
   bool _saving = false;
   String? _error;
 
@@ -68,6 +69,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       },
     );
     _paymentDay = a?.paymentDay;
+    _statementDay = a?.statementDay;
     _day = TextEditingController(text: _dayLabel(_paymentDay));
     // Pre-fill with today's balance (debts as a positive amount owed).
     final current = a == null ? null : ref.read(accountBalancesProvider)[a.id];
@@ -153,7 +155,8 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       loanInstallment: _isLoan
           ? parseAmount(_installment.text, _currency)
           : null,
-      paymentDay: _isLoan ? _paymentDay : null,
+      paymentDay: _isLoan || _kind == AccountKind.credit ? _paymentDay : null,
+      statementDay: _kind == AccountKind.credit ? _statementDay : null,
       payFromAccountId: _isLoan ? _payFrom : null,
       balance: _parseBalance(_balance.text),
     );
@@ -350,6 +353,36 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                   }
                 },
               ),
+              if (_kind == AccountKind.credit) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DayField(
+                        key: const Key('account.statementDay'),
+                        label: 'Día de corte',
+                        value: _statementDay,
+                        onChanged: (d) => setState(() => _statementDay = d),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _DayField(
+                        key: const Key('account.cardPayDay'),
+                        label: 'Fecha límite de pago',
+                        value: _paymentDay,
+                        onChanged: (d) => setState(() => _paymentDay = d),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Con estas fechas Hoy te avisa cuándo pagar la tarjeta y '
+                  'cuánto llevas gastado desde el corte.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
               if (_isLoan) ...[
                 const SizedBox(height: 12),
                 TextFormField(
@@ -422,4 +455,31 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       ),
     );
   }
+}
+
+/// A day of the month, 1 to 31, or none.
+class _DayField extends StatelessWidget {
+  const _DayField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<int?>(
+    initialValue: value,
+    decoration: InputDecoration(labelText: label),
+    menuMaxHeight: 320,
+    items: [
+      const DropdownMenuItem(child: Text('Sin definir')),
+      for (var d = 1; d <= 31; d++)
+        DropdownMenuItem(value: d, child: Text('El $d')),
+    ],
+    onChanged: onChanged,
+  );
 }

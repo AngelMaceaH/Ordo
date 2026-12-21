@@ -47,6 +47,15 @@ final class FakeRemote implements SyncRemote {
     required int limit,
   }) async => _page(serverAccounts, since, limit);
 
+  final Map<String, List<Map<String, dynamic>>> serverDocs = {};
+
+  @override
+  Future<List<Map<String, dynamic>>> rowsChangedSince(
+    String table,
+    String? since, {
+    required int limit,
+  }) async => _page(serverDocs[table] ?? const [], since, limit);
+
   @override
   Future<Map<String, dynamic>?> userStats() async => stats;
 

@@ -61,6 +61,7 @@ extension AccountRowMapper on AccountRow {
         ? null
         : Money(loanInstallmentMinor!, Currency.fromCode(currency)),
     paymentDay: paymentDay,
+    statementDay: statementDay,
     payFromAccountId: payFromAccountId,
     balance: balanceMinor == null
         ? null

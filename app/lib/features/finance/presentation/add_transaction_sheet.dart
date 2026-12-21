@@ -10,6 +10,8 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// Opens the sheet to add a movement, or to edit [edit] when given. With
 /// [confirm], saving also confirms the (pending) movement.
@@ -19,6 +21,8 @@ Future<void> showAddTransactionSheet(
   bool confirm = false,
   LoanRole? loan,
   String? loanWith,
+  String? transferTo,
+  Money? amount,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
@@ -28,6 +32,8 @@ Future<void> showAddTransactionSheet(
     confirm: confirm,
     loan: loan,
     loanWith: loanWith,
+    transferTo: transferTo,
+    amount: amount,
   ),
 );
 
@@ -54,6 +60,8 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
     this.confirm = false,
     this.loan,
     this.loanWith,
+    this.transferTo,
+    this.amount,
     super.key,
   });
 
@@ -66,6 +74,13 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
   /// Starts a new movement as lending to, or a repayment from, [loanWith].
   final LoanRole? loan;
   final String? loanWith;
+
+  /// Starts a new transfer into this account (e.g. paying a credit card),
+  /// from a debit account of the same bank when there is one.
+  final String? transferTo;
+
+  /// Prefilled amount of a new movement.
+  final Money? amount;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -81,6 +96,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _months = TextEditingController();
   bool _inInstallments = false;
   DateTime? _dueOn;
+  String? _categoryId;
+
+  /// The user picked (or cleared) the category: stop suggesting one.
+  bool _categoryTouched = false;
   // Expenses mostly arrive from bank emails; manual entries are usually
   // income, so that is the default.
   TransactionDirection _direction = TransactionDirection.income;
@@ -104,7 +123,37 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       _isLoan = true;
       _person.text = widget.loanWith ?? '';
     }
+    final to = widget.transferTo;
+    if (tx == null && to != null) {
+      _direction = TransactionDirection.transfer;
+      _toAccountId = to;
+      final all = ref.read(accountsProvider).value ?? const <Account>[];
+      final target = all.where((a) => a.id == to).firstOrNull;
+      final from =
+          all
+              .where(
+                (a) =>
+                    a.kind == AccountKind.debit &&
+                    a.currency == target?.currency &&
+                    a.institution == target?.institution,
+              )
+              .firstOrNull ??
+          all
+              .where(
+                (a) =>
+                    a.kind == AccountKind.debit &&
+                    a.currency == target?.currency,
+              )
+              .firstOrNull;
+      _accountId = from?.id;
+      _bank = from == null ? null : from.institution ?? cashGroupTitle;
+    }
+    if (tx == null && widget.amount != null) {
+      _amount.text = widget.amount!.toDecimalString();
+    }
     if (tx != null) {
+      _categoryId = tx.categoryId;
+      _categoryTouched = tx.categoryId != null;
       _direction = tx.direction;
       _accountId = tx.accountId;
       _toAccountId = tx.toAccountId;
@@ -178,6 +227,43 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         a,
   ];
 
+  /// The chosen category, or the one last used for [merchant] until the
+  /// user picks one.
+  String? _category(String merchant) => _categoryTouched
+      ? _categoryId
+      : _categoryId ??
+            ref.read(merchantCategoryProvider)[merchant.trim().toLowerCase()];
+
+  List<Widget> _categoryFields(ThemeData theme) {
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
+    if (categories.isEmpty) return const [];
+    ref.watch(merchantCategoryProvider);
+    final current = _category(_merchant.text);
+    return [
+      Text('Categoría', style: theme.textTheme.labelMedium),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final c in categories)
+            ChoiceChip(
+              key: Key('tx.category.${c.name}'),
+              avatar: Icon(categoryIcon(c.icon), size: 16),
+              label: Text(c.name),
+              selected: c.id == current,
+              onSelected: (on) => setState(() {
+                _categoryTouched = true;
+                _categoryId = on ? c.id : null;
+              }),
+            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+    ];
+  }
+
   /// Only card purchases can be paid in installments.
   bool _canSplit(Account? account) =>
       _direction == TransactionDirection.expense &&
@@ -224,7 +310,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               installments: _canSplit(account) && _inInstallments
                   ? int.parse(_months.text.trim())
                   : null,
-              categoryId: widget.edit?.categoryId,
+              categoryId: _isTransfer || loan != null
+                  ? null
+                  : _category(merchant),
               merchant: merchant.isEmpty ? null : merchant,
               note: widget.edit?.note,
               externalRef: widget.edit?.externalRef,
@@ -430,6 +518,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               TextFormField(
                 key: const Key('tx.merchant'),
                 controller: _merchant,
+                // Refreshes the suggested category.
+                onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: _isTransfer
                       ? 'Nota (opcional)'
@@ -439,6 +529,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 textCapitalization: TextCapitalization.sentences,
               ),
               if (!_isTransfer) ..._loanFields(theme),
+              if (_direction == TransactionDirection.expense && !_isLoan)
+                ..._categoryFields(theme),
               if (banks.length > 1) ...[
                 Text(
                   _isTransfer ? 'Desde el banco' : 'Banco',

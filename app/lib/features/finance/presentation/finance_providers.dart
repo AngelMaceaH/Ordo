@@ -112,14 +112,6 @@ final monthInsightsProvider = Provider<MonthInsights?>((ref) {
   );
 });
 
-/// Loan installments coming up, soonest first.
-final upcomingPaymentsProvider = Provider<List<UpcomingPayment>>(
-  (ref) => upcomingPayments(
-    ref.watch(accountsProvider).value ?? const <Account>[],
-    DateTime.now(),
-  ),
-);
-
 final _balanceTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
   final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
   if (accounts.isEmpty) return Stream.value(const []);

@@ -10,6 +10,9 @@ import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/loans_page.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
+import 'package:ordo/features/planning/presentation/budget_page.dart';
+import 'package:ordo/features/planning/presentation/goals_page.dart';
+import 'package:ordo/features/planning/presentation/month_close_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
 import 'package:ordo/features/settings/presentation/settings_page.dart';
 
@@ -47,6 +50,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.loans,
             pageBuilder: (_, state) => _fade(state, const LoansPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.budget,
+            pageBuilder: (_, state) => _fade(state, const BudgetPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.goals,
+            pageBuilder: (_, state) => _fade(state, const GoalsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.monthClose,
+            pageBuilder: (_, state) => _fade(state, const MonthClosePage()),
           ),
           GoRoute(
             path: AppRoutes.settings,

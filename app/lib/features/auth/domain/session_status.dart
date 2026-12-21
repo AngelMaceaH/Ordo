@@ -8,6 +8,9 @@ abstract final class AppRoutes {
   static const String accounts = '/accounts';
   static const String movements = '/movements';
   static const String loans = '/loans';
+  static const String budget = '/budget';
+  static const String goals = '/goals';
+  static const String monthClose = '/month-close';
   static const String settings = '/settings';
 
   /// Old address of the capture page, now a section of [settings].

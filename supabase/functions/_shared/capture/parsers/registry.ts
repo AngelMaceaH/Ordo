@@ -5,6 +5,7 @@ import { elgaParser } from "./elga.ts";
 import { ficohsaParser } from "./ficohsa.ts";
 import { genericParser } from "./generic.ts";
 import { kashParser } from "./kash.ts";
+import { noticeParser } from "./notices.ts";
 
 /** Bank-specific parsers, keyed by the sender domains they handle. */
 /** `institution` matches the names the app offers for accounts. */
@@ -28,7 +29,7 @@ export function institutionFor(sender: string): string | null {
   return banksFor(sender)[0]?.institution ?? null;
 }
 
-/** Parsers to try, most specific first. */
+/** Parsers to try: notices without a movement first, then most specific. */
 export function parsersFor(sender: string): EmailParser[] {
-  return [...banksFor(sender).map((p) => p.parser), genericParser];
+  return [noticeParser, ...banksFor(sender).map((p) => p.parser), genericParser];
 }

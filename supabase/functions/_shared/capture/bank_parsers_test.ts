@@ -50,7 +50,8 @@ Deno.test("BAC: real forwarded plain-text notice", async () => {
     utcOffsetMinutes: -360,
   };
   assertEquals(ctx.sender, "notificacion_hn@baccredomatic.com");
-  const [bac] = parsersFor(ctx.sender);
+  const bac = parsersFor(ctx.sender).find((p) => p.name === "bac")!;
+  assertEquals(await parsersFor(ctx.sender)[0].parse(ctx), null);
   assertEquals(await bac.parse(ctx), {
     direction: "expense",
     amountMinor: 10600,
@@ -174,6 +175,25 @@ Deno.test("Ficohsa: other notices fall through to the generic parser", async () 
       "<p>Compra con tarjeta terminada en 3333</p><p>Comercio: Farmacia</p><p>Monto: L 75.00</p>",
   };
   assertEquals((await run(purchase))?.parser, "generic");
+});
+
+Deno.test("security notices are ignored, not left unparsed", async () => {
+  for (const f of [F.FICOHSA_LOGIN, F.BANPAIS_PASSWORD, F.GMAIL_FORWARDING]) {
+    assertEquals(await run(f), {
+      parser: "notice",
+      result: { skip: "aviso sin movimiento" },
+    });
+  }
+});
+
+Deno.test("a notice word does not hide a real movement", async () => {
+  const r = await run({
+    from: "notificacion_hn@baccredomatic.com",
+    subject: "BAC Credomatic Informa",
+    html: "<p>Nuevo inicio de sesión</p><p>Comercio</p><p>Monto</p><p>TIENDA</p><p>L 50</p>" +
+      "<p>Horario</p><p>2026/12/19-18:43:59</p>",
+  });
+  assertEquals(r?.parser, "bac");
 });
 
 Deno.test("field and amountOf helpers", () => {

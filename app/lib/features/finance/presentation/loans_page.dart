@@ -18,6 +18,7 @@ import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const String _moneyLocale = 'es_419';
 
@@ -262,6 +263,13 @@ class _PersonCard extends ConsumerWidget {
                 icon: const Icon(Icons.link, size: 18),
                 label: const Text('Vincular un gasto'),
               ),
+              if (!loan.isSettled)
+                TextButton.icon(
+                  key: Key('loans.whatsapp.${loan.person}'),
+                  onPressed: () => unawaited(_remind(context, loan)),
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: const Text('Recordar por WhatsApp'),
+                ),
             ],
           ),
         ],
@@ -713,6 +721,32 @@ class _DueLine extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Friendly reminder of what [loan]'s person still owes, with the date
+/// agreed when there is one.
+String reminderText(PersonalLoan loan, {DateTime? today}) {
+  final due = loan.dueOn;
+  final now = today ?? DateTime.now();
+  final amount = loan.pending.format(locale: _moneyLocale);
+  final when = due == null
+      ? ''
+      : due.isBefore(DateTime(now.year, now.month, now.day))
+      ? ', que quedamos en que me pagabas el ${_date(due)}'
+      : ', que quedamos para el ${_date(due)}';
+  return 'Hola ${loan.person}! 👋 Te escribo para recordarte lo de los '
+      '$amount que te presté$when. ¡Gracias!';
+}
+
+/// Opens WhatsApp with the reminder written; the user picks the chat.
+Future<void> _remind(BuildContext context, PersonalLoan loan) async {
+  final uri = Uri.https('wa.me', '/', {'text': reminderText(loan)});
+  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir WhatsApp.')),
     );
   }
 }

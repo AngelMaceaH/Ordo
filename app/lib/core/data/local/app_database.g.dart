@@ -1324,6 +1324,17 @@ class $LocalAccountsTable extends LocalAccounts
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _statementDayMeta = const VerificationMeta(
+    'statementDay',
+  );
+  @override
+  late final GeneratedColumn<int> statementDay = GeneratedColumn<int>(
+    'statement_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _payFromAccountIdMeta = const VerificationMeta(
     'payFromAccountId',
   );
@@ -1379,6 +1390,7 @@ class $LocalAccountsTable extends LocalAccounts
     matchLast4,
     loanInstallmentMinor,
     paymentDay,
+    statementDay,
     payFromAccountId,
     balanceMinor,
     balanceAt,
@@ -1463,6 +1475,15 @@ class $LocalAccountsTable extends LocalAccounts
         paymentDay.isAcceptableOrUnknown(data['payment_day']!, _paymentDayMeta),
       );
     }
+    if (data.containsKey('statement_day')) {
+      context.handle(
+        _statementDayMeta,
+        statementDay.isAcceptableOrUnknown(
+          data['statement_day']!,
+          _statementDayMeta,
+        ),
+      );
+    }
     if (data.containsKey('pay_from_account_id')) {
       context.handle(
         _payFromAccountIdMeta,
@@ -1538,6 +1559,10 @@ class $LocalAccountsTable extends LocalAccounts
         DriftSqlType.int,
         data['${effectivePrefix}payment_day'],
       ),
+      statementDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}statement_day'],
+      ),
       payFromAccountId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}pay_from_account_id'],
@@ -1575,6 +1600,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String matchLast4;
   final int? loanInstallmentMinor;
   final int? paymentDay;
+  final int? statementDay;
   final String? payFromAccountId;
   final int? balanceMinor;
   final DateTime? balanceAt;
@@ -1589,6 +1615,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     required this.matchLast4,
     this.loanInstallmentMinor,
     this.paymentDay,
+    this.statementDay,
     this.payFromAccountId,
     this.balanceMinor,
     this.balanceAt,
@@ -1611,6 +1638,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     }
     if (!nullToAbsent || paymentDay != null) {
       map['payment_day'] = Variable<int>(paymentDay);
+    }
+    if (!nullToAbsent || statementDay != null) {
+      map['statement_day'] = Variable<int>(statementDay);
     }
     if (!nullToAbsent || payFromAccountId != null) {
       map['pay_from_account_id'] = Variable<String>(payFromAccountId);
@@ -1644,6 +1674,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       paymentDay: paymentDay == null && nullToAbsent
           ? const Value.absent()
           : Value(paymentDay),
+      statementDay: statementDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statementDay),
       payFromAccountId: payFromAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(payFromAccountId),
@@ -1676,6 +1709,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         json['loanInstallmentMinor'],
       ),
       paymentDay: serializer.fromJson<int?>(json['paymentDay']),
+      statementDay: serializer.fromJson<int?>(json['statementDay']),
       payFromAccountId: serializer.fromJson<String?>(json['payFromAccountId']),
       balanceMinor: serializer.fromJson<int?>(json['balanceMinor']),
       balanceAt: serializer.fromJson<DateTime?>(json['balanceAt']),
@@ -1695,6 +1729,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'matchLast4': serializer.toJson<String>(matchLast4),
       'loanInstallmentMinor': serializer.toJson<int?>(loanInstallmentMinor),
       'paymentDay': serializer.toJson<int?>(paymentDay),
+      'statementDay': serializer.toJson<int?>(statementDay),
       'payFromAccountId': serializer.toJson<String?>(payFromAccountId),
       'balanceMinor': serializer.toJson<int?>(balanceMinor),
       'balanceAt': serializer.toJson<DateTime?>(balanceAt),
@@ -1712,6 +1747,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     String? matchLast4,
     Value<int?> loanInstallmentMinor = const Value.absent(),
     Value<int?> paymentDay = const Value.absent(),
+    Value<int?> statementDay = const Value.absent(),
     Value<String?> payFromAccountId = const Value.absent(),
     Value<int?> balanceMinor = const Value.absent(),
     Value<DateTime?> balanceAt = const Value.absent(),
@@ -1728,6 +1764,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         ? loanInstallmentMinor.value
         : this.loanInstallmentMinor,
     paymentDay: paymentDay.present ? paymentDay.value : this.paymentDay,
+    statementDay: statementDay.present ? statementDay.value : this.statementDay,
     payFromAccountId: payFromAccountId.present
         ? payFromAccountId.value
         : this.payFromAccountId,
@@ -1754,6 +1791,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       paymentDay: data.paymentDay.present
           ? data.paymentDay.value
           : this.paymentDay,
+      statementDay: data.statementDay.present
+          ? data.statementDay.value
+          : this.statementDay,
       payFromAccountId: data.payFromAccountId.present
           ? data.payFromAccountId.value
           : this.payFromAccountId,
@@ -1779,6 +1819,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('matchLast4: $matchLast4, ')
           ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
           ..write('paymentDay: $paymentDay, ')
+          ..write('statementDay: $statementDay, ')
           ..write('payFromAccountId: $payFromAccountId, ')
           ..write('balanceMinor: $balanceMinor, ')
           ..write('balanceAt: $balanceAt, ')
@@ -1798,6 +1839,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     matchLast4,
     loanInstallmentMinor,
     paymentDay,
+    statementDay,
     payFromAccountId,
     balanceMinor,
     balanceAt,
@@ -1816,6 +1858,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.matchLast4 == this.matchLast4 &&
           other.loanInstallmentMinor == this.loanInstallmentMinor &&
           other.paymentDay == this.paymentDay &&
+          other.statementDay == this.statementDay &&
           other.payFromAccountId == this.payFromAccountId &&
           other.balanceMinor == this.balanceMinor &&
           other.balanceAt == this.balanceAt &&
@@ -1832,6 +1875,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String> matchLast4;
   final Value<int?> loanInstallmentMinor;
   final Value<int?> paymentDay;
+  final Value<int?> statementDay;
   final Value<String?> payFromAccountId;
   final Value<int?> balanceMinor;
   final Value<DateTime?> balanceAt;
@@ -1847,6 +1891,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     this.matchLast4 = const Value.absent(),
     this.loanInstallmentMinor = const Value.absent(),
     this.paymentDay = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.payFromAccountId = const Value.absent(),
     this.balanceMinor = const Value.absent(),
     this.balanceAt = const Value.absent(),
@@ -1863,6 +1908,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     this.matchLast4 = const Value.absent(),
     this.loanInstallmentMinor = const Value.absent(),
     this.paymentDay = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.payFromAccountId = const Value.absent(),
     this.balanceMinor = const Value.absent(),
     this.balanceAt = const Value.absent(),
@@ -1883,6 +1929,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<String>? matchLast4,
     Expression<int>? loanInstallmentMinor,
     Expression<int>? paymentDay,
+    Expression<int>? statementDay,
     Expression<String>? payFromAccountId,
     Expression<int>? balanceMinor,
     Expression<DateTime>? balanceAt,
@@ -1900,6 +1947,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       if (loanInstallmentMinor != null)
         'loan_installment_minor': loanInstallmentMinor,
       if (paymentDay != null) 'payment_day': paymentDay,
+      if (statementDay != null) 'statement_day': statementDay,
       if (payFromAccountId != null) 'pay_from_account_id': payFromAccountId,
       if (balanceMinor != null) 'balance_minor': balanceMinor,
       if (balanceAt != null) 'balance_at': balanceAt,
@@ -1918,6 +1966,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String>? matchLast4,
     Value<int?>? loanInstallmentMinor,
     Value<int?>? paymentDay,
+    Value<int?>? statementDay,
     Value<String?>? payFromAccountId,
     Value<int?>? balanceMinor,
     Value<DateTime?>? balanceAt,
@@ -1934,6 +1983,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       matchLast4: matchLast4 ?? this.matchLast4,
       loanInstallmentMinor: loanInstallmentMinor ?? this.loanInstallmentMinor,
       paymentDay: paymentDay ?? this.paymentDay,
+      statementDay: statementDay ?? this.statementDay,
       payFromAccountId: payFromAccountId ?? this.payFromAccountId,
       balanceMinor: balanceMinor ?? this.balanceMinor,
       balanceAt: balanceAt ?? this.balanceAt,
@@ -1972,6 +2022,9 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     if (paymentDay.present) {
       map['payment_day'] = Variable<int>(paymentDay.value);
     }
+    if (statementDay.present) {
+      map['statement_day'] = Variable<int>(statementDay.value);
+    }
     if (payFromAccountId.present) {
       map['pay_from_account_id'] = Variable<String>(payFromAccountId.value);
     }
@@ -2002,6 +2055,7 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('matchLast4: $matchLast4, ')
           ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
           ..write('paymentDay: $paymentDay, ')
+          ..write('statementDay: $statementDay, ')
           ..write('payFromAccountId: $payFromAccountId, ')
           ..write('balanceMinor: $balanceMinor, ')
           ..write('balanceAt: $balanceAt, ')
@@ -2551,6 +2605,261 @@ class SyncCursorsCompanion extends UpdateCompanion<SyncCursorRow> {
   }
 }
 
+class $LocalDocsTable extends LocalDocs
+    with TableInfo<$LocalDocsTable, DocRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalDocsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [kind, id, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_docs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DocRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  DocRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DocRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalDocsTable createAlias(String alias) {
+    return $LocalDocsTable(attachedDatabase, alias);
+  }
+}
+
+class DocRow extends DataClass implements Insertable<DocRow> {
+  /// Server table name, e.g. `budgets`.
+  final String kind;
+  final String id;
+
+  /// The row as JSON, with the server's column names.
+  final String data;
+  const DocRow({required this.kind, required this.id, required this.data});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    map['id'] = Variable<String>(id);
+    map['data'] = Variable<String>(data);
+    return map;
+  }
+
+  LocalDocsCompanion toCompanion(bool nullToAbsent) {
+    return LocalDocsCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      data: Value(data),
+    );
+  }
+
+  factory DocRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DocRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      data: serializer.fromJson<String>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'id': serializer.toJson<String>(id),
+      'data': serializer.toJson<String>(data),
+    };
+  }
+
+  DocRow copyWith({String? kind, String? id, String? data}) => DocRow(
+    kind: kind ?? this.kind,
+    id: id ?? this.id,
+    data: data ?? this.data,
+  );
+  DocRow copyWithCompanion(LocalDocsCompanion data) {
+    return DocRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DocRow(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, id, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DocRow &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.data == this.data);
+}
+
+class LocalDocsCompanion extends UpdateCompanion<DocRow> {
+  final Value<String> kind;
+  final Value<String> id;
+  final Value<String> data;
+  final Value<int> rowid;
+  const LocalDocsCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalDocsCompanion.insert({
+    required String kind,
+    required String id,
+    required String data,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       id = Value(id),
+       data = Value(data);
+  static Insertable<DocRow> custom({
+    Expression<String>? kind,
+    Expression<String>? id,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalDocsCompanion copyWith({
+    Value<String>? kind,
+    Value<String>? id,
+    Value<String>? data,
+    Value<int>? rowid,
+  }) {
+    return LocalDocsCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalDocsCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2559,6 +2868,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalAccountsTable localAccounts = $LocalAccountsTable(this);
   late final $LocalUserStatsTable localUserStats = $LocalUserStatsTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
+  late final $LocalDocsTable localDocs = $LocalDocsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2568,6 +2878,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localAccounts,
     localUserStats,
     syncCursors,
+    localDocs,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -3142,6 +3453,7 @@ typedef $$LocalAccountsTableCreateCompanionBuilder =
       Value<String> matchLast4,
       Value<int?> loanInstallmentMinor,
       Value<int?> paymentDay,
+      Value<int?> statementDay,
       Value<String?> payFromAccountId,
       Value<int?> balanceMinor,
       Value<DateTime?> balanceAt,
@@ -3159,6 +3471,7 @@ typedef $$LocalAccountsTableUpdateCompanionBuilder =
       Value<String> matchLast4,
       Value<int?> loanInstallmentMinor,
       Value<int?> paymentDay,
+      Value<int?> statementDay,
       Value<String?> payFromAccountId,
       Value<int?> balanceMinor,
       Value<DateTime?> balanceAt,
@@ -3217,6 +3530,11 @@ class $$LocalAccountsTableFilterComposer
 
   ColumnFilters<int> get paymentDay => $composableBuilder(
     column: $table.paymentDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3295,6 +3613,11 @@ class $$LocalAccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get payFromAccountId => $composableBuilder(
     column: $table.payFromAccountId,
     builder: (column) => ColumnOrderings(column),
@@ -3360,6 +3683,11 @@ class $$LocalAccountsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get payFromAccountId => $composableBuilder(
     column: $table.payFromAccountId,
     builder: (column) => column,
@@ -3419,6 +3747,7 @@ class $$LocalAccountsTableTableManager
                 Value<String> matchLast4 = const Value.absent(),
                 Value<int?> loanInstallmentMinor = const Value.absent(),
                 Value<int?> paymentDay = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
                 Value<String?> payFromAccountId = const Value.absent(),
                 Value<int?> balanceMinor = const Value.absent(),
                 Value<DateTime?> balanceAt = const Value.absent(),
@@ -3434,6 +3763,7 @@ class $$LocalAccountsTableTableManager
                 matchLast4: matchLast4,
                 loanInstallmentMinor: loanInstallmentMinor,
                 paymentDay: paymentDay,
+                statementDay: statementDay,
                 payFromAccountId: payFromAccountId,
                 balanceMinor: balanceMinor,
                 balanceAt: balanceAt,
@@ -3451,6 +3781,7 @@ class $$LocalAccountsTableTableManager
                 Value<String> matchLast4 = const Value.absent(),
                 Value<int?> loanInstallmentMinor = const Value.absent(),
                 Value<int?> paymentDay = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
                 Value<String?> payFromAccountId = const Value.absent(),
                 Value<int?> balanceMinor = const Value.absent(),
                 Value<DateTime?> balanceAt = const Value.absent(),
@@ -3466,6 +3797,7 @@ class $$LocalAccountsTableTableManager
                 matchLast4: matchLast4,
                 loanInstallmentMinor: loanInstallmentMinor,
                 paymentDay: paymentDay,
+                statementDay: statementDay,
                 payFromAccountId: payFromAccountId,
                 balanceMinor: balanceMinor,
                 balanceAt: balanceAt,
@@ -3854,6 +4186,171 @@ typedef $$SyncCursorsTableProcessedTableManager =
       SyncCursorRow,
       PrefetchHooks Function()
     >;
+typedef $$LocalDocsTableCreateCompanionBuilder =
+    LocalDocsCompanion Function({
+      required String kind,
+      required String id,
+      required String data,
+      Value<int> rowid,
+    });
+typedef $$LocalDocsTableUpdateCompanionBuilder =
+    LocalDocsCompanion Function({
+      Value<String> kind,
+      Value<String> id,
+      Value<String> data,
+      Value<int> rowid,
+    });
+
+class $$LocalDocsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalDocsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalDocsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $$LocalDocsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalDocsTable,
+          DocRow,
+          $$LocalDocsTableFilterComposer,
+          $$LocalDocsTableOrderingComposer,
+          $$LocalDocsTableAnnotationComposer,
+          $$LocalDocsTableCreateCompanionBuilder,
+          $$LocalDocsTableUpdateCompanionBuilder,
+          (DocRow, BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>),
+          DocRow,
+          PrefetchHooks Function()
+        > {
+  $$LocalDocsTableTableManager(_$AppDatabase db, $LocalDocsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalDocsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalDocsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalDocsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> kind = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocsCompanion(
+                kind: kind,
+                id: id,
+                data: data,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String kind,
+                required String id,
+                required String data,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocsCompanion.insert(
+                kind: kind,
+                id: id,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalDocsTable, DocRow>(table),
+                  BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalDocsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalDocsTable,
+      DocRow,
+      $$LocalDocsTableFilterComposer,
+      $$LocalDocsTableOrderingComposer,
+      $$LocalDocsTableAnnotationComposer,
+      $$LocalDocsTableCreateCompanionBuilder,
+      $$LocalDocsTableUpdateCompanionBuilder,
+      (DocRow, BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>),
+      DocRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3866,4 +4363,6 @@ class $AppDatabaseManager {
       $$LocalUserStatsTableTableManager(_db, _db.localUserStats);
   $$SyncCursorsTableTableManager get syncCursors =>
       $$SyncCursorsTableTableManager(_db, _db.syncCursors);
+  $$LocalDocsTableTableManager get localDocs =>
+      $$LocalDocsTableTableManager(_db, _db.localDocs);
 }
