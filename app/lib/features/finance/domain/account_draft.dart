@@ -18,6 +18,7 @@ final class AccountDraft {
     this.loanInstallment,
     this.paymentDay,
     this.payFromAccountId,
+    this.balance,
   });
 
   final String name;
@@ -28,6 +29,9 @@ final class AccountDraft {
   final Money? loanInstallment;
   final int? paymentDay;
   final String? payFromAccountId;
+
+  /// Current balance, signed (debts negative); null leaves it unset.
+  final Money? balance;
 
   static final RegExp _last4 = RegExp(r'^\d{4}$');
 
@@ -61,6 +65,13 @@ final class AccountDraft {
         return 'El día de pago debe estar entre 1 y 31';
       }
     }
+    final b = balance;
+    if (b != null) {
+      if (b.currency != currency) {
+        return 'El saldo debe estar en la moneda de la cuenta';
+      }
+      if (b.minorUnits.abs() > 100000000000) return 'Saldo demasiado grande';
+    }
     return null;
   }
 
@@ -76,6 +87,8 @@ final class AccountDraft {
       'loan_installment_minor': isLoan ? loanInstallment?.minorUnits : null,
       'payment_day': isLoan ? paymentDay : null,
       'pay_from_account_id': isLoan ? payFromAccountId : null,
+      // The server stamps balance_at when this changes.
+      'balance_minor': balance?.minorUnits,
     };
   }
 }

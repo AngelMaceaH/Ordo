@@ -25,6 +25,8 @@ final class Account {
     this.loanInstallment,
     this.paymentDay,
     this.payFromAccountId,
+    this.balance,
+    this.balanceAt,
   });
 
   final String id;
@@ -45,4 +47,12 @@ final class Account {
 
   /// Loans only: account the installment is paid from.
   final String? payFromAccountId;
+
+  /// Balance the user stated (debts negative) and when; movements after
+  /// [balanceAt] are added on top. Null when never set.
+  final Money? balance;
+  final DateTime? balanceAt;
+
+  /// Money owed rather than held: shown as a debt.
+  bool get isDebt => kind == AccountKind.credit || kind == AccountKind.loan;
 }

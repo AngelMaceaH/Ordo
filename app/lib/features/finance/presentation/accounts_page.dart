@@ -4,12 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/page.dart';
+import 'package:ordo/app/ui/stat_tile.dart';
 import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/data/supabase_kash_handles_repository.dart';
 import 'package:ordo/features/capture/domain/kash_handles.dart';
 import 'package:ordo/features/finance/data/supabase_account_editor.dart';
+import 'package:ordo/features/finance/domain/account_balances.dart';
 import 'package:ordo/features/finance/domain/account_draft.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/repositories/account_editor.dart';
@@ -29,7 +33,7 @@ final kashHandlesProvider = FutureProvider<List<String>>(
   (ref) => ref.watch(kashHandlesRepositoryProvider).fetch(),
 );
 
-const _moneyLocale = 'es_HN';
+const _moneyLocale = 'es_419';
 
 /// Group title for accounts without an institution.
 const cashGroupTitle = 'Efectivo y otras';
@@ -69,6 +73,7 @@ class AccountsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(accountsProvider);
+    final balances = ref.watch(accountBalancesProvider);
     final count = accounts.value?.length ?? 0;
     return ShellPage(
       title: 'Mis cuentas',
@@ -96,10 +101,19 @@ class AccountsPage extends ConsumerWidget {
             }
             final byId = {for (final a in list) a.id: a};
             return [
+              _NetWorthStrip(balances: balances),
+
+              const SizedBox(height: 16),
               ResponsiveColumns(
+                minWidth: 420,
                 items: [
                   for (final (title, group) in groupByInstitution(list))
-                    _InstitutionCard(title: title, accounts: group, byId: byId),
+                    _InstitutionCard(
+                      title: title,
+                      accounts: group,
+                      byId: byId,
+                      balances: balances,
+                    ),
                 ],
               ),
             ];
@@ -117,11 +131,13 @@ class _InstitutionCard extends StatelessWidget {
     required this.title,
     required this.accounts,
     required this.byId,
+    required this.balances,
   });
 
   final String title;
   final List<Account> accounts;
   final Map<String, Account> byId;
+  final Map<String, Money> balances;
 
   @override
   Widget build(BuildContext context) {
@@ -149,56 +165,234 @@ class _InstitutionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-              GlassPill(child: Text('${accounts.length}')),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleLarge),
+                    Text(
+                      '${accounts.length} '
+                      '${accounts.length == 1 ? 'cuenta' : 'cuentas'}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (_bankTotal(accounts, balances) case final total?)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      _signed(total),
+                      style: sora(17, FontWeight.w700).copyWith(
+                        color: total.minorUnits < 0
+                            ? OrdoColors.expense
+                            : OrdoColors.text,
+                      ),
+                    ),
+                    Text('neto', style: theme.textTheme.bodySmall),
+                  ],
+                ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           for (final a in accounts)
-            _AccountRow(account: a, subtitle: _subtitle(a, byId)),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _AccountTile(
+                account: a,
+                subtitle: _subtitle(a, byId),
+                balance: balances[a.id],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _AccountRow extends StatelessWidget {
-  const _AccountRow({required this.account, required this.subtitle});
+class _AccountTile extends StatelessWidget {
+  const _AccountTile({
+    required this.account,
+    required this.subtitle,
+    required this.balance,
+  });
 
   final Account account;
   final String subtitle;
+  final Money? balance;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(16),
-    onTap: () => unawaited(showAccountForm(context, existing: account)),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      child: Row(
-        children: [
-          IconTile(
-            accountKindIcon(account.kind),
-            color: _kindColor(account.kind),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  account.name,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 2),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-              ],
+  Widget build(BuildContext context) {
+    final color = _kindColor(account.kind);
+    final b = balance;
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('account.${account.id}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => unawaited(showAccountForm(context, existing: account)),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              colors: [color.withValues(alpha: 0.12), OrdoColors.glass],
             ),
+            border: Border.all(color: color.withValues(alpha: 0.22)),
           ),
-          const Icon(Icons.chevron_right, color: OrdoColors.textFaint),
-        ],
+          child: Row(
+            children: [
+              IconTile(accountKindIcon(account.kind), color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      account.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: sora(14, FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: small,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (b == null)
+                Text(
+                  'Agregar saldo',
+                  style: sora(13, FontWeight.w600).copyWith(
+                    color: OrdoColors.mint,
+                  ),
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 600),
+                      builder: (_, t, child) =>
+                          Opacity(opacity: t, child: child),
+                      child: Text(
+                        _signed(b),
+                        style: sora(16, FontWeight.w700).copyWith(
+                          color: b.minorUnits < 0
+                              ? OrdoColors.expense
+                              : OrdoColors.text,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      account.kind == AccountKind.loan
+                          ? 'pendiente'
+                          : account.isDebt
+                          ? 'por pagar'
+                          : 'disponible',
+                      style: small,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
       ),
-    ),
+    );
+  }
+}
+
+/// Signed amount: debts show a minus sign.
+String _signed(Money m) => m.minorUnits < 0
+    ? '-${Money(-m.minorUnits, m.currency).format(locale: _moneyLocale)}'
+    : m.format(locale: _moneyLocale);
+
+/// Net of the bank's balances in its most common currency; null when none
+/// of its accounts has a balance.
+Money? _bankTotal(List<Account> accounts, Map<String, Money> balances) {
+  final known = [for (final a in accounts) ?balances[a.id]];
+  if (known.isEmpty) return null;
+  final c = known.first.currency;
+  return Money(
+    known.where((m) => m.currency == c).fold(0, (sum, m) => sum + m.minorUnits),
+    c,
   );
+}
+
+/// Net worth, assets and debts in the main currency (others below).
+class _NetWorthStrip extends ConsumerWidget {
+  const _NetWorthStrip({required this.balances});
+
+  final Map<String, Money> balances;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final main =
+        ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
+    final worth = netWorth(balances);
+    final w = worth[main] ?? NetWorth(Money.zero(main), Money.zero(main));
+    final others = [
+      for (final e in worth.entries)
+        if (e.key != main) '${e.key.code} ${_signed(e.value.net)}',
+    ].join(' · ');
+    final tiles = [
+      StatTile(
+        key: const Key('accounts.net'),
+        icon: Icons.diamond_outlined,
+        color: OrdoColors.mint,
+        label: 'Patrimonio neto',
+        value: _signed(w.net),
+        valueColor: w.net.minorUnits < 0 ? OrdoColors.expense : null,
+        caption: others.isEmpty ? 'lo que tienes menos lo que debes' : others,
+      ),
+      StatTile(
+        key: const Key('accounts.assets'),
+        icon: Icons.account_balance_wallet_outlined,
+        color: OrdoColors.income,
+        label: 'Lo que tienes',
+        value: _signed(w.assets),
+        valueColor: OrdoColors.income,
+        caption: 'débito, ahorro y efectivo',
+      ),
+      StatTile(
+        key: const Key('accounts.debts'),
+        icon: Icons.credit_card,
+        color: OrdoColors.expense,
+        label: 'Lo que debes',
+        value: w.debts.minorUnits == 0
+            ? _signed(w.debts)
+            : '-${w.debts.format(locale: _moneyLocale)}',
+        valueColor: w.debts.minorUnits == 0 ? null : OrdoColors.expense,
+        caption: 'tarjetas y préstamos',
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (_, c) {
+        final perRow = c.maxWidth >= 760 ? 3 : 1;
+        const gap = 16.0;
+        final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final (i, t) in tiles.indexed)
+              SizedBox(
+                width: width,
+                child: FadeSlideIn.nth(i, child: t),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 Color _kindColor(AccountKind kind) => switch (kind) {

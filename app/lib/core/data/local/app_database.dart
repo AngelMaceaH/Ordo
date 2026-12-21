@@ -52,6 +52,8 @@ class LocalAccounts extends Table {
   IntColumn get loanInstallmentMinor => integer().nullable()();
   IntColumn get paymentDay => integer().nullable()();
   TextColumn get payFromAccountId => text().nullable()();
+  IntColumn get balanceMinor => integer().nullable()();
+  DateTimeColumn get balanceAt => dateTime().nullable()();
   DateTimeColumn get archivedAt => dateTime().nullable()();
 
   @override
@@ -97,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -119,7 +121,7 @@ class AppDatabase extends _$AppDatabase {
       );
     },
     onUpgrade: (m, from, to) async {
-      if (from < 2) {
+      if (from < 3) {
         // Accounts are a pull-only server mirror: rebuild with the new
         // columns and pull them again from scratch.
         await m.deleteTable(localAccounts.actualTableName);

@@ -57,5 +57,9 @@ extension AccountRowMapper on AccountRow {
         : Money(loanInstallmentMinor!, Currency.fromCode(currency)),
     paymentDay: paymentDay,
     payFromAccountId: payFromAccountId,
+    balance: balanceMinor == null
+        ? null
+        : Money(balanceMinor!, Currency.fromCode(currency)),
+    balanceAt: balanceAt?.toLocal(),
   );
 }

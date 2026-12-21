@@ -18,6 +18,7 @@ import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/home/presentation/insight_cards.dart';
 
 const String _moneyLocale = 'es_419';
 
@@ -94,57 +95,120 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
     final review = pending.isEmpty ? null : _PendingCard(items: pending);
     final movements = _MovementsCard(recent: recent);
+    final insights = ref.watch(monthInsightsProvider);
+    final payments = ref.watch(upcomingPaymentsProvider);
+    final kpis = insights == null
+        ? null
+        : KpiStrip(insights: insights, month: shownMonth);
+    final daily = insights == null
+        ? null
+        : DailySpendCard(insights: insights, month: shownMonth);
+    final merchants = insights == null
+        ? null
+        : SpendRankCard(
+            key: const Key('home.merchants'),
+            title: 'Dónde más gastas',
+            icon: Icons.storefront_outlined,
+            buckets: insights.topMerchants,
+            empty: 'Sin gastos este mes.',
+          );
+    final byAccount = insights == null
+        ? null
+        : SpendRankCard(
+            key: const Key('home.byAccount'),
+            title: 'Gasto por cuenta',
+            icon: Icons.credit_card,
+            buckets: insights.byAccount,
+            empty: 'Sin gastos este mes.',
+          );
+    final upcoming = payments.isEmpty
+        ? null
+        : UpcomingPaymentsCard(payments: payments);
+
+    // Interleaves cards with gaps and a staggered entrance.
+    var order = 1;
+    List<Widget> stack(List<Widget?> items) => [
+      for (final w in items.nonNulls) ...[
+        if (order > 1) const SizedBox(height: 16),
+        FadeSlideIn.nth(order++, child: w),
+      ],
+    ];
+    List<Widget> column(List<Widget?> items) {
+      final out = <Widget>[];
+      for (final w in items.nonNulls) {
+        if (out.isNotEmpty) out.add(const SizedBox(height: 16));
+        out.add(FadeSlideIn.nth(order++, child: w));
+      }
+      return out;
+    }
+
+    Widget pair(Widget? a, Widget? b) {
+      if (a == null || b == null) return a ?? b ?? const SizedBox.shrink();
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: a),
+          const SizedBox(width: 16),
+          Expanded(child: b),
+        ],
+      );
+    }
 
     final List<Widget> cards;
     if (width >= 1180) {
       cards = [
+        ...stack([kpis]),
+        const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               flex: 3,
               child: Column(
-                children: [
-                  FadeSlideIn.nth(1, child: month),
-                  if (review != null) ...[
-                    const SizedBox(height: 16),
-                    FadeSlideIn.nth(2, child: review),
-                  ],
-                  const SizedBox(height: 16),
-                  FadeSlideIn.nth(3, child: movements),
-                ],
+                children: column([month, review, daily, movements]),
               ),
             ),
             const SizedBox(width: 16),
-            Expanded(flex: 2, child: FadeSlideIn.nth(2, child: level)),
+            Expanded(
+              flex: 2,
+              child: Column(
+                children: column([level, upcoming, merchants, byAccount]),
+              ),
+            ),
           ],
         ),
       ];
+    } else if (width >= 640) {
+      cards = stack([
+        kpis,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: month),
+              const SizedBox(width: 16),
+              Expanded(child: level),
+            ],
+          ),
+        ),
+        review,
+        upcoming,
+        daily,
+        pair(merchants, byAccount),
+        movements,
+      ]);
     } else {
-      cards = [
-        if (width >= 640)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: FadeSlideIn.nth(1, child: month)),
-                const SizedBox(width: 16),
-                Expanded(child: FadeSlideIn.nth(2, child: level)),
-              ],
-            ),
-          )
-        else ...[
-          FadeSlideIn.nth(1, child: month),
-          const SizedBox(height: 16),
-          FadeSlideIn.nth(2, child: level),
-        ],
-        if (review != null) ...[
-          const SizedBox(height: 16),
-          FadeSlideIn.nth(3, child: review),
-        ],
-        const SizedBox(height: 16),
-        FadeSlideIn.nth(4, child: movements),
-      ];
+      cards = stack([
+        month,
+        kpis,
+        review,
+        upcoming,
+        daily,
+        movements,
+        merchants,
+        byAccount,
+        level,
+      ]);
     }
 
     return Scaffold(
@@ -545,7 +609,8 @@ class _PendingCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Capturados de tus correos. Confírmalos y gana XP.',
+          'Capturados de tus correos. Confírmalos para tener tus cuentas '
+          'al día.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
@@ -876,7 +941,7 @@ class _EmptyState extends StatelessWidget {
           const ProgressRing(value: 0.05, size: 64, stroke: 8),
           const SizedBox(height: 16),
           Text(
-            'Aún no hay movimientos.\nRegistra tu primer gasto y gana 10 XP.',
+            'Aún no hay movimientos.\nRegistra tu primer ingreso y gana 10 XP.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: OrdoColors.textMuted,

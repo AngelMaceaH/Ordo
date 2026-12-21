@@ -13,7 +13,8 @@ final class SupabaseSyncRemote implements SyncRemote {
 
   static const _accountColumns =
       'id, user_id, name, kind, currency, institution, match_last4, '
-      'loan_installment_minor, payment_day, pay_from_account_id, archived_at, '
+      'loan_installment_minor, payment_day, pay_from_account_id, '
+      'balance_minor, balance_at, archived_at, '
       'updated_at';
 
   @override

@@ -194,6 +194,8 @@ final class SyncEngine {
             ),
             paymentDay: Value((row['payment_day'] as num?)?.toInt()),
             payFromAccountId: Value(row['pay_from_account_id'] as String?),
+            balanceMinor: Value((row['balance_minor'] as num?)?.toInt()),
+            balanceAt: Value(_parseTs(row['balance_at'])),
             archivedAt: Value(_parseTs(row['archived_at'])),
           ),
           mode: InsertMode.insertOrReplace,

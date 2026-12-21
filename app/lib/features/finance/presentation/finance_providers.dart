@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/domain/account_balances.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 
@@ -69,4 +72,59 @@ final accountsProvider = StreamProvider<List<Account>>(
 
 final userStatsProvider = StreamProvider<UserStats>(
   (ref) => ref.watch(userStatsRepositoryProvider).watch(),
+);
+
+final _previousMonthTransactionsProvider = StreamProvider<List<Transaction>>((
+  ref,
+) {
+  final shown = ref.watch(shownMonthProvider);
+  final range = monthRange(DateTime(shown.year, shown.month - 1));
+  return ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(from: range.from, to: range.to);
+});
+
+/// KPIs of the shown month in the user's main currency.
+final monthInsightsProvider = Provider<MonthInsights?>((ref) {
+  final txs = ref.watch(_shownMonthTransactionsProvider).value;
+  if (txs == null) return null;
+  final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+  return computeInsights(
+    month: ref.watch(shownMonthProvider),
+    now: DateTime.now(),
+    currency: ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl,
+    transactions: txs,
+    previous: ref.watch(_previousMonthTransactionsProvider).value ?? const [],
+    accountNames: {for (final a in accounts) a.id: a.name},
+  );
+});
+
+/// Loan installments coming up, soonest first.
+final upcomingPaymentsProvider = Provider<List<UpcomingPayment>>(
+  (ref) => upcomingPayments(
+    ref.watch(accountsProvider).value ?? const <Account>[],
+    DateTime.now(),
+  ),
+);
+
+final _balanceTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+  if (accounts.isEmpty) return Stream.value(const []);
+  // Accounts without a stated balance count every movement.
+  final from = accounts.any((a) => a.balanceAt == null)
+      ? DateTime(1970)
+      : accounts
+            .map((a) => a.balanceAt!)
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+  return ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(from: from, to: DateTime(9999));
+});
+
+/// Current balance per account id.
+final accountBalancesProvider = Provider<Map<String, Money>>(
+  (ref) => computeBalances(
+    ref.watch(accountsProvider).value ?? const <Account>[],
+    ref.watch(_balanceTransactionsProvider).value ?? const [],
+  ),
 );

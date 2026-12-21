@@ -37,6 +37,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   late final TextEditingController _last4;
   late final TextEditingController _installment;
   late final TextEditingController _day;
+  late final TextEditingController _balance;
   late String _institution;
   late AccountKind _kind;
   late Currency _currency;
@@ -68,6 +69,16 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     );
     _paymentDay = a?.paymentDay;
     _day = TextEditingController(text: _dayLabel(_paymentDay));
+    // Pre-fill with today's balance (debts as a positive amount owed).
+    final current = a == null ? null : ref.read(accountBalancesProvider)[a.id];
+    _balance = TextEditingController(
+      text: current == null
+          ? ''
+          : Money(
+              a!.isDebt ? -current.minorUnits : current.minorUnits,
+              current.currency,
+            ).toDecimalString(),
+    );
     _kind = a?.kind ?? AccountKind.debit;
     _currency = a?.currency ?? Currency.hnl;
     _payFrom = a?.payFromAccountId;
@@ -80,10 +91,28 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     _last4.dispose();
     _installment.dispose();
     _day.dispose();
+    _balance.dispose();
     super.dispose();
   }
 
   bool get _isLoan => _kind == AccountKind.loan;
+
+  bool get _isDebt => _kind == AccountKind.credit || _isLoan;
+
+  /// The typed balance, signed for storage (debts negative). Null when the
+  /// field is empty; throws [FormatException] when it is not a valid amount.
+  Money? _parseBalance(String text) {
+    final t = text.trim().replaceAll(',', '');
+    if (t.isEmpty) return null;
+    final m = Money.parse(t, _currency);
+    if (m.minorUnits.abs() > 100000000000) {
+      throw const FormatException('too large');
+    }
+    if (_isDebt && m.minorUnits < 0) {
+      throw const FormatException('debt must be positive');
+    }
+    return _isDebt ? Money(-m.minorUnits, _currency) : m;
+  }
 
   static String _dayLabel(int? day) => day == null ? '' : 'El $day de cada mes';
 
@@ -126,6 +155,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
           : null,
       paymentDay: _isLoan ? _paymentDay : null,
       payFromAccountId: _isLoan ? _payFrom : null,
+      balance: _parseBalance(_balance.text),
     );
     setState(() {
       _saving = true;
@@ -289,6 +319,36 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                 validator: (v) => AccountDraft.parseLast4(v ?? '') == null
                     ? 'Grupos de 4 números, separados por coma'
                     : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('account.balance'),
+                controller: _balance,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: switch (_kind) {
+                    AccountKind.loan => 'Lo que debes hoy (opcional)',
+                    AccountKind.credit => 'Deuda actual (opcional)',
+                    _ => 'Saldo actual (opcional)',
+                  },
+                  prefixText: '${_currency.symbol} ',
+                  helperText: _isLoan
+                      ? 'Cada cuota confirmada lo irá bajando.'
+                      : 'Lo que muestra hoy tu banco. Desde ahora se le '
+                            'suman tus movimientos.',
+                  helperMaxLines: 2,
+                ),
+                validator: (v) {
+                  try {
+                    _parseBalance(v ?? '');
+                    return null;
+                  } on FormatException {
+                    return 'Monto no válido';
+                  }
+                },
               ),
               if (_isLoan) ...[
                 const SizedBox(height: 12),
