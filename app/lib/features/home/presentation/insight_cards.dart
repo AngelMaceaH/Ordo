@@ -31,6 +31,10 @@ class KpiStrip extends StatelessWidget {
     final change = i.expenseChangePct;
     final prevName = _monthName(DateTime(month.year, month.month - 1));
     final closed = i.daysElapsed >= i.daysInMonth;
+    final monthEnd = DateFormat(
+      'd MMM',
+      'es',
+    ).format(DateTime(month.year, month.month + 1, 0));
 
     final tiles = [
       StatTile(
@@ -75,7 +79,8 @@ class KpiStrip extends StatelessWidget {
         key: const Key('kpi.projection'),
         icon: Icons.trending_up,
         color: OrdoColors.warning,
-        label: closed ? 'Gasto total' : 'Proyección',
+        // Projected spending at the month's last day.
+        label: closed ? 'Gasto total' : 'Proyección al $monthEnd',
         value: _money(i.projectedExpense),
         caption: change == null
             ? (closed ? 'Mes cerrado' : 'al ritmo actual')
@@ -107,7 +112,8 @@ class KpiStrip extends StatelessWidget {
 }
 
 /// Bars of the expense of each day of the month, with the average line.
-class DailySpendCard extends StatelessWidget {
+/// Hovering (or tapping) a bar shows that day's amount.
+class DailySpendCard extends StatefulWidget {
   const DailySpendCard({
     required this.insights,
     required this.month,
@@ -118,7 +124,21 @@ class DailySpendCard extends StatelessWidget {
   final DateTime month;
 
   @override
+  State<DailySpendCard> createState() => _DailySpendCardState();
+}
+
+class _DailySpendCardState extends State<DailySpendCard> {
+  int? _hover;
+
+  void _point(Offset at, double width, int days) {
+    final d = (at.dx / (width / days)).floor().clamp(0, days - 1);
+    if (d != _hover) setState(() => _hover = d);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final insights = widget.insights;
+    final month = widget.month;
     final daily = insights.dailyExpense;
     var maxDay = 0;
     for (var d = 1; d < daily.length; d++) {
@@ -152,20 +172,96 @@ class DailySpendCard extends StatelessWidget {
           const SizedBox(height: 18),
           SizedBox(
             height: 150,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 1100),
-              curve: Curves.easeOutCubic,
-              builder: (_, t, _) => CustomPaint(
-                size: Size.infinite,
-                painter: _BarsPainter(
-                  values: daily,
-                  average: insights.dailyAverage.minorUnits,
-                  highlight: today,
-                  peak: hasData ? maxDay : null,
-                  progress: t,
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (_, c) {
+                final hover = _hover;
+                final slot = c.maxWidth / daily.length;
+                const tipWidth = 150.0;
+                return MouseRegion(
+                  onHover: (e) =>
+                      _point(e.localPosition, c.maxWidth, daily.length),
+                  onExit: (_) => setState(() => _hover = null),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (e) =>
+                        _point(e.localPosition, c.maxWidth, daily.length),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 1100),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, t, _) => CustomPaint(
+                              painter: _BarsPainter(
+                                values: daily,
+                                average: insights.dailyAverage.minorUnits,
+                                highlight: today,
+                                peak: hasData ? maxDay : null,
+                                hover: hover,
+                                progress: t,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (hover != null)
+                          Positioned(
+                            key: const Key('home.daily.tip'),
+                            top: -6,
+                            left: (slot * (hover + 0.5) - tipWidth / 2).clamp(
+                              0,
+                              math.max(0, c.maxWidth - tipWidth),
+                            ),
+                            width: tipWidth,
+                            child: IgnorePointer(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: OrdoColors.sheet,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: OrdoColors.glassBorder,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      DateFormat("EEE d 'de' MMM", 'es').format(
+                                        DateTime(
+                                          month.year,
+                                          month.month,
+                                          hover + 1,
+                                        ),
+                                      ),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                    Text(
+                                      daily[hover] == 0
+                                          ? 'Sin gastos'
+                                          : _money(
+                                              Money(
+                                                daily[hover],
+                                                insights.currency,
+                                              ),
+                                            ),
+                                      style: sora(14, FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 8),
@@ -200,8 +296,10 @@ class _BarsPainter extends CustomPainter {
     required this.highlight,
     required this.peak,
     required this.progress,
+    this.hover,
   });
 
+  final int? hover;
   final List<int> values;
   final int average;
   final int? highlight;
@@ -221,7 +319,7 @@ class _BarsPainter extends CustomPainter {
       final r = Radius.circular(barW / 2);
       canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(x, 0, barW, size.height), r),
-        track,
+        d == hover ? (Paint()..color = OrdoColors.glassBorder) : track,
       );
       if (maxV == 0 || values[d] == 0) continue;
       // Stagger: each bar starts a little after the previous one.
@@ -258,6 +356,7 @@ class _BarsPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BarsPainter old) =>
       old.progress != progress ||
+      old.hover != hover ||
       old.values != values ||
       old.average != average ||
       old.highlight != highlight;

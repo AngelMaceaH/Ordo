@@ -17,11 +17,18 @@ Future<void> showAddTransactionSheet(
   BuildContext context, {
   Transaction? edit,
   bool confirm = false,
+  LoanRole? loan,
+  String? loanWith,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => AddTransactionSheet(edit: edit, confirm: confirm),
+  builder: (_) => AddTransactionSheet(
+    edit: edit,
+    confirm: confirm,
+    loan: loan,
+    loanWith: loanWith,
+  ),
 );
 
 /// Accounts money can move between: loans only change through their
@@ -42,13 +49,23 @@ Money? parseAmount(String input, Currency currency) {
 }
 
 class AddTransactionSheet extends ConsumerStatefulWidget {
-  const AddTransactionSheet({this.edit, this.confirm = false, super.key});
+  const AddTransactionSheet({
+    this.edit,
+    this.confirm = false,
+    this.loan,
+    this.loanWith,
+    super.key,
+  });
 
   /// The movement being edited; `null` to add a new one.
   final Transaction? edit;
 
   /// Whether saving confirms the movement.
   final bool confirm;
+
+  /// Starts a new movement as lending to, or a repayment from, [loanWith].
+  final LoanRole? loan;
+  final String? loanWith;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -63,6 +80,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   bool _isLoan = false;
   final _months = TextEditingController();
   bool _inInstallments = false;
+  DateTime? _dueOn;
   // Expenses mostly arrive from bank emails; manual entries are usually
   // income, so that is the default.
   TransactionDirection _direction = TransactionDirection.income;
@@ -79,6 +97,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   void initState() {
     super.initState();
     final tx = widget.edit;
+    if (tx == null && widget.loan != null) {
+      _direction = widget.loan == LoanRole.lent
+          ? TransactionDirection.expense
+          : TransactionDirection.income;
+      _isLoan = true;
+      _person.text = widget.loanWith ?? '';
+    }
     if (tx != null) {
       _direction = tx.direction;
       _accountId = tx.accountId;
@@ -89,6 +114,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       _isLoan = tx.loan != null;
       _person.text = tx.counterparty ?? '';
       _inInstallments = tx.installments != null;
+      _dueOn = tx.loanDueOn;
       _months.text = tx.installments?.toString() ?? '';
     }
   }
@@ -183,10 +209,18 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               status: widget.confirm
                   ? TransactionStatus.confirmed
                   : widget.edit?.status ?? TransactionStatus.confirmed,
-              accountId: account.id,
+              // A debt from before tracking has no account; editing it
+              // must not start moving a balance.
+              accountId:
+                  widget.edit != null &&
+                      widget.edit!.accountId == null &&
+                      loan != null
+                  ? null
+                  : account.id,
               toAccountId: _isTransfer ? to!.id : null,
               loan: loan,
               counterparty: loan == null ? null : _person.text.trim(),
+              loanDueOn: loan == LoanRole.lent ? _dueOn : null,
               installments: _canSplit(account) && _inInstallments
                   ? int.parse(_months.text.trim())
                   : null,
@@ -247,6 +281,31 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           validator: (v) =>
               (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
         ),
+        if (lending)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('tx.due'),
+              onPressed: () async {
+                final now = DateTime.now();
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate:
+                      _dueOn ?? DateTime(now.year, now.month + 1, now.day),
+                  firstDate: DateTime(now.year - 5),
+                  lastDate: DateTime(now.year + 10),
+                  helpText: 'Fecha estimada de pago',
+                );
+                if (picked != null) setState(() => _dueOn = picked);
+              },
+              icon: const Icon(Icons.event_available, size: 18),
+              label: Text(
+                _dueOn == null
+                    ? 'Fecha estimada de pago (opcional)'
+                    : 'Te paga el ${DateFormat.yMMMd('es').format(_dueOn!)}',
+              ),
+            ),
+          ),
         if (owing.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

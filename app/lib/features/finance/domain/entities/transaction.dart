@@ -30,6 +30,7 @@ final class Transaction {
     this.toAccountId,
     this.loan,
     this.counterparty,
+    this.loanDueOn,
     this.installments,
     this.categoryId,
     this.merchant,
@@ -61,6 +62,9 @@ final class Transaction {
             loan != null)) {
       throw ArgumentError.value(installments, 'installments', '2-60, expenses');
     }
+    if (loanDueOn != null && loan != LoanRole.lent) {
+      throw ArgumentError.value(loanDueOn, 'loanDueOn', 'Only for loans');
+    }
     if ((loan == null) != (counterparty == null)) {
       throw ArgumentError.value(counterparty, 'counterparty', 'Goes with loan');
     }
@@ -91,6 +95,9 @@ final class Transaction {
 
   /// Who the money was lent to or who paid it back; set with [loan].
   final String? counterparty;
+
+  /// Day the user expects a [LoanRole.lent] loan to be paid back.
+  final DateTime? loanDueOn;
 
   /// Months a card purchase is paid over; its spending is spread across
   /// them, from the month after the purchase.

@@ -9,7 +9,8 @@ final class SupabaseSyncRemote implements SyncRemote {
   static const _txColumns =
       'id, user_id, account_id, to_account_id, category_id, direction, '
       'amount_minor, currency, merchant, note, occurred_at, source, status, '
-      'external_ref, loan, counterparty, installments, deleted_at, '
+      'external_ref, loan, counterparty, installments, loan_due_on, '
+      'deleted_at, '
       'updated_at';
 
   static const _accountColumns =

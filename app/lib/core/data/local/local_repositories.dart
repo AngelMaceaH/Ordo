@@ -85,6 +85,7 @@ final class LocalTransactionRepository implements TransactionRepository {
             loan: Value(tx.loan?.name),
             counterparty: Value(tx.counterparty),
             installments: Value(tx.installments),
+            loanDueOn: Value(_day(tx.loanDueOn)),
             categoryId: Value(tx.categoryId),
             direction: tx.direction.name,
             amountMinor: tx.amount.minorUnits,
@@ -172,3 +173,10 @@ final class LocalUserStatsRepository implements UserStatsRepository {
               ),
       );
 }
+
+/// A calendar day as "YYYY-MM-DD", the wire form of a Postgres `date`.
+String? _day(DateTime? d) => d == null
+    ? null
+    : '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';

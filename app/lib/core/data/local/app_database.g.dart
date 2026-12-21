@@ -80,6 +80,17 @@ class $LocalTransactionsTable extends LocalTransactions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _loanDueOnMeta = const VerificationMeta(
+    'loanDueOn',
+  );
+  @override
+  late final GeneratedColumn<String> loanDueOn = GeneratedColumn<String>(
+    'loan_due_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _categoryIdMeta = const VerificationMeta(
     'categoryId',
   );
@@ -240,6 +251,7 @@ class $LocalTransactionsTable extends LocalTransactions
     loan,
     counterparty,
     installments,
+    loanDueOn,
     categoryId,
     direction,
     amountMinor,
@@ -317,6 +329,12 @@ class $LocalTransactionsTable extends LocalTransactions
           data['installments']!,
           _installmentsMeta,
         ),
+      );
+    }
+    if (data.containsKey('loan_due_on')) {
+      context.handle(
+        _loanDueOnMeta,
+        loanDueOn.isAcceptableOrUnknown(data['loan_due_on']!, _loanDueOnMeta),
       );
     }
     if (data.containsKey('category_id')) {
@@ -463,6 +481,10 @@ class $LocalTransactionsTable extends LocalTransactions
         DriftSqlType.int,
         data['${effectivePrefix}installments'],
       ),
+      loanDueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loan_due_on'],
+      ),
       categoryId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
@@ -536,6 +558,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String? loan;
   final String? counterparty;
   final int? installments;
+  final String? loanDueOn;
   final String? categoryId;
   final String direction;
   final int amountMinor;
@@ -566,6 +589,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     this.loan,
     this.counterparty,
     this.installments,
+    this.loanDueOn,
     this.categoryId,
     required this.direction,
     required this.amountMinor,
@@ -600,6 +624,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     }
     if (!nullToAbsent || installments != null) {
       map['installments'] = Variable<int>(installments);
+    }
+    if (!nullToAbsent || loanDueOn != null) {
+      map['loan_due_on'] = Variable<String>(loanDueOn);
     }
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
@@ -647,6 +674,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       installments: installments == null && nullToAbsent
           ? const Value.absent()
           : Value(installments),
+      loanDueOn: loanDueOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanDueOn),
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
@@ -687,6 +717,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       loan: serializer.fromJson<String?>(json['loan']),
       counterparty: serializer.fromJson<String?>(json['counterparty']),
       installments: serializer.fromJson<int?>(json['installments']),
+      loanDueOn: serializer.fromJson<String?>(json['loanDueOn']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       direction: serializer.fromJson<String>(json['direction']),
       amountMinor: serializer.fromJson<int>(json['amountMinor']),
@@ -714,6 +745,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'loan': serializer.toJson<String?>(loan),
       'counterparty': serializer.toJson<String?>(counterparty),
       'installments': serializer.toJson<int?>(installments),
+      'loanDueOn': serializer.toJson<String?>(loanDueOn),
       'categoryId': serializer.toJson<String?>(categoryId),
       'direction': serializer.toJson<String>(direction),
       'amountMinor': serializer.toJson<int>(amountMinor),
@@ -739,6 +771,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     Value<String?> loan = const Value.absent(),
     Value<String?> counterparty = const Value.absent(),
     Value<int?> installments = const Value.absent(),
+    Value<String?> loanDueOn = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
     String? direction,
     int? amountMinor,
@@ -761,6 +794,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     loan: loan.present ? loan.value : this.loan,
     counterparty: counterparty.present ? counterparty.value : this.counterparty,
     installments: installments.present ? installments.value : this.installments,
+    loanDueOn: loanDueOn.present ? loanDueOn.value : this.loanDueOn,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     direction: direction ?? this.direction,
     amountMinor: amountMinor ?? this.amountMinor,
@@ -791,6 +825,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       installments: data.installments.present
           ? data.installments.value
           : this.installments,
+      loanDueOn: data.loanDueOn.present ? data.loanDueOn.value : this.loanDueOn,
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
@@ -828,6 +863,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('loan: $loan, ')
           ..write('counterparty: $counterparty, ')
           ..write('installments: $installments, ')
+          ..write('loanDueOn: $loanDueOn, ')
           ..write('categoryId: $categoryId, ')
           ..write('direction: $direction, ')
           ..write('amountMinor: $amountMinor, ')
@@ -855,6 +891,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     loan,
     counterparty,
     installments,
+    loanDueOn,
     categoryId,
     direction,
     amountMinor,
@@ -881,6 +918,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.loan == this.loan &&
           other.counterparty == this.counterparty &&
           other.installments == this.installments &&
+          other.loanDueOn == this.loanDueOn &&
           other.categoryId == this.categoryId &&
           other.direction == this.direction &&
           other.amountMinor == this.amountMinor &&
@@ -905,6 +943,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<String?> loan;
   final Value<String?> counterparty;
   final Value<int?> installments;
+  final Value<String?> loanDueOn;
   final Value<String?> categoryId;
   final Value<String> direction;
   final Value<int> amountMinor;
@@ -928,6 +967,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.loan = const Value.absent(),
     this.counterparty = const Value.absent(),
     this.installments = const Value.absent(),
+    this.loanDueOn = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.direction = const Value.absent(),
     this.amountMinor = const Value.absent(),
@@ -952,6 +992,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.loan = const Value.absent(),
     this.counterparty = const Value.absent(),
     this.installments = const Value.absent(),
+    this.loanDueOn = const Value.absent(),
     this.categoryId = const Value.absent(),
     required String direction,
     required int amountMinor,
@@ -984,6 +1025,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Expression<String>? loan,
     Expression<String>? counterparty,
     Expression<int>? installments,
+    Expression<String>? loanDueOn,
     Expression<String>? categoryId,
     Expression<String>? direction,
     Expression<int>? amountMinor,
@@ -1008,6 +1050,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (loan != null) 'loan': loan,
       if (counterparty != null) 'counterparty': counterparty,
       if (installments != null) 'installments': installments,
+      if (loanDueOn != null) 'loan_due_on': loanDueOn,
       if (categoryId != null) 'category_id': categoryId,
       if (direction != null) 'direction': direction,
       if (amountMinor != null) 'amount_minor': amountMinor,
@@ -1034,6 +1077,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<String?>? loan,
     Value<String?>? counterparty,
     Value<int?>? installments,
+    Value<String?>? loanDueOn,
     Value<String?>? categoryId,
     Value<String>? direction,
     Value<int>? amountMinor,
@@ -1058,6 +1102,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
       loan: loan ?? this.loan,
       counterparty: counterparty ?? this.counterparty,
       installments: installments ?? this.installments,
+      loanDueOn: loanDueOn ?? this.loanDueOn,
       categoryId: categoryId ?? this.categoryId,
       direction: direction ?? this.direction,
       amountMinor: amountMinor ?? this.amountMinor,
@@ -1099,6 +1144,9 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     }
     if (installments.present) {
       map['installments'] = Variable<int>(installments.value);
+    }
+    if (loanDueOn.present) {
+      map['loan_due_on'] = Variable<String>(loanDueOn.value);
     }
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
@@ -1158,6 +1206,7 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('loan: $loan, ')
           ..write('counterparty: $counterparty, ')
           ..write('installments: $installments, ')
+          ..write('loanDueOn: $loanDueOn, ')
           ..write('categoryId: $categoryId, ')
           ..write('direction: $direction, ')
           ..write('amountMinor: $amountMinor, ')
@@ -2534,6 +2583,7 @@ typedef $$LocalTransactionsTableCreateCompanionBuilder =
       Value<String?> loan,
       Value<String?> counterparty,
       Value<int?> installments,
+      Value<String?> loanDueOn,
       Value<String?> categoryId,
       required String direction,
       required int amountMinor,
@@ -2559,6 +2609,7 @@ typedef $$LocalTransactionsTableUpdateCompanionBuilder =
       Value<String?> loan,
       Value<String?> counterparty,
       Value<int?> installments,
+      Value<String?> loanDueOn,
       Value<String?> categoryId,
       Value<String> direction,
       Value<int> amountMinor,
@@ -2617,6 +2668,11 @@ class $$LocalTransactionsTableFilterComposer
 
   ColumnFilters<int> get installments => $composableBuilder(
     column: $table.installments,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loanDueOn => $composableBuilder(
+    column: $table.loanDueOn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2735,6 +2791,11 @@ class $$LocalTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get loanDueOn => $composableBuilder(
+    column: $table.loanDueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get categoryId => $composableBuilder(
     column: $table.categoryId,
     builder: (column) => ColumnOrderings(column),
@@ -2842,6 +2903,9 @@ class $$LocalTransactionsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get loanDueOn =>
+      $composableBuilder(column: $table.loanDueOn, builder: (column) => column);
+
   GeneratedColumn<String> get categoryId => $composableBuilder(
     column: $table.categoryId,
     builder: (column) => column,
@@ -2942,6 +3006,7 @@ class $$LocalTransactionsTableTableManager
                 Value<String?> loan = const Value.absent(),
                 Value<String?> counterparty = const Value.absent(),
                 Value<int?> installments = const Value.absent(),
+                Value<String?> loanDueOn = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<String> direction = const Value.absent(),
                 Value<int> amountMinor = const Value.absent(),
@@ -2965,6 +3030,7 @@ class $$LocalTransactionsTableTableManager
                 loan: loan,
                 counterparty: counterparty,
                 installments: installments,
+                loanDueOn: loanDueOn,
                 categoryId: categoryId,
                 direction: direction,
                 amountMinor: amountMinor,
@@ -2990,6 +3056,7 @@ class $$LocalTransactionsTableTableManager
                 Value<String?> loan = const Value.absent(),
                 Value<String?> counterparty = const Value.absent(),
                 Value<int?> installments = const Value.absent(),
+                Value<String?> loanDueOn = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 required String direction,
                 required int amountMinor,
@@ -3013,6 +3080,7 @@ class $$LocalTransactionsTableTableManager
                 loan: loan,
                 counterparty: counterparty,
                 installments: installments,
+                loanDueOn: loanDueOn,
                 categoryId: categoryId,
                 direction: direction,
                 amountMinor: amountMinor,

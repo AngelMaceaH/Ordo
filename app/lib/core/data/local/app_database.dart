@@ -15,6 +15,7 @@ class LocalTransactions extends Table {
   TextColumn get loan => text().nullable()();
   TextColumn get counterparty => text().nullable()();
   IntColumn get installments => integer().nullable()();
+  TextColumn get loanDueOn => text().nullable()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get direction => text()();
   IntColumn get amountMinor => integer()();
@@ -103,7 +104,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -143,6 +144,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.addColumn(localTransactions, localTransactions.installments);
+      }
+      if (from < 7) {
+        await m.addColumn(localTransactions, localTransactions.loanDueOn);
       }
     },
   );

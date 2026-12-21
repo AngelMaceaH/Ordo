@@ -41,6 +41,7 @@ extension TransactionRowMapper on TransactionRow {
     loan: loan == null ? null : LoanRole.values.byName(loan!),
     counterparty: counterparty,
     installments: installments,
+    loanDueOn: loanDueOn == null ? null : DateTime.parse(loanDueOn!),
     categoryId: categoryId,
     merchant: merchant,
     note: note,

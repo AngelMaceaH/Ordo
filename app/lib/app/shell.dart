@@ -38,6 +38,13 @@ const _destinations = [
     Icons.receipt_long,
   ),
   _Dest(
+    AppRoutes.loans,
+    'Préstamos',
+    Icons.handshake_outlined,
+    Icons.handshake,
+  ),
+  // Last: the side bar shows it at the bottom.
+  _Dest(
     AppRoutes.settings,
     'Configuración',
     Icons.settings_outlined,
@@ -124,9 +131,16 @@ class _SideBar extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                for (final (i, d) in _destinations.indexed)
+                for (final (i, d) in _destinations.indexed.take(
+                  _destinations.length - 1,
+                ))
                   _SideItem(dest: d, selected: i == index),
                 const Spacer(),
+                _SideItem(
+                  dest: _destinations.last,
+                  selected: index == _destinations.length - 1,
+                ),
+                const SizedBox(height: 12),
                 const SyncStatusChip(),
                 const SizedBox(height: 10),
                 Container(

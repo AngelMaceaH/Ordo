@@ -11,6 +11,7 @@ final class PersonalLoan {
     required this.lent,
     required this.repaid,
     required this.lastAt,
+    this.movements = const [],
   });
 
   /// The name as first written.
@@ -19,6 +20,9 @@ final class PersonalLoan {
   final Money repaid;
   final DateTime lastAt;
 
+  /// The loans and repayments with this person, newest first.
+  final List<Transaction> movements;
+
   /// Still owed; zero once paid back (or overpaid).
   Money get pending {
     final left = lent - repaid;
@@ -26,6 +30,17 @@ final class PersonalLoan {
   }
 
   bool get isSettled => pending.minorUnits == 0;
+
+  /// The earliest day the user expects to be paid back, among the loans
+  /// that have one.
+  DateTime? get dueOn {
+    DateTime? due;
+    for (final t in movements) {
+      final d = t.loanDueOn;
+      if (d != null && (due == null || d.isBefore(due))) due = d;
+    }
+    return due;
+  }
 }
 
 /// Loans per person and currency from confirmed movements, those still owed
@@ -57,9 +72,21 @@ List<PersonalLoan> personalLoans(Iterable<Transaction> transactions) {
       lent: role == LoanRole.lent ? p.lent + t.amount : p.lent,
       repaid: role == LoanRole.repaid ? p.repaid + t.amount : p.repaid,
       lastAt: t.occurredAt.isAfter(p.lastAt) ? t.occurredAt : p.lastAt,
+      movements: [...p.movements, t],
     );
   }
-  return byKey.values.toList()..sort((a, b) {
+  final loans = [
+    for (final l in byKey.values)
+      PersonalLoan(
+        person: l.person,
+        lent: l.lent,
+        repaid: l.repaid,
+        lastAt: l.lastAt,
+        movements: l.movements.toList()
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)),
+      ),
+  ];
+  return loans..sort((a, b) {
     if (a.isSettled != b.isSettled) return a.isSettled ? 1 : -1;
     if (!a.isSettled) {
       final byAmount = b.pending.minorUnits.compareTo(a.pending.minorUnits);

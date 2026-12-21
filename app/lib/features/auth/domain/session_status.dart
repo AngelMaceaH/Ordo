@@ -7,6 +7,7 @@ abstract final class AppRoutes {
   static const String home = '/';
   static const String accounts = '/accounts';
   static const String movements = '/movements';
+  static const String loans = '/loans';
   static const String settings = '/settings';
 
   /// Old address of the capture page, now a section of [settings].
