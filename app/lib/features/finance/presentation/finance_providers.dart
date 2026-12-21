@@ -8,6 +8,7 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
+import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 
 final pendingReviewProvider = StreamProvider<List<Transaction>>(
@@ -45,11 +46,25 @@ final shownMonthProvider = Provider<DateTime>((ref) {
 final _shownMonthTransactionsProvider = StreamProvider<List<Transaction>>((
   ref,
 ) {
-  final range = monthRange(ref.watch(shownMonthProvider));
+  final month = ref.watch(shownMonthProvider);
+  return _watchMonth(ref, month);
+});
+
+/// Movements that count in [month], including the monthly shares of
+/// earlier purchases in installments.
+Stream<List<Transaction>> _watchMonth(Ref ref, DateTime month) {
+  final range = monthRange(month);
   return ref
       .watch(transactionRepositoryProvider)
-      .watchRange(from: range.from, to: range.to);
-});
+      .watchRange(
+        from: DateTime(
+          month.year,
+          month.month - installmentLookbackMonths,
+        ),
+        to: range.to,
+      )
+      .map((txs) => spreadInstallments(txs, month));
+}
 
 /// Confirmed transactions of the shown month, in chronological order.
 final monthTransactionsProvider = Provider<AsyncValue<List<Transaction>>>(
@@ -79,10 +94,7 @@ final _previousMonthTransactionsProvider = StreamProvider<List<Transaction>>((
   ref,
 ) {
   final shown = ref.watch(shownMonthProvider);
-  final range = monthRange(DateTime(shown.year, shown.month - 1));
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchRange(from: range.from, to: range.to);
+  return _watchMonth(ref, DateTime(shown.year, shown.month - 1));
 });
 
 /// KPIs of the shown month in the user's main currency.
@@ -163,3 +175,11 @@ final todayTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
               ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)),
       );
 });
+
+/// Money the user has lent, per person, from every confirmed movement.
+final personalLoansProvider = StreamProvider<List<PersonalLoan>>(
+  (ref) => ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(from: DateTime(1970), to: DateTime(9999))
+      .map(personalLoans),
+);

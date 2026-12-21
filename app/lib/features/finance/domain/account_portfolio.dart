@@ -106,6 +106,7 @@ Money? monthlySpend(
   for (final t in transactions) {
     if (t.status != TransactionStatus.confirmed ||
         t.direction != TransactionDirection.expense ||
+        !t.countsInTotals ||
         t.amount.currency != currency ||
         t.occurredAt.isAfter(now)) {
       continue;

@@ -36,10 +36,8 @@ Map<String, Money> computeBalances(
       if (minor > 0) minor = 0;
     } else {
       for (final t in confirmed) {
-        if (t.accountId != a.id || !after(t)) continue;
-        minor += t.direction == TransactionDirection.income
-            ? t.amount.minorUnits
-            : -t.amount.minorUnits;
+        if (!after(t)) continue;
+        minor += t.effectOn(a.id).minorUnits;
       }
     }
     result[a.id] = Money(minor, a.currency);

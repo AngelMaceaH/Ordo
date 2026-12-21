@@ -11,6 +11,10 @@ class LocalTransactions extends Table {
   TextColumn get id => text()();
   TextColumn get userId => text()();
   TextColumn get accountId => text().nullable()();
+  TextColumn get toAccountId => text().nullable()();
+  TextColumn get loan => text().nullable()();
+  TextColumn get counterparty => text().nullable()();
+  IntColumn get installments => integer().nullable()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get direction => text()();
   IntColumn get amountMinor => integer()();
@@ -99,7 +103,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -129,6 +133,16 @@ class AppDatabase extends _$AppDatabase {
         await (delete(
           syncCursors,
         )..where((c) => c.entity.equals('accounts'))).go();
+      }
+      if (from < 4) {
+        await m.addColumn(localTransactions, localTransactions.toAccountId);
+      }
+      if (from < 5) {
+        await m.addColumn(localTransactions, localTransactions.loan);
+        await m.addColumn(localTransactions, localTransactions.counterparty);
+      }
+      if (from < 6) {
+        await m.addColumn(localTransactions, localTransactions.installments);
       }
     },
   );

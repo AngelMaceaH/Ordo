@@ -16,10 +16,12 @@ import 'package:ordo/features/finance/domain/account_balances.dart';
 import 'package:ordo/features/finance/domain/account_draft.dart';
 import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
+import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/finance/domain/repositories/account_editor.dart';
 import 'package:ordo/features/finance/presentation/account_form_sheet.dart';
 import 'package:ordo/features/finance/presentation/account_labels.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/finance/presentation/personal_loans_card.dart';
 import 'package:ordo/features/finance/presentation/portfolio_cards.dart';
 
 final accountEditorProvider = Provider<AccountEditor>(
@@ -98,6 +100,9 @@ class AccountsPage extends ConsumerWidget {
                 Currency.hnl;
             final p = portfolio(list, balances, main);
             final groups = groupByInstitution(list);
+            final loans =
+                ref.watch(personalLoansProvider).value ??
+                const <PersonalLoan>[];
             return [
               _NetWorthStrip(balances: balances, portfolio: p),
               const SizedBox(height: 16),
@@ -108,11 +113,14 @@ class AccountsPage extends ConsumerWidget {
                 weights: [
                   2.5 + p.assetsByInstitution.length * 0.6,
                   3.2 + _holdingsShown(p) * 0.5,
+                  if (loans.isNotEmpty)
+                    1.6 + loans.where((l) => !l.isSettled).length * 1.1,
                   for (final (_, g) in groups) 1.4 + g.length,
                 ],
                 items: [
                   WhereYourMoneyCard(portfolio: p),
                   CompositionCard(portfolio: p),
+                  if (loans.isNotEmpty) OwedToYouCard(loans: loans),
                   for (final (title, group) in groups)
                     _InstitutionCard(
                       title: title,

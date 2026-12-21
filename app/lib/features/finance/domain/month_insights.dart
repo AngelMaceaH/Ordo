@@ -101,7 +101,9 @@ MonthInsights computeInsights({
   };
 
   bool counts(Transaction t) =>
-      t.status == TransactionStatus.confirmed && t.amount.currency == currency;
+      t.status == TransactionStatus.confirmed &&
+      t.countsInTotals &&
+      t.amount.currency == currency;
 
   var income = 0;
   var expense = 0;

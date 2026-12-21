@@ -14,7 +14,25 @@ const String _moneyLocale = 'es_419';
 /// Title of a movement: its merchant, or its kind when it has none.
 String transactionTitle(Transaction tx) =>
     tx.merchant ??
-    (tx.direction == TransactionDirection.expense ? 'Gasto' : 'Ingreso');
+    switch (tx.direction) {
+      TransactionDirection.expense => 'Gasto',
+      TransactionDirection.income => 'Ingreso',
+      TransactionDirection.transfer => 'Transferencia entre tus cuentas',
+    };
+
+/// "Préstamo a Ana" / "Te pagó Ana", or `null` if it is not a loan.
+String? loanLabel(Transaction tx) => switch (tx.loan) {
+  LoanRole.lent => 'Préstamo a ${tx.counterparty}',
+  LoanRole.repaid => 'Te pagó ${tx.counterparty}',
+  null => tx.installments == null ? null : 'En ${tx.installments} cuotas',
+};
+
+/// The account of a movement by name; "From → To" for a transfer.
+String? transactionAccounts(Transaction tx, Map<String, String> names) {
+  final from = names[tx.accountId];
+  if (!tx.isTransfer) return from;
+  return '${from ?? '?'} → ${names[tx.toAccountId] ?? 'elige destino'}';
+}
 
 /// Icon of a movement, colored by direction.
 class TransactionIcon extends StatelessWidget {
@@ -24,15 +42,24 @@ class TransactionIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isExpense = tx.direction == TransactionDirection.expense;
-    return IconTile(
-      isExpense ? Icons.shopping_bag_outlined : Icons.savings_outlined,
-      color: isExpense ? OrdoColors.indigoLight : OrdoColors.income,
-    );
+    return switch (tx.direction) {
+      TransactionDirection.expense => const IconTile(
+        Icons.shopping_bag_outlined,
+      ),
+      TransactionDirection.income => const IconTile(
+        Icons.savings_outlined,
+        color: OrdoColors.income,
+      ),
+      TransactionDirection.transfer => const IconTile(
+        Icons.swap_horiz,
+        color: OrdoColors.mint,
+      ),
+    };
   }
 }
 
-/// Signed amount of a movement: expenses with a minus, incomes in mint.
+/// Signed amount of a movement: expenses with a minus, incomes in mint,
+/// transfers unsigned.
 class TransactionAmount extends StatelessWidget {
   const TransactionAmount({required this.tx, super.key});
 
@@ -40,12 +67,24 @@ class TransactionAmount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isExpense = tx.direction == TransactionDirection.expense;
     final amount = tx.amount.format(locale: _moneyLocale);
+    // Muted when it doesn't count as this month's spending or earning.
+    final loan = tx.loan != null || tx.installments != null;
+    final (text, color) = switch (tx.direction) {
+      TransactionDirection.expense => (
+        '-$amount',
+        loan ? OrdoColors.textMuted : OrdoColors.text,
+      ),
+      TransactionDirection.income => (
+        '+$amount',
+        loan ? OrdoColors.textMuted : OrdoColors.income,
+      ),
+      TransactionDirection.transfer => (amount, OrdoColors.textMuted),
+    };
     return Text(
-      isExpense ? '-$amount' : '+$amount',
+      text,
       style: sora(15, FontWeight.w700).copyWith(
-        color: isExpense ? OrdoColors.text : OrdoColors.income,
+        color: color,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -81,7 +120,11 @@ class TransactionText extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          accountName == null ? date : '$date · $accountName',
+          [
+            date,
+            ?loanLabel(tx),
+            ?accountName,
+          ].join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall,

@@ -121,13 +121,24 @@ export async function processEmail(
       }
       if (!parsed || !isValid(parsed)) continue;
 
-      const skip = await kashSkip(parser.name, parsed, () => store.kashHandles(userId));
+      const skip = await kashSkip(parser.name, parsed);
       if (skip) {
         await store.saveCapture(
           { ...record, status: "ignored", parser: parser.name, error: skip },
           null,
         );
         return { status: "ignored" };
+      }
+
+      // A Kash transfer to one of the user's own Kash users moves money
+      // between their accounts. The receipt names only the paying card, so
+      // the user picks the destination when reviewing it.
+      if (
+        parser.name === "kash" && parsed.kashRecipient &&
+        (await store.kashHandles(userId)).includes(parsed.kashRecipient)
+      ) {
+        parsed.direction = "transfer";
+        parsed.merchant = `Kash entre tus cuentas (#${parsed.kashRecipient})`;
       }
 
       const accountId = await store.accountFor(userId, {
@@ -155,21 +166,10 @@ export async function processEmail(
  * which tells an own-account move from a payment to someone else. The paying
  * bank's notice of the same charge ("KASH ...") is therefore ignored.
  */
-async function kashSkip(
-  parserName: string,
-  parsed: ParsedTransaction,
-  ownHandles: () => Promise<string[]>,
-): Promise<string | null> {
-  if (parserName !== "kash") {
-    return /\bkash\b/i.test(parsed.merchant ?? "")
-      ? "Cargo de Kash: se registra con el recibo de Kash"
-      : null;
-  }
-  const to = parsed.kashRecipient;
-  if (to && (await ownHandles()).includes(to)) {
-    return `Kash: transferencia entre tus cuentas (#${to})`;
-  }
-  return null;
+function kashSkip(parserName: string, parsed: ParsedTransaction): string | null {
+  return parserName !== "kash" && /\bkash\b/i.test(parsed.merchant ?? "")
+    ? "Cargo de Kash: se registra con el recibo de Kash"
+    : null;
 }
 
 function isValid(p: ParsedTransaction): boolean {

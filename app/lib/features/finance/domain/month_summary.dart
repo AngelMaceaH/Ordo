@@ -17,10 +17,13 @@ final class CurrencyTotals {
 
 /// Totals per currency. Amounts in different currencies are never mixed.
 /// Only confirmed transactions count; pending captures await review.
+/// Transfers between the user's own accounts and personal loans are neither.
 Map<Currency, CurrencyTotals> summarize(Iterable<Transaction> transactions) {
   final totals = <Currency, CurrencyTotals>{};
   for (final tx in transactions) {
-    if (tx.status != TransactionStatus.confirmed) continue;
+    if (tx.status != TransactionStatus.confirmed || !tx.countsInTotals) {
+      continue;
+    }
     final c = tx.amount.currency;
     final t = totals[c] ?? CurrencyTotals.zero(c);
     totals[c] = tx.direction == TransactionDirection.expense
@@ -43,3 +46,58 @@ List<DateTime> monthsWithData(Iterable<DateTime> dates) {
   from: DateTime(now.year, now.month),
   to: DateTime(now.year, now.month + 1),
 );
+
+/// How far back a purchase in installments can still have a share in a
+/// month (installments are at most 60).
+const int installmentLookbackMonths = 60;
+
+/// The movements that count in the month starting at [month]: those that
+/// happened in it, plus, for each purchase in installments, its share for
+/// that month. Shares start the month after the purchase; the first one
+/// takes the cents that don't divide evenly. A share keeps the purchase's
+/// day (capped at the month's last day) and is named "… (cuota 2/6)".
+List<Transaction> spreadInstallments(
+  Iterable<Transaction> transactions,
+  DateTime month,
+) {
+  final range = monthRange(month);
+  final lastDay = range.to.subtract(const Duration(days: 1)).day;
+  final result = <Transaction>[];
+  for (final t in transactions) {
+    final n = t.installments;
+    final at = t.occurredAt.toLocal();
+    if (n == null) {
+      if (!at.isBefore(range.from) && at.isBefore(range.to)) result.add(t);
+      continue;
+    }
+    // Index of [month] among the installments, 1-based.
+    final k = (range.from.year - at.year) * 12 + range.from.month - at.month;
+    if (k < 1 || k > n) continue;
+    final minor = t.amount.minorUnits;
+    final share = minor ~/ n + (k == 1 ? minor % n : 0);
+    if (share <= 0) continue;
+    final name = t.merchant ?? 'Compra a cuotas';
+    result.add(
+      Transaction(
+        id: '${t.id}#$k',
+        userId: t.userId,
+        direction: t.direction,
+        amount: Money(share, t.amount.currency),
+        occurredAt: DateTime(
+          range.from.year,
+          range.from.month,
+          at.day > lastDay ? lastDay : at.day,
+          at.hour,
+          at.minute,
+        ),
+        source: t.source,
+        status: t.status,
+        accountId: t.accountId,
+        categoryId: t.categoryId,
+        merchant: '$name (cuota $k/$n)',
+        note: t.note,
+      ),
+    );
+  }
+  return result;
+}

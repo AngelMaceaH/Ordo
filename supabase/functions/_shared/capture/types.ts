@@ -13,7 +13,8 @@ export interface InboundEmail {
 }
 
 export type Currency = "HNL" | "USD";
-export type Direction = "expense" | "income";
+/** "transfer": between two of the user's own accounts. */
+export type Direction = "expense" | "income" | "transfer";
 
 /** What a parser extracted. Amounts are integer minor units. */
 export interface ParsedTransaction {

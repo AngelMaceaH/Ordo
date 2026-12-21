@@ -275,6 +275,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
             (null, 'Todos'),
             (TransactionDirection.income, 'Ingresos'),
             (TransactionDirection.expense, 'Gastos'),
+            (TransactionDirection.transfer, 'Transferencias'),
           ],
           onSelected: (d) =>
               notifier.update((f) => f.copyWith(direction: () => d)),
@@ -356,9 +357,10 @@ class _Totals extends ConsumerWidget {
         ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
     final totals = summarize(movements)[main] ?? CurrencyTotals.zero(main);
     final net = totals.income - totals.expense;
-    final incomes = movements
-        .where((t) => t.direction == TransactionDirection.income)
-        .length;
+    int countOf(TransactionDirection d) =>
+        movements.where((t) => t.direction == d).length;
+    final incomes = countOf(TransactionDirection.income);
+    final expenses = countOf(TransactionDirection.expense);
     final tiles = [
       StatTile(
         icon: Icons.receipt_long_outlined,
@@ -381,9 +383,7 @@ class _Totals extends ConsumerWidget {
         label: 'Gastos',
         value: totals.expense.format(locale: _moneyLocale),
         valueColor: OrdoColors.expense,
-        caption:
-            '${movements.length - incomes} '
-            '${movements.length - incomes == 1 ? 'gasto' : 'gastos'}',
+        caption: '$expenses ${expenses == 1 ? 'gasto' : 'gastos'}',
       ),
       StatTile(
         icon: Icons.balance,
@@ -468,14 +468,14 @@ class _MovementsTableState extends ConsumerState<_MovementsTable> {
                     ? _TableRow(
                         key: ValueKey(t.id),
                         tx: t,
-                        account: names[t.accountId],
+                        account: transactionAccounts(t, names),
                       )
                     : Padding(
                         key: ValueKey(t.id),
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: TransactionTile(
                           tx: t,
-                          accountName: names[t.accountId],
+                          accountName: transactionAccounts(t, names),
                           dateFormat: 'd MMM y · HH:mm',
                         ),
                       ),
@@ -619,7 +619,7 @@ class _TableRowState extends ConsumerState<_TableRow> {
   Widget build(BuildContext context) {
     final tx = widget.tx;
     final small = Theme.of(context).textTheme.bodySmall;
-    final note = tx.note?.trim();
+    final note = loanLabel(tx) ?? tx.note?.trim();
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),

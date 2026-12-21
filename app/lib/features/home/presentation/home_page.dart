@@ -15,6 +15,7 @@ import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
@@ -655,6 +656,10 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
 
   Future<void> _resolve({required bool confirm}) async {
     if (_confirmed != null) return;
+    // A transfer needs its destination before it can count.
+    if (confirm && widget.tx.isTransfer && widget.tx.toAccountId == null) {
+      return showAddTransactionSheet(context, edit: widget.tx, confirm: true);
+    }
     final repo = ref.read(transactionRepositoryProvider);
     setState(() => _confirmed = confirm);
     await Future<void>.delayed(const Duration(milliseconds: 420));
@@ -664,8 +669,11 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
   @override
   Widget build(BuildContext context) {
     final tx = widget.tx;
-    final isExpense = tx.direction == TransactionDirection.expense;
     final done = _confirmed;
+    final names = {
+      for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
+        a.id: a.name,
+    };
     return AnimatedOpacity(
       opacity: done == null ? 1 : 0,
       duration: const Duration(milliseconds: 380),
@@ -677,12 +685,27 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
-              IconTile(
-                isExpense ? Icons.north_east : Icons.south_west,
-                color: isExpense ? OrdoColors.expense : OrdoColors.income,
-              ),
+              switch (tx.direction) {
+                TransactionDirection.expense => const IconTile(
+                  Icons.north_east,
+                  color: OrdoColors.expense,
+                ),
+                TransactionDirection.income => const IconTile(
+                  Icons.south_west,
+                  color: OrdoColors.income,
+                ),
+                TransactionDirection.transfer => const IconTile(
+                  Icons.swap_horiz,
+                  color: OrdoColors.mint,
+                ),
+              },
               const SizedBox(width: 12),
-              Expanded(child: TransactionText(tx: tx)),
+              Expanded(
+                child: TransactionText(
+                  tx: tx,
+                  accountName: transactionAccounts(tx, names),
+                ),
+              ),
               TransactionAmount(tx: tx),
               const SizedBox(width: 8),
               _RoundAction(

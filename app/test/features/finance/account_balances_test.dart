@@ -14,6 +14,7 @@ Transaction _tx(
   DateTime when, {
   TransactionStatus status = TransactionStatus.confirmed,
   String? ref,
+  String? to,
 }) => Transaction(
   id: 't${_n++}',
   userId: 'u',
@@ -23,6 +24,7 @@ Transaction _tx(
   source: TransactionSource.email,
   status: status,
   accountId: account,
+  toAccountId: to,
   externalRef: ref,
 );
 
@@ -102,4 +104,43 @@ void main() {
     expect(w[Currency.hnl]!.net, const Money(380000, Currency.hnl));
     expect(w[Currency.usd]!.net, const Money(1000, Currency.usd));
   });
+
+  test(
+    'a transfer moves money between accounts without changing the total',
+    () {
+      final later = _at.add(const Duration(hours: 1));
+      final balances = computeBalances(
+        [
+          _acc('bac', AccountKind.debit, 100000),
+          _acc('ahorro', AccountKind.savings, 50000),
+        ],
+        [
+          _tx('bac', TransactionDirection.transfer, 30000, later, to: 'ahorro'),
+          _tx(
+            'bac',
+            TransactionDirection.transfer,
+            999,
+            later,
+            status: TransactionStatus.pendingReview,
+          ),
+        ],
+      );
+      expect(balances['bac']!.minorUnits, 70000);
+      expect(balances['ahorro']!.minorUnits, 80000);
+    },
+  );
+
+  test(
+    'a transfer must go to another account, and only transfers have one',
+    () {
+      expect(
+        () => _tx('a', TransactionDirection.transfer, 1, _at, to: 'a'),
+        throwsArgumentError,
+      );
+      expect(
+        () => _tx('a', TransactionDirection.expense, 1, _at, to: 'b'),
+        throwsArgumentError,
+      );
+    },
+  );
 }

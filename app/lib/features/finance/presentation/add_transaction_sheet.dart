@@ -7,19 +7,26 @@ import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 
-/// Opens the sheet to add a movement, or to edit [edit] when given.
+/// Opens the sheet to add a movement, or to edit [edit] when given. With
+/// [confirm], saving also confirms the (pending) movement.
 Future<void> showAddTransactionSheet(
   BuildContext context, {
   Transaction? edit,
+  bool confirm = false,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => AddTransactionSheet(edit: edit),
+  builder: (_) => AddTransactionSheet(edit: edit, confirm: confirm),
 );
+
+/// Accounts money can move between: loans only change through their
+/// installments.
+bool canTransfer(Account a) => a.kind != AccountKind.loan;
 
 /// Parses a user-typed amount for [currency]. Returns `null` if invalid or
 /// not positive.
@@ -35,10 +42,13 @@ Money? parseAmount(String input, Currency currency) {
 }
 
 class AddTransactionSheet extends ConsumerStatefulWidget {
-  const AddTransactionSheet({this.edit, super.key});
+  const AddTransactionSheet({this.edit, this.confirm = false, super.key});
 
   /// The movement being edited; `null` to add a new one.
   final Transaction? edit;
+
+  /// Whether saving confirms the movement.
+  final bool confirm;
 
   @override
   ConsumerState<AddTransactionSheet> createState() =>
@@ -49,10 +59,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _merchant = TextEditingController();
+  final _person = TextEditingController();
+  bool _isLoan = false;
+  final _months = TextEditingController();
+  bool _inInstallments = false;
   // Expenses mostly arrive from bank emails; manual entries are usually
   // income, so that is the default.
   TransactionDirection _direction = TransactionDirection.income;
   String? _accountId;
+  String? _toAccountId;
   String? _bank;
   DateTime _date = DateTime.now();
   bool _saving = false;
@@ -67,9 +82,14 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     if (tx != null) {
       _direction = tx.direction;
       _accountId = tx.accountId;
+      _toAccountId = tx.toAccountId;
       _date = tx.occurredAt;
       _amount.text = tx.amount.toDecimalString();
       _merchant.text = tx.merchant ?? '';
+      _isLoan = tx.loan != null;
+      _person.text = tx.counterparty ?? '';
+      _inInstallments = tx.installments != null;
+      _months.text = tx.installments?.toString() ?? '';
     }
   }
 
@@ -77,6 +97,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   void dispose() {
     _amount.dispose();
     _merchant.dispose();
+    _person.dispose();
+    _months.dispose();
     super.dispose();
   }
 
@@ -118,11 +140,35 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     }
   }
 
-  Future<void> _save(Account account) async {
+  bool get _isTransfer => _direction == TransactionDirection.transfer;
+
+  /// Where a transfer can go from [from]: another account in its currency.
+  static List<Account> _destinations(List<Account> all, Account? from) => [
+    for (final a in all)
+      if (from != null &&
+          a.id != from.id &&
+          a.currency == from.currency &&
+          canTransfer(a))
+        a,
+  ];
+
+  /// Only card purchases can be paid in installments.
+  bool _canSplit(Account? account) =>
+      _direction == TransactionDirection.expense &&
+      !_isLoan &&
+      account?.kind == AccountKind.credit;
+
+  Future<void> _save(Account account, Account? to) async {
     if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+    if (_isTransfer && to == null) return;
     final amount = parseAmount(_amount.text, account.currency)!;
     setState(() => _saving = true);
     final merchant = _merchant.text.trim();
+    final loan = !_isLoan || _isTransfer
+        ? null
+        : _direction == TransactionDirection.expense
+        ? LoanRole.lent
+        : LoanRole.repaid;
     try {
       await ref
           .read(transactionRepositoryProvider)
@@ -134,8 +180,16 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               amount: amount,
               occurredAt: _date,
               source: widget.edit?.source ?? TransactionSource.manual,
-              status: widget.edit?.status ?? TransactionStatus.confirmed,
+              status: widget.confirm
+                  ? TransactionStatus.confirmed
+                  : widget.edit?.status ?? TransactionStatus.confirmed,
               accountId: account.id,
+              toAccountId: _isTransfer ? to!.id : null,
+              loan: loan,
+              counterparty: loan == null ? null : _person.text.trim(),
+              installments: _canSplit(account) && _inInstallments
+                  ? int.parse(_months.text.trim())
+                  : null,
               categoryId: widget.edit?.categoryId,
               merchant: merchant.isEmpty ? null : merchant,
               note: widget.edit?.note,
@@ -153,10 +207,72 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     }
   }
 
+  /// "It's a loan" switch and who it is with. For a repayment, the people
+  /// who still owe money are offered as chips.
+  List<Widget> _loanFields(ThemeData theme) {
+    final lending = _direction == TransactionDirection.expense;
+    final owing = lending
+        ? const <String>[]
+        : [
+            for (final l
+                in ref.watch(personalLoansProvider).value ??
+                    const <PersonalLoan>[])
+              if (!l.isSettled) l.person,
+          ];
+    return [
+      SwitchListTile(
+        key: const Key('tx.loan'),
+        contentPadding: EdgeInsets.zero,
+        value: _isLoan,
+        onChanged: (v) => setState(() => _isLoan = v),
+        title: Text(
+          lending ? 'Es un préstamo' : 'Es la devolución de un préstamo',
+        ),
+        subtitle: Text(
+          lending
+              ? 'Me lo van a devolver: no cuenta como gasto del mes.'
+              : 'No cuenta como ingreso del mes.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      if (_isLoan) ...[
+        TextFormField(
+          key: const Key('tx.person'),
+          controller: _person,
+          decoration: InputDecoration(
+            labelText: lending ? '¿A quién le prestaste?' : '¿Quién te pagó?',
+          ),
+          maxLength: 80,
+          textCapitalization: TextCapitalization.words,
+          validator: (v) =>
+              (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
+        ),
+        if (owing.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final name in owing)
+                  ActionChip(
+                    label: Text(name),
+                    onPressed: () => setState(() => _person.text = name),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final all = ref.watch(accountsProvider).value ?? const <Account>[];
+    final allAccounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final all = _isTransfer
+        ? allAccounts.where(canTransfer).toList()
+        : allAccounts;
     final banks = groupByInstitution(
       all,
       first: _direction == TransactionDirection.income
@@ -174,6 +290,8 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     final currency =
         ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
     final account = _selected(accounts, currency);
+    final destinations = _destinations(all, account);
+    final to = destinations.where((a) => a.id == _toAccountId).firstOrNull;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -182,131 +300,208 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         24,
         24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.edit == null
-                  ? 'Registrar movimiento'
-                  : 'Editar movimiento',
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            SegmentedButton<TransactionDirection>(
-              segments: const [
-                ButtonSegment(
-                  value: TransactionDirection.expense,
-                  label: Text('Gasto'),
-                  icon: Icon(Icons.arrow_upward),
-                ),
-                ButtonSegment(
-                  value: TransactionDirection.income,
-                  label: Text('Ingreso'),
-                  icon: Icon(Icons.arrow_downward),
-                ),
-              ],
-              selected: {_direction},
-              onSelectionChanged: (s) => setState(() {
-                _direction = s.single;
-                // New movements start again from the first bank for the new
-                // direction; an edited one keeps its account.
-                if (widget.edit == null) {
-                  _bank = null;
-                  _accountId = null;
-                }
-              }),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const Key('tx.amount'),
-              controller: _amount,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'Monto',
-                prefixText: account == null
-                    ? null
-                    : '${account.currency.symbol} ',
+      // The sheet grows with the loan, installment and transfer fields.
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.confirm
+                    ? 'Revisar movimiento'
+                    : widget.edit == null
+                    ? 'Registrar movimiento'
+                    : 'Editar movimiento',
+                style: theme.textTheme.titleLarge,
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (v) {
-                if (account == null) return null;
-                return parseAmount(v ?? '', account.currency) == null
-                    ? 'Monto no válido'
-                    : null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const Key('tx.merchant'),
-              controller: _merchant,
-              decoration: const InputDecoration(
-                labelText: '¿En qué? (opcional)',
-              ),
-              maxLength: 120,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            if (banks.length > 1) ...[
-              Text('Banco', style: theme.textTheme.labelMedium),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (name, _) in banks)
-                    ChoiceChip(
-                      key: Key('tx.bank.$name'),
-                      label: Text(name),
-                      selected: name == bank?.$1,
-                      onSelected: (_) => setState(() {
-                        _bank = name;
-                        _accountId = null;
-                      }),
-                    ),
+              const SizedBox(height: 16),
+              SegmentedButton<TransactionDirection>(
+                segments: const [
+                  ButtonSegment(
+                    value: TransactionDirection.expense,
+                    label: Text('Gasto'),
+                    icon: Icon(Icons.arrow_upward),
+                  ),
+                  ButtonSegment(
+                    value: TransactionDirection.income,
+                    label: Text('Ingreso'),
+                    icon: Icon(Icons.arrow_downward),
+                  ),
+                  ButtonSegment(
+                    value: TransactionDirection.transfer,
+                    label: Text('Transferir'),
+                    icon: Icon(Icons.swap_horiz),
+                  ),
                 ],
+                selected: {_direction},
+                onSelectionChanged: (s) => setState(() {
+                  _direction = s.single;
+                  // New movements start again from the first bank for the new
+                  // direction; an edited one keeps its account.
+                  if (widget.edit == null) {
+                    _bank = null;
+                    _accountId = null;
+                  }
+                }),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const Key('tx.amount'),
+                controller: _amount,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Monto',
+                  prefixText: account == null
+                      ? null
+                      : '${account.currency.symbol} ',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: (v) {
+                  if (account == null) return null;
+                  return parseAmount(v ?? '', account.currency) == null
+                      ? 'Monto no válido'
+                      : null;
+                },
               ),
               const SizedBox(height: 12),
-            ],
-            if (accounts.length > 1)
-              DropdownButtonFormField<String>(
-                key: ValueKey('tx.account.${bank?.$1}'),
-                initialValue: account?.id,
-                decoration: const InputDecoration(labelText: 'Cuenta'),
-                items: [
-                  for (final a in accounts)
-                    DropdownMenuItem(
-                      value: a.id,
-                      child: Text('${a.name} (${a.currency.code})'),
+              TextFormField(
+                key: const Key('tx.merchant'),
+                controller: _merchant,
+                decoration: InputDecoration(
+                  labelText: _isTransfer
+                      ? 'Nota (opcional)'
+                      : '¿En qué? (opcional)',
+                ),
+                maxLength: 120,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+              if (!_isTransfer) ..._loanFields(theme),
+              if (banks.length > 1) ...[
+                Text(
+                  _isTransfer ? 'Desde el banco' : 'Banco',
+                  style: theme.textTheme.labelMedium,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (name, _) in banks)
+                      ChoiceChip(
+                        key: Key('tx.bank.$name'),
+                        label: Text(name),
+                        selected: name == bank?.$1,
+                        onSelected: (_) => setState(() {
+                          _bank = name;
+                          _accountId = null;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (accounts.length > 1)
+                DropdownButtonFormField<String>(
+                  key: ValueKey('tx.account.${bank?.$1}'),
+                  initialValue: account?.id,
+                  decoration: InputDecoration(
+                    labelText: _isTransfer ? 'Desde la cuenta' : 'Cuenta',
+                  ),
+                  items: [
+                    for (final a in accounts)
+                      DropdownMenuItem(
+                        value: a.id,
+                        child: Text('${a.name} (${a.currency.code})'),
+                      ),
+                  ],
+                  onChanged: (id) => setState(() => _accountId = id),
+                )
+              else if (account != null)
+                Text(
+                  '${_isTransfer ? 'Desde' : 'Cuenta'}: ${account.name}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              if (_canSplit(account)) ...[
+                SwitchListTile(
+                  key: const Key('tx.installments'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _inInstallments,
+                  onChanged: (v) => setState(() => _inInstallments = v),
+                  title: const Text('Lo pasé a cuotas'),
+                  subtitle: Text(
+                    'Se reparte como gasto en los meses siguientes.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (_inInstallments)
+                  TextFormField(
+                    key: const Key('tx.months'),
+                    controller: _months,
+                    decoration: const InputDecoration(
+                      labelText: 'Número de cuotas (meses)',
                     ),
-                ],
-                onChanged: (id) => setState(() => _accountId = id),
-              )
-            else if (account != null)
-              Text('Cuenta: ${account.name}', style: theme.textTheme.bodySmall),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.event),
-                label: Text(DateFormat.yMMMd('es').format(_date)),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      final n = int.tryParse((v ?? '').trim());
+                      return n == null || n < 2 || n > 60
+                          ? 'Entre 2 y 60'
+                          : null;
+                    },
+                  ),
+              ],
+              if (_isTransfer) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('tx.to.${account?.id}'),
+                  initialValue: to?.id,
+                  decoration: const InputDecoration(
+                    labelText: 'Hacia la cuenta',
+                  ),
+                  items: [
+                    for (final a in destinations)
+                      DropdownMenuItem(
+                        value: a.id,
+                        child: Text(
+                          a.institution == null
+                              ? a.name
+                              : '${a.institution} · ${a.name}',
+                        ),
+                      ),
+                  ],
+                  validator: (id) =>
+                      id == null ? 'Elige la cuenta destino' : null,
+                  onChanged: (id) => setState(() => _toAccountId = id),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _pickDate,
+                  icon: const Icon(Icons.event),
+                  label: Text(DateFormat.yMMMd('es').format(_date)),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('tx.save'),
-              onPressed: account == null || _saving
-                  ? null
-                  : () => _save(account),
-              child: Text(
-                account == null ? 'Sincronizando tus cuentas…' : 'Guardar',
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('tx.save'),
+                onPressed: account == null || _saving
+                    ? null
+                    : () => _save(account, to),
+                child: Text(
+                  account == null
+                      ? 'Sincronizando tus cuentas…'
+                      : widget.confirm
+                      ? 'Confirmar'
+                      : 'Guardar',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

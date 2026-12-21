@@ -80,7 +80,9 @@ List<Transaction> applyMovementFilter(
     if (filter.direction != null && t.direction != filter.direction) {
       return false;
     }
-    if (filter.accountId != null && t.accountId != filter.accountId) {
+    if (filter.accountId != null &&
+        t.accountId != filter.accountId &&
+        t.toAccountId != filter.accountId) {
       return false;
     }
     if (words.isEmpty) return true;
@@ -95,6 +97,7 @@ List<Transaction> applyMovementFilter(
         t.merchant ?? '',
         t.note ?? '',
         accountNames[t.accountId] ?? '',
+        accountNames[t.toAccountId] ?? '',
         // "2960", "2960.00" and "2,960" all find L 2,960.00.
         '$whole', '$whole.$cents', _grouped(whole),
       ].join(' '),
