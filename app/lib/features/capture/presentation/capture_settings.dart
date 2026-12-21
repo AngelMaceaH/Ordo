@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
-import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/core/config/env.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/data/supabase_capture_alias_repository.dart';
@@ -17,15 +16,16 @@ final captureAliasProvider = FutureProvider<String?>(
   (ref) => ref.watch(captureAliasRepositoryProvider).fetchAlias(),
 );
 
-/// Shows the user's capture address and how to forward bank emails to it.
-class CapturePage extends ConsumerStatefulWidget {
-  const CapturePage({super.key});
+/// The user's capture address and how to forward bank emails to it; a
+/// section of the settings page.
+class CaptureSettings extends ConsumerStatefulWidget {
+  const CaptureSettings({super.key});
 
   @override
-  ConsumerState<CapturePage> createState() => _CapturePageState();
+  ConsumerState<CaptureSettings> createState() => _CaptureSettingsState();
 }
 
-class _CapturePageState extends ConsumerState<CapturePage> {
+class _CaptureSettingsState extends ConsumerState<CaptureSettings> {
   final _formKey = GlobalKey<FormState>();
   final _alias = TextEditingController();
   bool _editing = false;
@@ -69,11 +69,8 @@ class _CapturePageState extends ConsumerState<CapturePage> {
     final alias = ref.watch(captureAliasProvider);
     final profile = ref.watch(profileProvider).value;
 
-    return ShellPage(
-      title: 'Captura automática',
-      subtitle:
-          'Reenvía los correos de tu banco y tus gastos aparecen solos en '
-          '"Por revisar".',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...alias.when(
           loading: () => [const Center(child: CircularProgressIndicator())],

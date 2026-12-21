@@ -32,10 +32,16 @@ const _destinations = [
     Icons.account_balance,
   ),
   _Dest(
-    AppRoutes.capture,
-    'Captura',
-    Icons.forward_to_inbox_outlined,
-    Icons.forward_to_inbox,
+    AppRoutes.movements,
+    'Movimientos',
+    Icons.receipt_long_outlined,
+    Icons.receipt_long,
+  ),
+  _Dest(
+    AppRoutes.settings,
+    'Configuración',
+    Icons.settings_outlined,
+    Icons.settings,
   ),
 ];
 

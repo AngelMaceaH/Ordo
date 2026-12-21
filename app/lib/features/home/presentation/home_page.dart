@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
@@ -12,11 +13,13 @@ import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/app/ui/progress_ring.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/home/presentation/insight_cards.dart';
 
@@ -77,7 +80,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final profile = ref.watch(profileProvider).value;
     final stats = ref.watch(userStatsProvider).value ?? UserStats.empty;
     final summary = ref.watch(monthSummaryProvider).value ?? const {};
-    final recent = ref.watch(monthTransactionsProvider);
+    final today = ref.watch(todayTransactionsProvider);
     final shownMonth = ref.watch(shownMonthProvider);
     final pending = ref.watch(pendingReviewProvider).value ?? const [];
     final currency = profile?.defaultCurrency ?? Currency.hnl;
@@ -94,7 +97,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       },
     );
     final review = pending.isEmpty ? null : _PendingCard(items: pending);
-    final movements = _MovementsCard(recent: recent);
+    final movements = _TodayCard(today: today);
     final insights = ref.watch(monthInsightsProvider);
     final payments = ref.watch(upcomingPaymentsProvider);
     final kpis = insights == null
@@ -502,7 +505,11 @@ class _MonthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CardHeader('Gastos de $label', icon: Icons.insights),
+          CardHeader(
+            'Gastos de $label',
+            icon: Icons.insights,
+            trailing: const _MonthPicker(),
+          ),
           const SizedBox(height: 22),
           LayoutBuilder(
             builder: (_, c) {
@@ -675,8 +682,8 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
                 color: isExpense ? OrdoColors.expense : OrdoColors.income,
               ),
               const SizedBox(width: 12),
-              Expanded(child: _TxText(tx: tx)),
-              _Amount(tx: tx),
+              Expanded(child: TransactionText(tx: tx)),
+              TransactionAmount(tx: tx),
               const SizedBox(width: 8),
               _RoundAction(
                 tooltip: 'Descartar',
@@ -736,57 +743,11 @@ class _RoundAction extends StatelessWidget {
   );
 }
 
-class _TxText extends StatelessWidget {
-  const _TxText({required this.tx});
+/// Today's movements, with a way to every movement.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.today});
 
-  final Transaction tx;
-
-  @override
-  Widget build(BuildContext context) {
-    final isExpense = tx.direction == TransactionDirection.expense;
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          tx.merchant ?? (isExpense ? 'Gasto' : 'Ingreso'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          DateFormat('d MMM · HH:mm', 'es').format(tx.occurredAt),
-          style: theme.textTheme.bodySmall,
-        ),
-      ],
-    );
-  }
-}
-
-class _Amount extends StatelessWidget {
-  const _Amount({required this.tx});
-
-  final Transaction tx;
-
-  @override
-  Widget build(BuildContext context) {
-    final isExpense = tx.direction == TransactionDirection.expense;
-    final amount = tx.amount.format(locale: _moneyLocale);
-    return Text(
-      isExpense ? '-$amount' : '+$amount',
-      style: sora(15, FontWeight.w700).copyWith(
-        color: isExpense ? OrdoColors.text : OrdoColors.income,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
-  }
-}
-
-class _MovementsCard extends StatelessWidget {
-  const _MovementsCard({required this.recent});
-
-  final AsyncValue<List<Transaction>> recent;
+  final AsyncValue<List<Transaction>> today;
 
   @override
   Widget build(BuildContext context) => GlassCard(
@@ -794,23 +755,21 @@ class _MovementsCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const CardHeader(
-          'Movimientos',
+        CardHeader(
+          'Movimientos de hoy',
           icon: Icons.receipt_long_outlined,
-          trailing: _MonthPicker(),
+          trailing: TextButton.icon(
+            key: const Key('home.allMovements'),
+            onPressed: () => context.go(AppRoutes.movements),
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward, size: 16),
+            label: const Text('Ver todos'),
+          ),
         ),
         const SizedBox(height: 8),
-        ...recent.when(
-          data: (txs) => txs.isEmpty
-              ? [const _EmptyState()]
-              : [
-                  for (final (i, tx) in txs.indexed)
-                    FadeSlideIn.nth(
-                      i,
-                      key: ValueKey(tx.id),
-                      child: _TransactionTile(tx: tx),
-                    ),
-                ],
+        ...today.when(
+          data: (txs) =>
+              txs.isEmpty ? [const _EmptyState()] : [_MovementsList(txs: txs)],
           loading: () => [
             const Padding(
               padding: EdgeInsets.all(24),
@@ -825,6 +784,55 @@ class _MovementsCard extends StatelessWidget {
           ],
         ),
       ],
+    ),
+  );
+}
+
+/// Movements in a box of fixed height that scrolls on its own,
+/// so a long month doesn't stretch the card down the page.
+class _MovementsList extends StatefulWidget {
+  const _MovementsList({required this.txs});
+
+  final List<Transaction> txs;
+
+  /// About nine rows; the half row at the bottom hints there is more.
+  static const maxHeight = 520.0;
+
+  @override
+  State<_MovementsList> createState() => _MovementsListState();
+}
+
+class _MovementsListState extends State<_MovementsList> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: _MovementsList.maxHeight),
+    child: Scrollbar(
+      controller: _controller,
+      thumbVisibility: true,
+      // Not lazy on purpose: a month holds a few dozen rows, and a lazy list
+      // would replay each row's entry animation every time it scrolls back in.
+      child: SingleChildScrollView(
+        controller: _controller,
+        padding: const EdgeInsets.only(right: 12),
+        child: Column(
+          children: [
+            for (final (i, tx) in widget.txs.indexed)
+              FadeSlideIn.nth(
+                i,
+                key: ValueKey(tx.id),
+                child: TransactionTile(tx: tx, dateFormat: 'HH:mm'),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -941,7 +949,8 @@ class _EmptyState extends StatelessWidget {
           const ProgressRing(value: 0.05, size: 64, stroke: 8),
           const SizedBox(height: 16),
           Text(
-            'Aún no hay movimientos.\nRegistra tu primer ingreso y gana 10 XP.',
+            'Hoy no has registrado movimientos.\n'
+            'Registra uno y gana XP.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: OrdoColors.textMuted,
@@ -951,65 +960,4 @@ class _EmptyState extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _TransactionTile extends ConsumerWidget {
-  const _TransactionTile({required this.tx});
-
-  final Transaction tx;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isExpense = tx.direction == TransactionDirection.expense;
-    return Dismissible(
-      key: ValueKey(tx.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        decoration: BoxDecoration(
-          color: OrdoColors.expense.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Icon(Icons.delete_outline, color: OrdoColors.expense),
-      ),
-      onDismissed: (_) => _delete(context, ref),
-      child: InkWell(
-        key: Key('home.tx.${tx.id}'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => showAddTransactionSheet(context, edit: tx),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              IconTile(
-                isExpense
-                    ? Icons.shopping_bag_outlined
-                    : Icons.savings_outlined,
-                color: isExpense ? OrdoColors.indigoLight : OrdoColors.income,
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: _TxText(tx: tx)),
-              _Amount(tx: tx),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _delete(BuildContext context, WidgetRef ref) {
-    final repo = ref.read(transactionRepositoryProvider);
-    final messenger = ScaffoldMessenger.of(context);
-    unawaited(repo.delete(tx.id));
-    messenger.showSnackBar(
-      SnackBar(
-        content: const Text('Movimiento eliminado'),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          onPressed: () => unawaited(repo.save(tx)),
-        ),
-      ),
-    );
-  }
 }

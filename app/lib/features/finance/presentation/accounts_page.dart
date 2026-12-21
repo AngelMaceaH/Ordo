@@ -6,31 +6,24 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/page.dart';
+import 'package:ordo/app/ui/progress_ring.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
-import 'package:ordo/features/capture/data/supabase_kash_handles_repository.dart';
-import 'package:ordo/features/capture/domain/kash_handles.dart';
 import 'package:ordo/features/finance/data/supabase_account_editor.dart';
 import 'package:ordo/features/finance/domain/account_balances.dart';
 import 'package:ordo/features/finance/domain/account_draft.dart';
+import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/repositories/account_editor.dart';
 import 'package:ordo/features/finance/presentation/account_form_sheet.dart';
 import 'package:ordo/features/finance/presentation/account_labels.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/finance/presentation/portfolio_cards.dart';
 
 final accountEditorProvider = Provider<AccountEditor>(
   (ref) => SupabaseAccountEditor(ref.watch(supabaseClientProvider)),
-);
-
-final kashHandlesRepositoryProvider = Provider<KashHandlesRepository>(
-  (ref) => SupabaseKashHandlesRepository(ref.watch(supabaseClientProvider)),
-);
-
-final kashHandlesProvider = FutureProvider<List<String>>(
-  (ref) => ref.watch(kashHandlesRepositoryProvider).fetch(),
 );
 
 const _moneyLocale = 'es_419';
@@ -100,14 +93,27 @@ class AccountsPage extends ConsumerWidget {
               ];
             }
             final byId = {for (final a in list) a.id: a};
+            final main =
+                ref.watch(profileProvider).value?.defaultCurrency ??
+                Currency.hnl;
+            final p = portfolio(list, balances, main);
+            final groups = groupByInstitution(list);
             return [
-              _NetWorthStrip(balances: balances),
-
+              _NetWorthStrip(balances: balances, portfolio: p),
               const SizedBox(height: 16),
+              // Charts go first so the shortest columns are left for the
+              // banks, and the columns end close to level.
               ResponsiveColumns(
                 minWidth: 420,
+                weights: [
+                  2.5 + p.assetsByInstitution.length * 0.6,
+                  3.2 + _holdingsShown(p) * 0.5,
+                  for (final (_, g) in groups) 1.4 + g.length,
+                ],
                 items: [
-                  for (final (title, group) in groupByInstitution(list))
+                  WhereYourMoneyCard(portfolio: p),
+                  CompositionCard(portfolio: p),
+                  for (final (title, group) in groups)
                     _InstitutionCard(
                       title: title,
                       accounts: group,
@@ -119,8 +125,6 @@ class AccountsPage extends ConsumerWidget {
             ];
           },
         ),
-        const SizedBox(height: 16),
-        const _KashSection(),
       ],
     );
   }
@@ -329,9 +333,10 @@ Money? _bankTotal(List<Account> accounts, Map<String, Money> balances) {
 
 /// Net worth, assets and debts in the main currency (others below).
 class _NetWorthStrip extends ConsumerWidget {
-  const _NetWorthStrip({required this.balances});
+  const _NetWorthStrip({required this.balances, required this.portfolio});
 
   final Map<String, Money> balances;
+  final Portfolio portfolio;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -371,12 +376,21 @@ class _NetWorthStrip extends ConsumerWidget {
             ? _signed(w.debts)
             : '-${w.debts.format(locale: _moneyLocale)}',
         valueColor: w.debts.minorUnits == 0 ? null : OrdoColors.expense,
-        caption: 'tarjetas y préstamos',
+        caption: switch (portfolio.debtRatio) {
+          final r? when w.debts.minorUnits > 0 =>
+            '${(r * 100).round()}% de lo que tienes',
+          _ => 'tarjetas y préstamos',
+        },
       ),
+      _CushionTile(portfolio: portfolio),
     ];
     return LayoutBuilder(
       builder: (_, c) {
-        final perRow = c.maxWidth >= 760 ? 3 : 1;
+        final perRow = c.maxWidth >= 1100
+            ? 4
+            : c.maxWidth >= 560
+            ? 2
+            : 1;
         const gap = 16.0;
         final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
         return Wrap(
@@ -395,6 +409,52 @@ class _NetWorthStrip extends ConsumerWidget {
   }
 }
 
+/// Holdings with money, one legend row each in the composition card.
+int _holdingsShown(Portfolio p) =>
+    Holding.values.where((h) => p.of(h) > 0).length;
+
+/// How many months of the usual spending the money to spend and the savings
+/// would cover, against a six-month goal.
+class _CushionTile extends ConsumerWidget {
+  const _CushionTile({required this.portfolio});
+
+  static const goalMonths = 6;
+
+  final Portfolio portfolio;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spend = ref.watch(monthlySpendProvider);
+    final months = spend == null || spend.minorUnits == 0
+        ? null
+        : portfolio.liquid / spend.minorUnits;
+    return StatTile(
+      key: const Key('accounts.cushion'),
+      icon: Icons.shield_outlined,
+      color: OrdoColors.indigoLight,
+      label: 'Colchón',
+      value: months == null
+          ? '—'
+          : '${months.toStringAsFixed(1)} ${months == 1 ? 'mes' : 'meses'}',
+      caption: spend == null
+          ? 'aún no hay gastos para medirlo'
+          : 'gastas ${spend.format(locale: _moneyLocale)} al mes',
+      trailing: months == null
+          ? null
+          : ProgressRing(
+              value: months / goalMonths,
+              size: 54,
+              stroke: 7,
+              color: OrdoColors.indigoLight,
+              child: Text(
+                '${(months / goalMonths * 100).clamp(0, 100).round()}%',
+                style: sora(11, FontWeight.w700),
+              ),
+            ),
+    );
+  }
+}
+
 Color _kindColor(AccountKind kind) => switch (kind) {
   AccountKind.cash => OrdoColors.warning,
   AccountKind.debit => OrdoColors.indigoLight,
@@ -403,130 +463,6 @@ Color _kindColor(AccountKind kind) => switch (kind) {
   AccountKind.contribution => const Color(0xFFC4B5FD),
   AccountKind.loan => const Color(0xFFFDBA74),
 };
-
-/// Kash moves money between banks; it holds no money, so it is not an
-/// account. The user's own Kash users tell own-account moves from payments.
-class _KashSection extends ConsumerWidget {
-  const _KashSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final handles = ref.watch(kashHandlesProvider);
-    final value = handles.value ?? const <String>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          onTap: handles.isLoading
-              ? null
-              : () => unawaited(_edit(context, ref, value)),
-          child: ListTile(
-            leading: const IconTile(Icons.swap_horiz, color: OrdoColors.mint),
-            title: Text(
-              handles.isLoading
-                  ? 'Cargando…'
-                  : value.isEmpty
-                  ? 'Agrega tu usuario de Kash'
-                  : 'Kash: ${KashHandles.format(value)}',
-            ),
-            subtitle: const Text(
-              'Lo que envíes a estos usuarios es un movimiento entre tus '
-              'cuentas y no cuenta como gasto. A otras personas, sí.',
-            ),
-            trailing: const Icon(
-              Icons.chevron_right,
-              color: OrdoColors.textFaint,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _edit(
-    BuildContext context,
-    WidgetRef ref,
-    List<String> current,
-  ) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => _KashHandlesDialog(initial: current),
-    );
-    if (saved ?? false) ref.invalidate(kashHandlesProvider);
-  }
-}
-
-class _KashHandlesDialog extends ConsumerStatefulWidget {
-  const _KashHandlesDialog({required this.initial});
-
-  final List<String> initial;
-
-  @override
-  ConsumerState<_KashHandlesDialog> createState() => _KashHandlesDialogState();
-}
-
-class _KashHandlesDialogState extends ConsumerState<_KashHandlesDialog> {
-  late final _text = TextEditingController(
-    text: KashHandles.format(widget.initial),
-  );
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final handles = KashHandles.parse(_text.text);
-    if (handles == null) {
-      setState(() => _error = 'Usuarios como #amacea2, separados por coma');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ref.read(kashHandlesRepositoryProvider).save(handles);
-      if (mounted) Navigator.of(context).pop(true);
-    } on KashHandlesFailure {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = 'Necesitas conexión para guardar.';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Tus usuarios de Kash'),
-    content: TextField(
-      key: const Key('kash.handles'),
-      controller: _text,
-      autofocus: true,
-      decoration: InputDecoration(
-        hintText: '#amacea2',
-        helperText: 'Solo los tuyos, no los de otras personas.',
-        errorText: _error,
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: const Text('Guardar'),
-      ),
-    ],
-  );
-}
 
 String _subtitle(Account a, Map<String, Account> byId) {
   final parts = <String>[accountKindLabel(a.kind), a.currency.code];

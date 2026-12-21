@@ -109,16 +109,23 @@ class ShellPage extends StatelessWidget {
 }
 
 /// Lays [items] out in as many columns as fit [minWidth], filling columns
-/// in turn (cards of different heights stay compact).
+/// in turn (cards of different heights stay compact). With [weights] (an
+/// estimate of each item's height, in any unit) each item goes to the
+/// shortest column instead, so the columns end close to level.
 class ResponsiveColumns extends StatelessWidget {
   const ResponsiveColumns({
     required this.items,
+    this.weights,
     this.minWidth = 340,
     this.gap = 16,
     super.key,
-  });
+  }) : assert(
+         weights == null || weights.length == items.length,
+         'one weight per item',
+       );
 
   final List<Widget> items;
+  final List<double>? weights;
   final double minWidth;
   final double gap;
 
@@ -127,8 +134,15 @@ class ResponsiveColumns extends StatelessWidget {
     builder: (_, c) {
       final n = (c.maxWidth / minWidth).floor().clamp(1, 3);
       final columns = List.generate(n, (_) => <Widget>[]);
+      final heights = List<double>.filled(n, 0);
       for (final (i, w) in items.indexed) {
-        final col = columns[i % n];
+        var c = i % n;
+        if (weights case final ws?) {
+          // Shortest column; ties go left to right.
+          c = heights.indexOf(heights.reduce((a, b) => a < b ? a : b));
+          heights[c] += ws[i];
+        }
+        final col = columns[c];
         if (col.isNotEmpty) col.add(SizedBox(height: gap));
         col.add(FadeSlideIn.nth(i, child: w));
       }

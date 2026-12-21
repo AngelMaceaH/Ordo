@@ -6,10 +6,11 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/auth/presentation/splash_page.dart';
-import 'package:ordo/features/capture/presentation/capture_page.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
+import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
+import 'package:ordo/features/settings/presentation/settings_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final status = ValueNotifier<SessionStatus>(ref.read(sessionStatusProvider));
@@ -39,8 +40,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _fade(state, const AccountsPage()),
           ),
           GoRoute(
+            path: AppRoutes.movements,
+            pageBuilder: (_, state) => _fade(state, const MovementsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.settings,
+            pageBuilder: (_, state) => _fade(state, const SettingsPage()),
+          ),
+          GoRoute(
             path: AppRoutes.capture,
-            pageBuilder: (_, state) => _fade(state, const CapturePage()),
+            redirect: (_, _) => AppRoutes.settings,
           ),
         ],
       ),

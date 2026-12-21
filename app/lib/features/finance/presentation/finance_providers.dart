@@ -3,6 +3,7 @@ import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/account_balances.dart';
+import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
@@ -128,3 +129,37 @@ final accountBalancesProvider = Provider<Map<String, Money>>(
     ref.watch(_balanceTransactionsProvider).value ?? const [],
   ),
 );
+
+/// Movements of roughly the last three months, for the spending pace.
+final _recentTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final now = DateTime.now();
+  return ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(
+        from: DateTime(now.year, now.month - 3, now.day),
+        to: DateTime(9999),
+      );
+});
+
+/// Average spent per month in the main currency; null with no expenses.
+final monthlySpendProvider = Provider<Money?>(
+  (ref) => monthlySpend(
+    ref.watch(_recentTransactionsProvider).value ?? const [],
+    ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl,
+    DateTime.now(),
+  ),
+);
+
+/// Confirmed movements of today, newest first.
+final todayTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month, now.day);
+  return ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(from: start, to: DateTime(now.year, now.month, now.day + 1))
+      .map(
+        (txs) =>
+            txs.where((t) => t.status == TransactionStatus.confirmed).toList()
+              ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)),
+      );
+});
