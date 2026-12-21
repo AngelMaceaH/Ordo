@@ -10,11 +10,8 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
-import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
-import 'package:ordo/features/finance/domain/month_summary.dart';
-import 'package:ordo/features/finance/presentation/finance_providers.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 900;
@@ -203,19 +200,11 @@ class _SideBar extends StatelessWidget {
                   children: [
                     for (final (i, d) in _destinations.indexed.take(last))
                       _SideItem(dest: d, selected: i == index),
-                    const SizedBox(height: 14),
-                    const _SectionLabel('General'),
-                    _SideItem(
-                      dest: _destinations.last,
-                      selected: index == last,
-                    ),
                   ],
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14),
-                child: _MonthBalanceCard(),
-              ),
+              const _SectionLabel('General'),
+              _SideItem(dest: _destinations.last, selected: index == last),
             ],
           ),
         ),
@@ -267,15 +256,16 @@ class _SideItemState extends State<_SideItem> {
       child: GestureDetector(
         onTap: () => context.go(widget.dest.path),
         child: SizedBox(
-          height: 46,
+          height: 50,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Bar on the panel's edge marks the current page.
               AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOut,
                 width: 4,
-                height: selected ? 30 : 0,
+                margin: EdgeInsets.symmetric(vertical: selected ? 10 : 25),
                 decoration: BoxDecoration(
                   color: accent,
                   borderRadius: const BorderRadius.horizontal(
@@ -286,7 +276,7 @@ class _SideItemState extends State<_SideItem> {
               Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.fromLTRB(10, 2, 14, 2),
+                  margin: const EdgeInsets.fromLTRB(10, 3, 14, 3),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
@@ -323,88 +313,6 @@ class _SideItemState extends State<_SideItem> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Deep card at the foot of the side bar: this month's balance and how much
-/// of the income is already spent.
-class _MonthBalanceCard extends ConsumerWidget {
-  const _MonthBalanceCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currency =
-        ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
-    final totals =
-        ref.watch(monthSummaryProvider).value?[currency] ??
-        CurrencyTotals.zero(currency);
-    final income = totals.income.minorUnits;
-    final spent = totals.expense.minorUnits;
-    final share = income <= 0 ? null : spent / income;
-    final net = totals.net;
-    final p = OrdoColors.palette;
-    final small = Theme.of(context).textTheme.bodySmall;
-    return ClipRRect(
-      key: const Key('shell.monthBalance'),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [p.heroStart, p.heroEnd],
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Balance del mes',
-              style: small?.copyWith(color: Colors.white70),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                net.format(locale: 'es_419'),
-                style: sora(22, FontWeight.w700).copyWith(color: Colors.white),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              share == null
-                  ? 'Aún sin ingresos este mes'
-                  : '${(share * 100).round()}% de tus ingresos gastado',
-              style: small?.copyWith(color: Colors.white70),
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: (share ?? 0).clamp(0.0, 1.0),
-                minHeight: 5,
-                backgroundColor: Colors.white24,
-                color: (share ?? 0) > 1 ? p.expense : Colors.white,
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                onPressed: () => context.go(AppRoutes.budget),
-                child: const Text('Abrir presupuesto'),
-              ),
-            ),
-          ],
         ),
       ),
     );
