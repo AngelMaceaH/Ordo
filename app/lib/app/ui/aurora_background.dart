@@ -43,7 +43,7 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const ColoredBox(color: OrdoColors.night),
+      ColoredBox(color: OrdoColors.night),
       RepaintBoundary(
         child: CustomPaint(painter: _AuroraPainter(_t)),
       ),
@@ -57,12 +57,12 @@ class _AuroraPainter extends CustomPainter {
 
   final Animation<double> t;
 
-  static const List<(Color, double, double, double, double, double)> _blobs = [
+  static List<(Color, double, double, double, double, double)> get _blobs => [
     // color, base x, base y, radius (of shortest side), orbit, phase
     (OrdoColors.indigo, 0.15, 0.10, 0.95, 0.10, 0.0),
-    (Color(0xFF7C3AED), 0.90, 0.25, 0.75, 0.08, 2.1),
+    (const Color(0xFF7C3AED), 0.90, 0.25, 0.75, 0.08, 2.1),
     (OrdoColors.mint, 0.75, 0.95, 0.70, 0.09, 4.2),
-    (Color(0xFF2563EB), 0.05, 0.85, 0.60, 0.07, 1.3),
+    (const Color(0xFF2563EB), 0.05, 0.85, 0.60, 0.07, 1.3),
   ];
 
   @override

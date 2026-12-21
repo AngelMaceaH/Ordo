@@ -8,13 +8,13 @@ import 'package:ordo/features/finance/domain/account_portfolio.dart';
 
 const _moneyLocale = 'es_419';
 
-const List<Color> _palette = [
+List<Color> get _palette => [
   OrdoColors.mint,
   OrdoColors.indigoLight,
-  Color(0xFFC4B5FD),
-  Color(0xFFFDBA74),
+  OrdoColors.lavender,
+  OrdoColors.peach,
   OrdoColors.warning,
-  Color(0xFF7DD3FC),
+  OrdoColors.sky,
   OrdoColors.expense,
 ];
 
@@ -109,12 +109,12 @@ class CompositionCard extends StatelessWidget {
 
   final Portfolio portfolio;
 
-  static const Map<Holding, Color> _colors = {
+  static Map<Holding, Color> get _colors => {
     Holding.available: OrdoColors.mint,
     Holding.savings: OrdoColors.indigoLight,
-    Holding.contributions: Color(0xFFC4B5FD),
+    Holding.contributions: OrdoColors.lavender,
     Holding.cards: OrdoColors.expense,
-    Holding.loans: Color(0xFFFDBA74),
+    Holding.loans: OrdoColors.peach,
   };
 
   static const Map<Holding, String> _labels = {

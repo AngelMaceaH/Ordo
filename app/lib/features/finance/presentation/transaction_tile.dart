@@ -46,11 +46,11 @@ class TransactionIcon extends StatelessWidget {
       TransactionDirection.expense => const IconTile(
         Icons.shopping_bag_outlined,
       ),
-      TransactionDirection.income => const IconTile(
+      TransactionDirection.income => IconTile(
         Icons.savings_outlined,
         color: OrdoColors.income,
       ),
-      TransactionDirection.transfer => const IconTile(
+      TransactionDirection.transfer => IconTile(
         Icons.swap_horiz,
         color: OrdoColors.mint,
       ),
@@ -180,7 +180,7 @@ class TransactionTile extends ConsumerWidget {
           color: OrdoColors.expense.withValues(alpha: 0.18),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Icon(Icons.delete_outline, color: OrdoColors.expense),
+        child: Icon(Icons.delete_outline, color: OrdoColors.expense),
       ),
       onDismissed: (_) => deleteTransactionWithUndo(context, ref, tx),
       child: InkWell(

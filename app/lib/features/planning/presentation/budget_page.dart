@@ -156,7 +156,8 @@ class _Overview extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Toca una categoría para ponerle un tope mensual. Al cerrar '
+                'Toca una categoría para ver sus gastos, o "Tope" para ponerle '
+                'un límite mensual. Al cerrar '
                 'el mes dentro del presupuesto ganas 150 XP.',
                 style: theme.textTheme.bodyMedium,
               ),
@@ -294,7 +295,12 @@ class _CategoryRow extends ConsumerWidget {
     return InkWell(
       key: Key('budget.category.${category.name}'),
       borderRadius: BorderRadius.circular(12),
-      onTap: () => unawaited(_setBudget(context, ref, category, limit)),
+      onTap: () => unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (_) => _CategoryMovementsDialog(category: category),
+        ),
+      ),
       onLongPress: category.isDefault
           ? null
           : () => unawaited(_deleteCategory(context, ref, category)),
@@ -310,14 +316,25 @@ class _CategoryRow extends ConsumerWidget {
                 Expanded(
                   child: Text(category.name, style: sora(14, FontWeight.w600)),
                 ),
-                Text(
-                  limit == null
-                      ? (spent == 0
-                            ? 'Sin tope'
-                            : _money(Money(spent, Currency.hnl)))
-                      : '${_money(Money(spent, Currency.hnl))} / '
-                            '${_money(Money(limit, Currency.hnl))}',
-                  style: theme.textTheme.bodySmall,
+                Flexible(
+                  child: Text(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    limit == null
+                        ? (spent == 0
+                              ? 'Sin gastos'
+                              : _money(Money(spent, Currency.hnl)))
+                        : '${_money(Money(spent, Currency.hnl))} / '
+                              '${_money(Money(limit, Currency.hnl))}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _LimitButton(
+                  key: Key('budget.limit.${category.name}'),
+                  hasLimit: limit != null,
+                  onPressed: () =>
+                      unawaited(_setBudget(context, ref, category, limit)),
                 ),
               ],
             ),
@@ -346,7 +363,7 @@ class _UncategorizedRow extends StatelessWidget {
       onTap: () => unawaited(
         showDialog<void>(
           context: context,
-          builder: (_) => const _UncategorizedDialog(),
+          builder: (_) => const _CategoryMovementsDialog(),
         ),
       ),
       child: Container(
@@ -358,7 +375,7 @@ class _UncategorizedRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.help_outline, color: OrdoColors.warning),
+            Icon(Icons.help_outline, color: OrdoColors.warning),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -377,35 +394,77 @@ class _UncategorizedRow extends StatelessWidget {
   }
 }
 
-/// This month's spending without a category; tapping one opens it to pick
-/// its category.
-class _UncategorizedDialog extends ConsumerWidget {
-  const _UncategorizedDialog();
+/// This month's spending in [category] (or without one when null), largest
+/// first; tapping one opens it to edit it or change its category.
+class _CategoryMovementsDialog extends ConsumerWidget {
+  const _CategoryMovementsDialog({this.category});
+
+  final Category? category;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final category = this.category;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final names = {for (final a in accounts) a.id: a.name};
     final items = [
       for (final t
           in ref.watch(thisMonthMovementsProvider).value ??
               const <Transaction>[])
-        if (isCountedSpend(t) && t.categoryId == null && !t.id.contains('#')) t,
+        if (isCountedSpend(t) &&
+            t.amount.currency == Currency.hnl &&
+            t.categoryId == category?.id &&
+            // Installment parts can't be edited one by one.
+            (category != null || !t.id.contains('#')))
+          t,
     ]..sort((a, b) => b.amount.minorUnits.compareTo(a.amount.minorUnits));
+    final total = items.fold(0, (a, t) => a + t.amount.minorUnits);
+    final limit = category == null
+        ? null
+        : ref.watch(budgetLimitsProvider)[category.id];
+    final small = Theme.of(context).textTheme.bodySmall;
     return AlertDialog(
-      title: const Text('Gastos sin categoría'),
+      key: const Key('budget.categoryMovements'),
+      title: Row(
+        children: [
+          if (category != null) ...[
+            Icon(categoryIcon(category.icon), color: OrdoColors.indigoLight),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: Text(category?.name ?? 'Gastos sin categoría')),
+        ],
+      ),
       content: SizedBox(
-        width: 480,
-        height: 420,
+        width: 520,
+        height: 440,
         child: items.isEmpty
-            ? const Center(child: Text('¡Todo clasificado!'))
+            ? Center(
+                child: Text(
+                  category == null
+                      ? '¡Todo clasificado!'
+                      : 'Sin gastos en esta categoría este mes.',
+                ),
+              )
             : ListView(
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '${items.length} '
+                      '${items.length == 1 ? 'gasto' : 'gastos'} este mes · '
+                      '${_money(Money(total, Currency.hnl))}'
+                      '${limit == null ? '' : ' de '
+                                '${_money(Money(limit, Currency.hnl))}'}',
+                      style: small,
+                    ),
+                  ),
                   for (final t in items)
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () =>
-                          unawaited(showAddTransactionSheet(context, edit: t)),
+                      onTap: t.id.contains('#')
+                          ? null
+                          : () => unawaited(
+                              showAddTransactionSheet(context, edit: t),
+                            ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
@@ -428,11 +487,62 @@ class _UncategorizedDialog extends ConsumerWidget {
               ),
       ),
       actions: [
+        if (category != null)
+          OutlinedButton.icon(
+            onPressed: () =>
+                unawaited(_setBudget(context, ref, category, limit)),
+            icon: const Icon(Icons.speed_outlined, size: 18),
+            label: Text(limit == null ? 'Poner tope' : 'Editar tope'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Listo'),
         ),
       ],
+    );
+  }
+}
+
+/// Small pill on a category row that sets or edits its monthly limit.
+class _LimitButton extends StatelessWidget {
+  const _LimitButton({
+    required this.hasLimit,
+    required this.onPressed,
+    super.key,
+  });
+
+  final bool hasLimit;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(hasLimit ? Icons.edit_outlined : Icons.add, size: 14);
+    final tip = hasLimit ? 'Editar tope mensual' : 'Poner tope mensual';
+    // Phones: only the icon, so the amount keeps its room.
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return IconButton.outlined(
+        tooltip: tip,
+        onPressed: onPressed,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+        padding: EdgeInsets.zero,
+        icon: icon,
+      );
+    }
+    return Tooltip(
+      message: tip,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: Theme.of(context).textTheme.labelMedium,
+        ),
+        icon: icon,
+        label: const Text('Tope'),
+      ),
     );
   }
 }

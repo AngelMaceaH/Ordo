@@ -138,7 +138,7 @@ class CardDueAlert extends StatelessWidget {
       tint: OrdoColors.expense,
       child: Row(
         children: [
-          const IconTile(Icons.notifications_active, color: OrdoColors.expense),
+          IconTile(Icons.notifications_active, color: OrdoColors.expense),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -189,7 +189,7 @@ class MonthCloseBanner extends StatelessWidget {
     onTap: () => context.go(AppRoutes.monthClose),
     child: Row(
       children: [
-        const IconTile(Icons.celebration_outlined, color: OrdoColors.mint),
+        IconTile(Icons.celebration_outlined, color: OrdoColors.mint),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

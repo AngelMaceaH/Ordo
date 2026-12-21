@@ -132,7 +132,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
             tint: OrdoColors.indigo,
             child: Row(
               children: [
-                const IconTile(Icons.savings_outlined, color: OrdoColors.mint),
+                IconTile(Icons.savings_outlined, color: OrdoColors.mint),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -292,10 +292,10 @@ class _GoalCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 if (reached)
-                  const GlassPill(
+                  GlassPill(
                     color: OrdoColors.mint,
                     icon: Icons.emoji_events_outlined,
-                    child: Text('¡Cumplida!'),
+                    child: const Text('¡Cumplida!'),
                   )
                 else if (perMonth != null)
                   Text(

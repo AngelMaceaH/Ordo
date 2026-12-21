@@ -219,6 +219,16 @@ void main() {
     expect(find.text('Te pasaste por'), findsOneWidget);
     expect(find.textContaining('1 gasto sin categoría'), findsOneWidget);
     expect(find.text('Netflix'), findsOneWidget);
+
+    // Tapping a category lists its movements; the limit has its own button.
+    await tester.tap(find.byKey(const Key('budget.category.Comida')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('budget.categoryMovements')), findsOneWidget);
+    expect(find.textContaining('gasto'), findsWidgets);
+    expect(find.text('Editar tope'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('budget.limit.Comida')), findsOneWidget);
   });
 
   testWidgets('goals page claims challenges and goal milestones', (

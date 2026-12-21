@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/progress_ring.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 
 const String _locale = 'es_419';
@@ -47,6 +49,8 @@ class KpiStrip extends StatelessWidget {
             ? OrdoColors.income
             : OrdoColors.expense,
         caption: 'ingresos − gastos',
+        highlight: true,
+        onOpen: () => context.go(AppRoutes.movements),
       ),
       StatTile(
         key: const Key('kpi.savings'),
@@ -55,6 +59,7 @@ class KpiStrip extends StatelessWidget {
         label: 'Ahorro',
         value: rate == null ? '—' : '$rate%',
         caption: rate == null ? 'Aún sin ingresos' : 'de tus ingresos',
+        onOpen: () => context.go(AppRoutes.goals),
         trailing: rate == null
             ? null
             : ProgressRing(
@@ -74,6 +79,7 @@ class KpiStrip extends StatelessWidget {
             ? 'El mes no ha empezado'
             : 'promedio en ${i.daysElapsed} '
                   '${i.daysElapsed == 1 ? 'día' : 'días'}',
+        onOpen: () => context.go(AppRoutes.movements),
       ),
       StatTile(
         key: const Key('kpi.projection'),
@@ -91,6 +97,7 @@ class KpiStrip extends StatelessWidget {
         captionColor: change == null
             ? null
             : (change > 0 ? OrdoColors.expense : OrdoColors.income),
+        onOpen: () => context.go(AppRoutes.budget),
       ),
     ];
 

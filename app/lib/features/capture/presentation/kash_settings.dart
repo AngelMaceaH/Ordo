@@ -34,7 +34,7 @@ class KashSettings extends ConsumerWidget {
               ? null
               : () => unawaited(_edit(context, ref, value)),
           child: ListTile(
-            leading: const IconTile(Icons.swap_horiz, color: OrdoColors.mint),
+            leading: IconTile(Icons.swap_horiz, color: OrdoColors.mint),
             title: Text(
               handles.isLoading
                   ? 'Cargando…'
@@ -46,7 +46,7 @@ class KashSettings extends ConsumerWidget {
               'Lo que envíes a estos usuarios es un movimiento entre tus '
               'cuentas y no cuenta como gasto. A otras personas, sí.',
             ),
-            trailing: const Icon(
+            trailing: Icon(
               Icons.chevron_right,
               color: OrdoColors.textFaint,
             ),

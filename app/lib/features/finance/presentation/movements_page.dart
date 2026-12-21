@@ -562,7 +562,7 @@ class _HeaderRow extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
       margin: const EdgeInsets.only(bottom: 4),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: OrdoColors.glassBorder)),
       ),
       child: Row(
@@ -704,7 +704,7 @@ class _TableRowState extends ConsumerState<_TableRow> {
                   child: IconButton(
                     tooltip: 'Eliminar',
                     iconSize: 18,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline,
                       color: OrdoColors.expense,
                     ),
@@ -835,7 +835,7 @@ class _MenuPill<T> extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.expand_more, size: 16, color: OrdoColors.textMuted),
+          Icon(Icons.expand_more, size: 16, color: OrdoColors.textMuted),
         ],
       ),
     ),

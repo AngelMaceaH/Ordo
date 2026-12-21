@@ -26,7 +26,7 @@ class SplashPage extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.cloud_off,
                   size: 44,
                   color: OrdoColors.warning,

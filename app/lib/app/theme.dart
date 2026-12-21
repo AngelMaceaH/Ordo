@@ -1,27 +1,149 @@
 import 'package:flutter/material.dart';
 
-/// Brand palette, from the Ordo logo.
+/// Colors of one appearance (dark or light).
+final class OrdoPalette {
+  const OrdoPalette({
+    required this.brightness,
+    required this.indigo,
+    required this.indigoLight,
+    required this.mint,
+    required this.ink,
+    required this.night,
+    required this.sheet,
+    required this.text,
+    required this.textMuted,
+    required this.textFaint,
+    required this.glass,
+    required this.card,
+    required this.glassStrong,
+    required this.glassBorder,
+    required this.expense,
+    required this.warning,
+    required this.lavender,
+    required this.peach,
+    required this.sky,
+    required this.heroStart,
+    required this.heroEnd,
+  });
+
+  final Brightness brightness;
+
+  /// Primary: buttons, selected states.
+  final Color indigo;
+
+  /// Accent for icons and highlights on the background.
+  final Color indigoLight;
+  final Color mint;
+
+  /// Content on top of [mint] or [indigo] fills.
+  final Color ink;
+
+  /// App background.
+  final Color night;
+
+  /// Dialogs and sheets.
+  final Color sheet;
+  final Color text;
+  final Color textMuted;
+  final Color textFaint;
+
+  /// Card fill, a stronger one and their edge.
+  final Color glass;
+
+  /// Surface of cards and panels.
+  final Color card;
+  final Color glassStrong;
+  final Color glassBorder;
+  final Color expense;
+  final Color warning;
+
+  /// Secondary chart and account colors.
+  final Color lavender;
+  final Color peach;
+  final Color sky;
+
+  /// Deep gradient of highlighted cards (same in both modes).
+  final Color heroStart;
+  final Color heroEnd;
+
+  bool get isLight => brightness == Brightness.light;
+
+  /// Night: the logo's ink with glass panels.
+  static const dark = OrdoPalette(
+    brightness: Brightness.dark,
+    indigo: Color(0xFF4338CA),
+    indigoLight: Color(0xFF818CF8),
+    mint: Color(0xFF5EEAD4),
+    ink: Color(0xFF1E1B4B),
+    night: Color(0xFF0C0A24),
+    sheet: Color(0xFF17143D),
+    text: Color(0xFFF5F3FF),
+    textMuted: Color(0xB3E0E7FF),
+    textFaint: Color(0x80E0E7FF),
+    glass: Color(0x14FFFFFF),
+    card: Color(0x14FFFFFF),
+    glassStrong: Color(0x24FFFFFF),
+    glassBorder: Color(0x26FFFFFF),
+    expense: Color(0xFFFDA4AF),
+    warning: Color(0xFFFCD34D),
+    lavender: Color(0xFFC4B5FD),
+    peach: Color(0xFFFDBA74),
+    sky: Color(0xFF7DD3FC),
+    heroStart: Color(0xFF4338CA),
+    heroEnd: Color(0xFF1E1B4B),
+  );
+
+  /// Day: navy on a soft blue-gray, white cards.
+  static const light = OrdoPalette(
+    brightness: Brightness.light,
+    indigo: Color(0xFF1B3A6B),
+    indigoLight: Color(0xFF3F51B5),
+    mint: Color(0xFF0F8A7E),
+    ink: Color(0xFFFFFFFF),
+    night: Color(0xFFE9EEF5),
+    sheet: Color(0xFFFFFFFF),
+    text: Color(0xFF0F1B2D),
+    textMuted: Color(0xFF5A6578),
+    textFaint: Color(0xFF8B94A3),
+    glass: Color(0x0F0F1B2D),
+    card: Color(0xF2FFFFFF),
+    glassStrong: Color(0xFFFFFFFF),
+    glassBorder: Color(0x1A0F1B2D),
+    expense: Color(0xFFD02A43),
+    warning: Color(0xFFB7791F),
+    lavender: Color(0xFF7C3AED),
+    peach: Color(0xFFD2691E),
+    sky: Color(0xFF0284C7),
+    heroStart: Color(0xFF1E3A6B),
+    heroEnd: Color(0xFF0F1F3D),
+  );
+}
+
+/// Colors of the current appearance. The app swaps [palette] when the mode
+/// changes and rebuilds every widget, so reading these in `build` is enough.
 abstract final class OrdoColors {
-  static const indigo = Color(0xFF4338CA);
-  static const indigoLight = Color(0xFF818CF8);
-  static const mint = Color(0xFF5EEAD4);
-  static const ink = Color(0xFF1E1B4B);
+  static OrdoPalette palette = OrdoPalette.dark;
 
-  /// App background, a deeper ink so glass cards stand out.
-  static const night = Color(0xFF0C0A24);
-  static const sheet = Color(0xFF17143D);
-
-  static const text = Color(0xFFF5F3FF);
-  static const textMuted = Color(0xB3E0E7FF);
-  static const textFaint = Color(0x80E0E7FF);
-
-  static const glass = Color(0x14FFFFFF);
-  static const glassStrong = Color(0x24FFFFFF);
-  static const glassBorder = Color(0x26FFFFFF);
-
-  static const Color income = mint;
-  static const expense = Color(0xFFFDA4AF);
-  static const warning = Color(0xFFFCD34D);
+  static Color get indigo => palette.indigo;
+  static Color get indigoLight => palette.indigoLight;
+  static Color get mint => palette.mint;
+  static Color get ink => palette.ink;
+  static Color get night => palette.night;
+  static Color get sheet => palette.sheet;
+  static Color get text => palette.text;
+  static Color get textMuted => palette.textMuted;
+  static Color get textFaint => palette.textFaint;
+  static Color get glass => palette.glass;
+  static Color get card => palette.card;
+  static Color get glassStrong => palette.glassStrong;
+  static Color get glassBorder => palette.glassBorder;
+  static Color get income => palette.mint;
+  static Color get expense => palette.expense;
+  static Color get warning => palette.warning;
+  static Color get lavender => palette.lavender;
+  static Color get peach => palette.peach;
+  static Color get sky => palette.sky;
+  static bool get isLight => palette.isLight;
 }
 
 /// Sora with the weight applied to its variable axis.
@@ -39,35 +161,47 @@ TextStyle sora(double size, FontWeight weight, {double? height, double? ls}) =>
 abstract final class OrdoTheme {
   static const double radius = 24;
 
-  static ThemeData dark() {
-    const scheme = ColorScheme(
-      brightness: Brightness.dark,
+  static ThemeData dark() => of(OrdoPalette.dark);
+
+  static ThemeData light() => of(OrdoPalette.light);
+
+  /// Theme for [p]; also makes [p] the current palette.
+  static ThemeData of(OrdoPalette p) {
+    OrdoColors.palette = p;
+    final scheme = ColorScheme(
+      brightness: p.brightness,
       primary: OrdoColors.indigoLight,
-      onPrimary: OrdoColors.night,
+      onPrimary: p.isLight ? Colors.white : OrdoColors.night,
       primaryContainer: OrdoColors.indigo,
       onPrimaryContainer: Colors.white,
       secondary: OrdoColors.mint,
       onSecondary: OrdoColors.ink,
-      secondaryContainer: Color(0x335EEAD4),
+      secondaryContainer: OrdoColors.mint.withValues(alpha: 0.2),
       onSecondaryContainer: OrdoColors.mint,
       tertiary: OrdoColors.warning,
       onTertiary: OrdoColors.ink,
       error: OrdoColors.expense,
       onError: OrdoColors.ink,
-      errorContainer: Color(0x40FB7185),
+      errorContainer: OrdoColors.expense.withValues(alpha: 0.25),
       onErrorContainer: OrdoColors.expense,
       surface: OrdoColors.sheet,
       onSurface: OrdoColors.text,
       onSurfaceVariant: OrdoColors.textMuted,
       surfaceContainerLowest: OrdoColors.night,
-      surfaceContainerLow: Color(0xFF131036),
+      surfaceContainerLow: p.isLight
+          ? const Color(0xFFF4F6FA)
+          : const Color(0xFF131036),
       surfaceContainer: OrdoColors.sheet,
-      surfaceContainerHigh: Color(0xFF1E1A4A),
-      surfaceContainerHighest: Color(0xFF262158),
+      surfaceContainerHigh: p.isLight
+          ? const Color(0xFFEEF1F6)
+          : const Color(0xFF1E1A4A),
+      surfaceContainerHighest: p.isLight
+          ? const Color(0xFFE4E8EF)
+          : const Color(0xFF262158),
       outline: OrdoColors.glassBorder,
-      outlineVariant: Color(0x1AFFFFFF),
+      outlineVariant: OrdoColors.glassBorder.withValues(alpha: 0.6),
       inverseSurface: OrdoColors.text,
-      onInverseSurface: OrdoColors.ink,
+      onInverseSurface: OrdoColors.night,
       shadow: Colors.black,
     );
 
@@ -99,7 +233,7 @@ abstract final class OrdoTheme {
     const buttonPadding = EdgeInsets.symmetric(horizontal: 22, vertical: 16);
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: OrdoColors.glassBorder),
+      borderSide: BorderSide(color: OrdoColors.glassBorder),
     );
 
     return ThemeData(
@@ -119,12 +253,12 @@ abstract final class OrdoTheme {
         titleTextStyle: text.titleLarge,
       ),
       cardTheme: CardThemeData(
-        color: OrdoColors.glass,
+        color: OrdoColors.card,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: const BorderSide(color: OrdoColors.glassBorder),
+          side: BorderSide(color: OrdoColors.glassBorder),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -146,7 +280,7 @@ abstract final class OrdoTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: OrdoColors.text,
-          side: const BorderSide(color: OrdoColors.glassBorder),
+          side: BorderSide(color: OrdoColors.glassBorder),
           padding: buttonPadding,
           shape: pill,
           textStyle: text.labelLarge,
@@ -173,7 +307,7 @@ abstract final class OrdoTheme {
       chipTheme: ChipThemeData(
         backgroundColor: OrdoColors.glass,
         selectedColor: OrdoColors.mint,
-        side: const BorderSide(color: OrdoColors.glassBorder),
+        side: BorderSide(color: OrdoColors.glassBorder),
         shape: pill,
         labelStyle: text.labelMedium,
         secondaryLabelStyle: text.labelMedium?.copyWith(color: OrdoColors.ink),
@@ -183,7 +317,7 @@ abstract final class OrdoTheme {
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           shape: WidgetStatePropertyAll(pill),
-          side: const WidgetStatePropertyAll(
+          side: WidgetStatePropertyAll(
             BorderSide(color: OrdoColors.glassBorder),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
@@ -212,21 +346,21 @@ abstract final class OrdoTheme {
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: OrdoColors.mint, width: 1.5),
+          borderSide: BorderSide(color: OrdoColors.mint, width: 1.5),
         ),
         errorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: OrdoColors.expense),
+          borderSide: BorderSide(color: OrdoColors.expense),
         ),
         focusedErrorBorder: inputBorder.copyWith(
-          borderSide: const BorderSide(color: OrdoColors.expense, width: 1.5),
+          borderSide: BorderSide(color: OrdoColors.expense, width: 1.5),
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: OrdoColors.sheet,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         dragHandleColor: OrdoColors.glassBorder,
-        shape: RoundedRectangleBorder(
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
       ),
@@ -235,7 +369,7 @@ abstract final class OrdoTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(28),
-          side: const BorderSide(color: OrdoColors.glassBorder),
+          side: BorderSide(color: OrdoColors.glassBorder),
         ),
         titleTextStyle: text.titleLarge,
       ),
@@ -246,15 +380,15 @@ abstract final class OrdoTheme {
         actionTextColor: OrdoColors.mint,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: OrdoColors.glassBorder),
+          side: BorderSide(color: OrdoColors.glassBorder),
         ),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: OrdoColors.mint,
         linearTrackColor: OrdoColors.glass,
         circularTrackColor: Colors.transparent,
       ),
-      dividerTheme: const DividerThemeData(
+      dividerTheme: DividerThemeData(
         color: OrdoColors.glassBorder,
         thickness: 1,
         space: 1,

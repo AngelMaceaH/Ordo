@@ -10,8 +10,8 @@ class ProgressRing extends StatelessWidget {
     required this.value,
     this.size = 140,
     this.stroke = 16,
-    this.color = Colors.white,
-    this.dotColor = OrdoColors.mint,
+    this.color,
+    this.dotColor,
     this.child,
     super.key,
   });
@@ -20,8 +20,8 @@ class ProgressRing extends StatelessWidget {
   final double value;
   final double size;
   final double stroke;
-  final Color color;
-  final Color dotColor;
+  final Color? color;
+  final Color? dotColor;
   final Widget? child;
 
   @override
@@ -33,8 +33,8 @@ class ProgressRing extends StatelessWidget {
       painter: RingPainter(
         value: v,
         stroke: stroke,
-        color: color,
-        dotColor: dotColor,
+        color: color ?? (OrdoColors.isLight ? OrdoColors.indigo : Colors.white),
+        dotColor: dotColor ?? OrdoColors.mint,
       ),
       child: SizedBox.square(
         dimension: size,

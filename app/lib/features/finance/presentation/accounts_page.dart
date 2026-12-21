@@ -166,14 +166,22 @@ class _InstitutionCard extends StatelessWidget {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [OrdoColors.indigo, Color(0xFF6D28D9)],
+                  gradient: LinearGradient(
+                    colors: OrdoColors.isLight
+                        ? [
+                            OrdoColors.palette.heroStart,
+                            OrdoColors.palette.heroEnd,
+                          ]
+                        : [OrdoColors.indigo, const Color(0xFF6D28D9)],
                   ),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Text(
                   title.characters.first.toUpperCase(),
-                  style: sora(17, FontWeight.w700),
+                  style: sora(
+                    17,
+                    FontWeight.w700,
+                  ).copyWith(color: Colors.white),
                 ),
               ),
               const SizedBox(width: 12),
@@ -250,7 +258,10 @@ class _AccountTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             gradient: LinearGradient(
-              colors: [color.withValues(alpha: 0.12), OrdoColors.glass],
+              colors: [
+                color.withValues(alpha: OrdoColors.isLight ? 0.07 : 0.12),
+                OrdoColors.card,
+              ],
             ),
             border: Border.all(color: color.withValues(alpha: 0.22)),
           ),
@@ -468,8 +479,8 @@ Color _kindColor(AccountKind kind) => switch (kind) {
   AccountKind.debit => OrdoColors.indigoLight,
   AccountKind.credit => OrdoColors.expense,
   AccountKind.savings => OrdoColors.mint,
-  AccountKind.contribution => const Color(0xFFC4B5FD),
-  AccountKind.loan => const Color(0xFFFDBA74),
+  AccountKind.contribution => OrdoColors.lavender,
+  AccountKind.loan => OrdoColors.peach,
 };
 
 String _subtitle(Account a, Map<String, Account> byId) {

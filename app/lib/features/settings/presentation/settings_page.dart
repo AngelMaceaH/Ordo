@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/appearance.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
@@ -21,12 +22,20 @@ class SettingsPage extends StatelessWidget {
     children: [
       ResponsiveColumns(
         minWidth: 480,
-        weights: const [2.2, 6, 1.6, 1.6],
+        weights: const [2.2, 1.6, 6, 1.6, 1.6],
         items: const [
           _Section(
             title: 'Perfil',
             icon: Icons.person_outline,
             child: _ProfileCard(),
+          ),
+          _Section(
+            title: 'Apariencia',
+            icon: Icons.contrast,
+            description:
+                'En automático, Ordo usa el modo claro de 6:00 a. m. a '
+                '6:00 p. m. y el oscuro el resto del día.',
+            child: _AppearanceCard(),
           ),
           _Section(
             title: 'Captura automática',
@@ -118,7 +127,10 @@ class _ProfileCard extends ConsumerWidget {
                 backgroundColor: OrdoColors.indigo,
                 child: Text(
                   name.isEmpty ? '·' : name.characters.first.toUpperCase(),
-                  style: sora(18, FontWeight.w700),
+                  style: sora(
+                    18,
+                    FontWeight.w700,
+                  ).copyWith(color: Colors.white),
                 ),
               ),
               const SizedBox(width: 14),
@@ -199,4 +211,33 @@ class _SyncCard extends ConsumerWidget {
       ],
     ),
   );
+}
+
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appearanceProvider);
+    return GlassCard(
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<Appearance>(
+          key: const Key('appearance'),
+          showSelectedIcon: false,
+          segments: [
+            for (final a in Appearance.values)
+              ButtonSegment(
+                value: a,
+                icon: Icon(a.icon, size: 18),
+                label: Text(a.label),
+              ),
+          ],
+          selected: {mode},
+          onSelectionChanged: (s) =>
+              ref.read(appearanceProvider.notifier).set(s.first),
+        ),
+      ),
+    );
+  }
 }

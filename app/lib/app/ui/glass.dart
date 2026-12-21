@@ -39,6 +39,7 @@ class _GlassCardState extends State<GlassCard> {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(widget.radius);
     final tint = widget.tint;
+    if (OrdoColors.isLight) return _interactive(_lightBody(radius, tint));
     Widget body = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -63,7 +64,34 @@ class _GlassCardState extends State<GlassCard> {
       );
     }
     body = ClipRRect(borderRadius: radius, child: body);
+    return _interactive(body);
+  }
 
+  /// Day look: solid white card with a soft shadow; a tint washes it lightly.
+  Widget _lightBody(BorderRadius radius, Color? tint) => AnimatedContainer(
+    duration: const Duration(milliseconds: 180),
+    decoration: BoxDecoration(
+      borderRadius: radius,
+      color: tint == null
+          ? OrdoColors.card
+          : Color.alphaBlend(tint.withValues(alpha: 0.07), Colors.white),
+      border: Border.all(
+        color: tint?.withValues(alpha: 0.35) ?? OrdoColors.glassBorder,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(
+            0xFF1B3A6B,
+          ).withValues(alpha: _hover ? 0.12 : 0.06),
+          blurRadius: _hover ? 28 : 18,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Padding(padding: widget.padding, child: widget.child),
+  );
+
+  Widget _interactive(Widget body) {
     final onTap = widget.onTap;
     if (onTap == null) return body;
     return MouseRegion(
@@ -125,22 +153,25 @@ class GlassPill extends StatelessWidget {
 
 /// Rounded square holding an icon, used as list leading.
 class IconTile extends StatelessWidget {
-  const IconTile(this.icon, {this.color = OrdoColors.indigoLight, super.key});
+  const IconTile(this.icon, {this.color, super.key});
 
   final IconData icon;
-  final Color color;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 42,
-    height: 42,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: color.withValues(alpha: 0.3)),
-    ),
-    child: Icon(icon, size: 20, color: color),
-  );
+  Widget build(BuildContext context) {
+    final color = this.color ?? OrdoColors.indigoLight;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
 }
 
 /// Title row of a card: small caps label with an optional trailing widget.

@@ -174,7 +174,9 @@ class _PersonCard extends ConsumerWidget {
                     : OrdoColors.indigo,
                 child: Text(
                   loan.person.characters.first.toUpperCase(),
-                  style: sora(16, FontWeight.w700),
+                  style: sora(16, FontWeight.w700).copyWith(
+                    color: loan.isSettled ? OrdoColors.text : Colors.white,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -712,7 +714,7 @@ class _DueLine extends ConsumerWidget {
                   ).textTheme.bodySmall?.copyWith(color: color),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.edit_calendar,
                 size: 16,
                 color: OrdoColors.textMuted,

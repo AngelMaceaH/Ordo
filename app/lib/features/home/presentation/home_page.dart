@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/appearance.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
-import 'package:ordo/app/ui/dot_matrix.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
@@ -61,7 +61,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.auto_awesome, color: OrdoColors.mint, size: 20),
+            Icon(Icons.auto_awesome, color: OrdoColors.mint, size: 20),
             const SizedBox(width: 12),
             Text(
               levelUp
@@ -302,6 +302,7 @@ class _Header extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final mode = ref.watch(appearanceProvider);
     final now = DateTime.now();
     final date = toBeginningOfSentenceCase(
       DateFormat("EEEE d 'de' MMMM", 'es').format(now),
@@ -326,13 +327,19 @@ class _Header extends ConsumerWidget {
           color: OrdoColors.mint,
           child: Text('${stats.totalXp} XP'),
         ),
-        if (wide)
+        if (wide) ...[
           FilledButton.icon(
             key: const Key('home.add'),
             onPressed: () => showAddTransactionSheet(context),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Registrar'),
           ),
+          OutlinedButton.icon(
+            onPressed: () => context.go(AppRoutes.budget),
+            icon: const Icon(Icons.pie_chart_outline, size: 18),
+            label: const Text('Ver presupuesto'),
+          ),
+        ],
       ],
     );
     final title = Column(
@@ -362,6 +369,12 @@ class _Header extends ConsumerWidget {
               const OrdoMark(size: 34),
               const Spacer(),
               const SyncStatusChip(),
+              IconButton(
+                tooltip: 'Apariencia: ${mode.label}',
+                icon: Icon(mode.icon, size: 20),
+                onPressed: () =>
+                    ref.read(appearanceProvider.notifier).set(mode.next),
+              ),
               IconButton(
                 tooltip: 'Cerrar sesión',
                 icon: const Icon(Icons.logout, size: 20),
@@ -535,14 +548,7 @@ class _MonthCard extends StatelessWidget {
             trailing: const _MonthPicker(),
           ),
           const SizedBox(height: 22),
-          LayoutBuilder(
-            builder: (_, c) {
-              final text = totals.expense.format(locale: _moneyLocale);
-              // 6 columns per glyph; keep it within the card.
-              final dot = (c.maxWidth / (text.length * 6)).clamp(3.0, 8.0);
-              return DotMatrixText(text, dot: dot);
-            },
-          ),
+          _BigAmount(totals.expense),
           const SizedBox(height: 22),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
@@ -709,15 +715,15 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
           child: Row(
             children: [
               switch (tx.direction) {
-                TransactionDirection.expense => const IconTile(
+                TransactionDirection.expense => IconTile(
                   Icons.north_east,
                   color: OrdoColors.expense,
                 ),
-                TransactionDirection.income => const IconTile(
+                TransactionDirection.income => IconTile(
                   Icons.south_west,
                   color: OrdoColors.income,
                 ),
-                TransactionDirection.transfer => const IconTile(
+                TransactionDirection.transfer => IconTile(
                   Icons.swap_horiz,
                   color: OrdoColors.mint,
                 ),
@@ -958,7 +964,7 @@ class _PickerPill<T> extends StatelessWidget {
           Text(label, style: sora(13, FontWeight.w600)),
           if (!single) ...[
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.expand_more,
               size: 16,
               color: OrdoColors.textMuted,
@@ -1006,4 +1012,58 @@ class _EmptyState extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Headline amount: the symbol small and muted, the figure large with
+/// even-width digits; counts up when it changes.
+class _BigAmount extends StatelessWidget {
+  const _BigAmount(this.amount);
+
+  final Money amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = amount.currency;
+    return TweenAnimationBuilder<double>(
+      key: const Key('home.monthTotal'),
+      tween: Tween(end: amount.minorUnits.toDouble()),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) {
+        final text = Money(v.round(), c).format(locale: _moneyLocale);
+        final i = text.indexOf(c.symbol);
+        final figure = i < 0
+            ? text
+            : (text.substring(0, i) + text.substring(i + c.symbol.length))
+                  .trim();
+        const digits = [FontFeature.tabularFigures()];
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${c.symbol} ',
+                  style: sora(26, FontWeight.w500).copyWith(
+                    color: OrdoColors.textMuted,
+                    fontFeatures: digits,
+                  ),
+                ),
+                TextSpan(
+                  text: figure,
+                  style: sora(
+                    54,
+                    FontWeight.w700,
+                    height: 1.05,
+                    ls: -1.8,
+                  ).copyWith(fontFeatures: digits),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

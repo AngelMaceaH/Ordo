@@ -88,10 +88,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          const GlassPill(
+                          GlassPill(
                             icon: Icons.flag_outlined,
                             color: OrdoColors.mint,
-                            child: Text('Misión 1'),
+                            child: const Text('Misión 1'),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
