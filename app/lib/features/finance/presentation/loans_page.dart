@@ -131,22 +131,7 @@ class _Totals extends StatelessWidget {
             : '${(repaid * 100 / lent).round()}% de lo prestado',
       ),
     ];
-    return LayoutBuilder(
-      builder: (_, c) {
-        final perRow = c.maxWidth >= 900
-            ? 3
-            : c.maxWidth >= 520
-            ? 2
-            : 1;
-        const gap = 16.0;
-        final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [for (final t in tiles) SizedBox(width: width, child: t)],
-        );
-      },
-    );
+    return KpiGrid(tiles: tiles, maxPerRow: 3);
   }
 }
 
@@ -222,58 +207,71 @@ class _PersonCard extends ConsumerWidget {
           const SizedBox(height: 8),
           for (final t in loan.movements) _HistoryRow(tx: t),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (!loan.isSettled)
-                FilledButton.icon(
-                  key: Key('loans.repay.${loan.person}'),
+          if (MediaQuery.sizeOf(context).width < 600)
+            _PhoneActions(loan: loan)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!loan.isSettled)
+                  FilledButton.icon(
+                    key: Key('loans.repay.${loan.person}'),
+                    onPressed: () => unawaited(
+                      showAddTransactionSheet(
+                        context,
+                        loan: LoanRole.repaid,
+                        loanWith: loan.person,
+                      ),
+                    ),
+                    icon: const Icon(Icons.south_west, size: 18),
+                    label: const Text('Registrar pago'),
+                  ),
+                OutlinedButton.icon(
                   onPressed: () => unawaited(
                     showAddTransactionSheet(
                       context,
-                      loan: LoanRole.repaid,
+                      loan: LoanRole.lent,
                       loanWith: loan.person,
                     ),
                   ),
-                  icon: const Icon(Icons.south_west, size: 18),
-                  label: const Text('Registrar pago'),
+                  icon: const Icon(Icons.north_east, size: 18),
+                  label: const Text('Prestar más'),
                 ),
-              OutlinedButton.icon(
-                onPressed: () => unawaited(
-                  showAddTransactionSheet(
-                    context,
-                    loan: LoanRole.lent,
-                    loanWith: loan.person,
-                  ),
-                ),
-                icon: const Icon(Icons.north_east, size: 18),
-                label: const Text('Prestar más'),
-              ),
-              TextButton.icon(
-                key: Key('loans.link.${loan.person}'),
-                onPressed: () => unawaited(
-                  _linkMovement(context, loan.person, LoanRole.repaid),
-                ),
-                icon: const Icon(Icons.link, size: 18),
-                label: const Text('Vincular un ingreso'),
-              ),
-              TextButton.icon(
-                onPressed: () => unawaited(
-                  _linkMovement(context, loan.person, LoanRole.lent),
-                ),
-                icon: const Icon(Icons.link, size: 18),
-                label: const Text('Vincular un gasto'),
-              ),
-              if (!loan.isSettled)
                 TextButton.icon(
-                  key: Key('loans.whatsapp.${loan.person}'),
-                  onPressed: () => unawaited(_remind(context, loan)),
-                  icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('Recordar por WhatsApp'),
+                  key: Key('loans.link.${loan.person}'),
+                  onPressed: () => unawaited(
+                    _linkMovement(context, loan.person, LoanRole.repaid),
+                  ),
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text('Vincular un ingreso'),
                 ),
-            ],
-          ),
+                TextButton.icon(
+                  onPressed: () => unawaited(
+                    _linkMovement(context, loan.person, LoanRole.lent),
+                  ),
+                  icon: const Icon(Icons.link, size: 18),
+                  label: const Text('Vincular un gasto'),
+                ),
+                if (!loan.isSettled)
+                  TextButton.icon(
+                    key: Key('loans.whatsapp.${loan.person}'),
+                    onPressed: () => unawaited(_remind(context, loan)),
+                    icon: const Icon(Icons.chat_outlined, size: 18),
+                    label: const Text('Recordar por WhatsApp'),
+                  ),
+                TextButton.icon(
+                  key: Key('loans.delete.${loan.person}'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: OrdoColors.expense,
+                  ),
+                  onPressed: () =>
+                      unawaited(_confirmDeleteLoan(context, ref, loan)),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Eliminar préstamo'),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -312,14 +310,209 @@ class _HistoryRow extends ConsumerWidget {
                 style: small,
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${lent ? '' : '-'}${tx.amount.format(locale: _moneyLocale)}',
               style: sora(13, FontWeight.w600),
+            ),
+            PopupMenuButton<bool>(
+              key: Key('loans.row.${tx.id}'),
+              tooltip: 'Opciones',
+              icon: const Icon(Icons.more_vert, size: 18),
+              padding: EdgeInsets.zero,
+              onSelected: (unlink) => unlink
+                  ? unawaited(_removeFromLoan(context, ref, [tx]))
+                  : deleteTransactionWithUndo(context, ref, tx),
+              itemBuilder: (_) => [
+                // A bank movement stays as a plain expense or income.
+                if (tx.accountId != null)
+                  const PopupMenuItem(
+                    value: true,
+                    child: Text('Quitar del préstamo'),
+                  ),
+                const PopupMenuItem(
+                  value: false,
+                  child: Text('Eliminar movimiento'),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Loan actions on phones: the two common ones as buttons, the rest in a
+/// menu, instead of a column of six buttons.
+class _PhoneActions extends ConsumerWidget {
+  const _PhoneActions({required this.loan});
+
+  final PersonalLoan loan;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void add(LoanRole role) => unawaited(
+      showAddTransactionSheet(context, loan: role, loanWith: loan.person),
+    );
+    final options = <(String, IconData, VoidCallback)>[
+      (
+        'Vincular un ingreso',
+        Icons.link,
+        () => unawaited(_linkMovement(context, loan.person, LoanRole.repaid)),
+      ),
+      (
+        'Vincular un gasto',
+        Icons.link,
+        () => unawaited(_linkMovement(context, loan.person, LoanRole.lent)),
+      ),
+      if (!loan.isSettled)
+        (
+          'Recordar por WhatsApp',
+          Icons.chat_outlined,
+          () => unawaited(_remind(context, loan)),
+        ),
+      (
+        'Eliminar préstamo',
+        Icons.delete_outline,
+        () => unawaited(_confirmDeleteLoan(context, ref, loan)),
+      ),
+    ];
+    return Row(
+      children: [
+        if (!loan.isSettled) ...[
+          Expanded(
+            child: FilledButton.icon(
+              key: Key('loans.repay.${loan.person}'),
+              onPressed: () => add(LoanRole.repaid),
+              icon: const Icon(Icons.south_west, size: 18),
+              label: const Text('Pago', maxLines: 1),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => add(LoanRole.lent),
+            icon: const Icon(Icons.north_east, size: 18),
+            label: const Text('Prestar', maxLines: 1),
+          ),
+        ),
+        PopupMenuButton<int>(
+          key: Key('loans.more.${loan.person}'),
+          tooltip: 'Más opciones',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (i) => options[i].$3(),
+          itemBuilder: (_) => [
+            for (final (i, (label, icon, _)) in options.indexed)
+              PopupMenuItem(
+                value: i,
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: i == options.length - 1
+                          ? OrdoColors.expense
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      label,
+                      style: i == options.length - 1
+                          ? TextStyle(color: OrdoColors.expense)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// [t] as a plain movement, no longer a loan.
+Transaction _unlinked(Transaction t) => Transaction(
+  id: t.id,
+  userId: t.userId,
+  direction: t.direction,
+  amount: t.amount,
+  occurredAt: t.occurredAt,
+  source: t.source,
+  status: t.status,
+  accountId: t.accountId,
+  categoryId: t.categoryId,
+  merchant: t.merchant,
+  note: t.note,
+  externalRef: t.externalRef,
+);
+
+/// Takes [movements] out of their loan: the ones with an account stay as
+/// plain expenses or incomes; the ones without (debts recorded by hand,
+/// which never touched a balance) are deleted. Offers to undo.
+Future<void> _removeFromLoan(
+  BuildContext context,
+  WidgetRef ref,
+  List<Transaction> movements,
+) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  final messenger = ScaffoldMessenger.of(context);
+  for (final t in movements) {
+    await (t.accountId == null ? repo.delete(t.id) : repo.save(_unlinked(t)));
+  }
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        movements.length == 1 ? 'Quitado del préstamo' : 'Préstamo eliminado',
+      ),
+      action: SnackBarAction(
+        label: 'Deshacer',
+        onPressed: () async {
+          for (final t in movements) {
+            await repo.save(t);
+          }
+        },
+      ),
+    ),
+  );
+}
+
+/// Asks before removing the whole loan with [loan]'s person.
+Future<void> _confirmDeleteLoan(
+  BuildContext context,
+  WidgetRef ref,
+  PersonalLoan loan,
+) async {
+  final banked = loan.movements.where((t) => t.accountId != null).length;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text('¿Eliminar el préstamo con ${loan.person}?'),
+      content: Text(
+        banked == 0
+            ? 'Se borran sus ${loan.movements.length} registros.'
+            : 'Los $banked movimientos de tus cuentas se quedan como gastos '
+                  'o ingresos normales; solo dejan de contar como préstamo. '
+                  'Los registros sin cuenta se borran.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialog).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('loans.delete.confirm'),
+          style: FilledButton.styleFrom(backgroundColor: OrdoColors.expense),
+          onPressed: () => Navigator.of(dialog).pop(true),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+  if ((ok ?? false) && context.mounted) {
+    await _removeFromLoan(context, ref, loan.movements);
   }
 }
 
