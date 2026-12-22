@@ -10,6 +10,7 @@ import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -41,7 +42,8 @@ class _MonthCloseWatcherState extends ConsumerState<MonthCloseWatcher> {
 
   void _schedule(MonthClose? close) {
     _timer?.cancel();
-    if (close == null || _showing) return;
+    // It waits for the app to be unlocked, to be seen from its start.
+    if (close == null || _showing || ref.read(appLockProvider).locked) return;
     _timer = Timer(_wait, () => unawaited(_show()));
   }
 
@@ -49,6 +51,7 @@ class _MonthCloseWatcherState extends ConsumerState<MonthCloseWatcher> {
     // The figures may have changed while waiting.
     final close = ref.read(pendingCloseProvider);
     if (!mounted || close == null || _showing) return;
+    if (ref.read(appLockProvider).locked) return;
     _showing = true;
     try {
       await ref
@@ -70,7 +73,12 @@ class _MonthCloseWatcherState extends ConsumerState<MonthCloseWatcher> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(pendingCloseProvider, (_, close) => _schedule(close));
+    ref
+      ..listen(pendingCloseProvider, (_, close) => _schedule(close))
+      ..listen(
+        appLockProvider.select((lock) => lock.locked),
+        (_, _) => _schedule(ref.read(pendingCloseProvider)),
+      );
     return widget.child;
   }
 

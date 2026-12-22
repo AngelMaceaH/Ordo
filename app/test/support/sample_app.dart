@@ -12,6 +12,7 @@ import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/advisor/domain/advice.dart';
 import 'package:ordo/features/advisor/presentation/advisor_providers.dart';
+import 'package:ordo/features/auth/domain/auth_repository.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/capture_settings.dart';
@@ -22,6 +23,9 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/lock/domain/device_auth.dart';
+import 'package:ordo/features/lock/presentation/lock_gate.dart';
+import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
@@ -290,15 +294,21 @@ final class NoAdvice implements AdviceService {
 /// The signed-in app over made-up data, with its real router and theme.
 /// With [empty] it is a new user's; [movements] replaces the usual ones.
 /// Unless [celebrate], the close of the last month was already seen.
+/// With [deviceAuth] it is a phone's, which starts locked.
 ProviderContainer sampleContainer({
   bool empty = false,
   List<Transaction>? movements,
   AdviceService advice = const NoAdvice(),
   bool celebrate = false,
+  DeviceAuth? deviceAuth,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
-    authUserProvider.overrideWith((_) => Stream.value(null)),
+    authUserProvider.overrideWith(
+      (_) => Stream.value(
+        deviceAuth == null ? null : const AuthUser(id: 'u', email: 'a@b.c'),
+      ),
+    ),
     currentUserIdProvider.overrideWithValue('u'),
     profileProvider.overrideWith(
       (_) async => const Profile(
@@ -311,6 +321,7 @@ ProviderContainer sampleContainer({
     clockProvider.overrideWith((_) => Stream.value(DateTime.now())),
     syncPhaseProvider.overrideWith((_) => Stream.value(SyncPhase.idle)),
     deviceNotificationsProvider.overrideWithValue(null),
+    deviceAuthProvider.overrideWithValue(deviceAuth),
     adviceServiceProvider.overrideWithValue(advice),
     captureAliasProvider.overrideWith((_) async => null),
     kashHandlesProvider.overrideWith((_) async => const []),
@@ -357,7 +368,10 @@ class SampleApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: OrdoTheme.of(palette),
       routerConfig: container.read(routerProvider),
-      builder: (_, child) => ColoredBox(color: OrdoColors.night, child: child),
+      builder: (_, child) => ColoredBox(
+        color: OrdoColors.night,
+        child: LockGate(child: child!),
+      ),
     ),
   );
 }

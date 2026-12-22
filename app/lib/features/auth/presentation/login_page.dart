@@ -7,6 +7,7 @@ import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/features/auth/domain/auth_repository.dart';
 import 'package:ordo/features/auth/domain/credentials_validator.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/lock/presentation/lock_providers.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -39,6 +40,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _info = null;
     });
     final repo = ref.read(authRepositoryProvider);
+    final lock = ref.read(appLockProvider.notifier);
     try {
       if (_isSignUp) {
         final outcome = await repo.signUp(
@@ -51,8 +53,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             _isSignUp = false;
           });
         }
+        if (outcome == SignUpOutcome.signedIn) lock.passwordAccepted();
       } else {
         await repo.signIn(email: _email.text, password: _password.text);
+        lock.passwordAccepted();
       }
       // On success the router redirects automatically.
     } on AuthFailure catch (e) {

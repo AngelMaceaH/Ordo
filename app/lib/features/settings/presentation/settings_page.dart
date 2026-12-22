@@ -15,6 +15,8 @@ import 'package:ordo/features/capture/presentation/kash_settings.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_settings.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/lock/presentation/lock_providers.dart';
+import 'package:ordo/features/lock/presentation/lock_settings.dart';
 
 /// The app's settings in one place: profile, automatic capture, Kash users
 /// and sync.
@@ -26,6 +28,7 @@ class SettingsPage extends ConsumerWidget {
     // Only Android lets an app read other apps' notifications.
     final notifications = ref.watch(deviceNotificationsProvider) != null;
     final alerts = ref.watch(systemAlertsProvider) != null;
+    final lock = ref.watch(deviceAuthProvider) != null;
     return ShellPage(
       title: 'Configuración',
       children: [
@@ -34,6 +37,7 @@ class SettingsPage extends ConsumerWidget {
           weights: [
             3.4,
             1.6,
+            if (lock) 1.6,
             if (alerts) 2.8,
             if (notifications) 5,
             6,
@@ -59,6 +63,14 @@ class SettingsPage extends ConsumerWidget {
                   '6:00 p. m. y el oscuro el resto del día.',
               child: _AppearanceCard(),
             ),
+            if (lock)
+              const _Section(
+                title: 'Seguridad',
+                description:
+                    'Ordo se bloquea cada vez que sales de la app. Tus compras '
+                    'del banco se siguen leyendo.',
+                child: LockSettings(),
+              ),
             if (alerts)
               const _Section(
                 title: 'Avisos en Windows',
