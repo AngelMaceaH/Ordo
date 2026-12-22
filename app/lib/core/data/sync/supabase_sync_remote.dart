@@ -21,9 +21,28 @@ final class SupabaseSyncRemote implements SyncRemote {
       'updated_at';
 
   @override
-  Future<void> upsertTransactions(List<Map<String, Object?>> rows) async {
+  Future<void> upsertTransactions(List<Map<String, Object?>> rows) =>
+      _write(() => _client.from('transactions').upsert(rows, onConflict: 'id'));
+
+  @override
+  Future<Map<String, dynamic>> recordMonthClose({
+    required String month,
+    required String closedOn,
+    required Map<String, dynamic> limits,
+  }) => _write(
+    () async => await _client.rpc<Map<String, dynamic>>(
+      'record_month_close',
+      params: {
+        'p_month': month,
+        'p_closed_on': closedOn,
+        'p_limits': limits,
+      },
+    ),
+  );
+
+  static Future<T> _write<T>(Future<T> Function() op) async {
     try {
-      await _client.from('transactions').upsert(rows, onConflict: 'id');
+      return await op();
     } on PostgrestException catch (e) {
       // SQLSTATE classes 22 (data exception) and 23 (integrity violation) are
       // problems with the row itself; anything else is worth retrying.

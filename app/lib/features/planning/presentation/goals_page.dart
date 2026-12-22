@@ -70,14 +70,19 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
   /// (it awards the XP once). Offline it just shows nothing.
   Future<void> _claimChallenges() async {
     final repo = ref.read(planningRepositoryProvider);
-    final today = DateTime.now();
-    for (final c in Challenge.values) {
-      try {
-        final met = await repo.claimChallenge(c.code, c.lastFinished(today));
+    try {
+      // The salaries tell which month was the last one. Listening keeps them
+      // loading.
+      ref.listenManual(allMovementsProvider, (_, _) {});
+      await ref.read(allMovementsProvider.future);
+      if (!mounted) return;
+      final months = ref.read(moneyMonthsProvider);
+      for (final c in Challenge.values) {
+        final met = await repo.claimChallenge(c.code, c.lastFinished(months));
         if (mounted) setState(() => _lastResults[c] = met);
-      } on Exception {
-        return;
       }
+    } on Exception {
+      return;
     }
   }
 
@@ -316,7 +321,7 @@ class _Challenges extends ConsumerWidget {
           in ref.watch(recentMovementsProvider).value ?? const <Transaction>[])
         if (t.status == TransactionStatus.confirmed) t,
     ];
-    final month = ref.watch(calendarMonthMovementsProvider).value ?? const [];
+    final month = ref.watch(thisMonthMovementsProvider).value ?? const [];
     final budgets = ref.watch(budgetLimitsProvider);
     final creditIds = {
       for (final a in accounts)
@@ -335,13 +340,11 @@ class _Challenges extends ConsumerWidget {
             challenge: c,
             progress: challengeProgress(
               c,
-              start: c.periodOf(now),
               today: now,
               periodTxs: c.weekly
                   ? [
                       for (final t in recent)
-                        if (!t.occurredAt.toLocal().isBefore(c.periodOf(now)))
-                          t,
+                        if (!t.occurredAt.toLocal().isBefore(weekStart(now))) t,
                     ]
                   : month,
               creditIds: creditIds,

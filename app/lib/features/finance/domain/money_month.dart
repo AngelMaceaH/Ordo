@@ -59,8 +59,16 @@ final RegExp _salaryName = RegExp(
   caseSensitive: false,
 );
 
-/// Whether income called [name] is the user's salary.
-bool isSalaryName(String name) => _salaryName.hasMatch(name);
+/// The two extra salaries of the year.
+final RegExp _extraSalaryName = RegExp(
+  '(aguinaldo|d[eé]cimo|treceav|catorceav)',
+  caseSensitive: false,
+);
+
+/// Whether income called [name] is the user's monthly salary, as the server
+/// tells it (`public.is_salary_name`).
+bool isSalaryName(String name) =>
+    _salaryName.hasMatch(name) && !_extraSalaryName.hasMatch(name);
 
 /// Whether [t] is the user's salary, told by its name.
 bool isSalary(Transaction t) =>
@@ -70,7 +78,8 @@ bool isSalary(Transaction t) =>
     isSalaryName(t.merchant ?? '');
 
 /// Every day falls in exactly one [MoneyMonth]. Where no salary says
-/// otherwise, months are the calendar's.
+/// otherwise, months are the calendar's. The server follows the same rules
+/// (`public.money_month`): change both.
 @immutable
 final class MoneyMonths {
   const MoneyMonths._(this._known, this.today);

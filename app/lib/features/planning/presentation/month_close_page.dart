@@ -45,17 +45,12 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
     unawaited(_fetch(close));
   }
 
-  /// The server checks the challenges by calendar months.
-  static bool _challengesOver(MonthClose close) => !DateTime.now().isBefore(
-    DateTime(close.period.month.year, close.period.month.month + 1),
-  );
-
   Future<void> _fetch(MonthClose close) async {
     final repo = ref.read(planningRepositoryProvider);
     final period = close.period;
     bool current() => mounted && _loaded?.period == period;
     try {
-      if (_challengesOver(close)) {
+      if (!close.running) {
         for (final c in Challenge.values.where((c) => !c.weekly)) {
           final met = await repo.claimChallenge(c.code, period.month);
           if (current()) setState(() => _monthly[c] = met);
@@ -334,9 +329,9 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
                   const CardHeader(
                     'Retos del mes',
                   ),
-                  if (!_challengesOver(close))
+                  if (close.running)
                     Text(
-                      'Se revisan al terminar $name en el calendario.',
+                      'Se revisan al cerrar $name.',
                       style: theme.textTheme.bodySmall,
                     ),
                   const SizedBox(height: 8),

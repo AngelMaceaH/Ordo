@@ -8,7 +8,6 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
-import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/domain/budget_suggestion.dart';
 import 'package:ordo/features/planning/domain/card_room.dart';
@@ -70,11 +69,13 @@ final dueSoonProvider = Provider<List<DueItem>>((ref) {
   final recurring =
       ref.watch(recurringProvider).value ?? const <RecurringPayment>[];
   final month = ref.watch(moneyMonthsProvider).current;
-  if (month.paid) {
-    // A salary that came early is not still to come.
-    for (final r in recurring) {
-      if (r.isIncome && isSalaryName(r.name)) refs.add(r.refFor(month.month));
-    }
+  final salaries = recurring.where(
+    (r) => r.active && r.isIncome && isSalaryName(r.name),
+  );
+  // A salary that came early is not still to come. With fortnightly pay, one
+  // doesn't stand for the other.
+  if (month.paid && salaries.length == 1) {
+    refs.add(salaries.single.refFor(month.month));
   }
   return dueSoon(
     today: now,
@@ -98,20 +99,6 @@ List<Transaction> _confirmed(List<Transaction> txs) => [
   for (final t in txs)
     if (t.status == TransactionStatus.confirmed) t,
 ];
-
-/// Movements of this calendar month: the server checks the challenges, and
-/// gives their XP, by calendar months.
-final calendarMonthMovementsProvider = StreamProvider<List<Transaction>>((ref) {
-  final now = DateTime.now();
-  final month = DateTime(now.year, now.month);
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchRange(
-        from: DateTime(month.year, month.month - installmentLookbackMonths),
-        to: monthRange(month).to,
-      )
-      .map((txs) => spreadInstallments(_confirmed(txs), month));
-});
 
 /// Movements of the user's running month, since the last salary (not the
 /// month chosen on Hoy).

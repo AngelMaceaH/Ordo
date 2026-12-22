@@ -103,6 +103,9 @@ void main() {
     expect(isSalaryName('Salario MindsetGX'), isTrue);
     expect(isSalaryName('PLANILLA DIC'), isTrue);
     expect(isSalaryName('Asalariados'), isFalse);
+    // The extra ones of June and December are not the month's.
+    expect(isSalaryName('Décimo tercer salario'), isFalse);
+    expect(isSalaryName('Aguinaldo'), isFalse);
   });
 
   test('every day belongs to one month, and months follow each other', () {

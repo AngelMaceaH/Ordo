@@ -41,7 +41,12 @@ final class SyncEngine {
     'budgets',
     'recurring_payments',
     'savings_goals',
+    monthCloses,
   ];
+
+  /// Closes made here wait in `local_docs` with their month (`2026-12-01`)
+  /// as id, and get the server's id once pushed.
+  static const String monthCloses = 'month_closes';
 
   final StreamController<SyncPhase> _phase =
       StreamController<SyncPhase>.broadcast();
@@ -70,6 +75,7 @@ final class SyncEngine {
       _emit(SyncPhase.syncing);
       try {
         await _push();
+        await _pushCloses();
         await _pullTransactions();
         await _pullAccounts();
         for (final table in docTables) {
@@ -121,6 +127,48 @@ final class SyncEngine {
           }
         }
       }
+    }
+  }
+
+  Future<void> _pushCloses() async {
+    final d = _db.localDocs;
+    final waiting =
+        await (_db.select(d)..where(
+              (r) => r.kind.equals(monthCloses) & r.id.length.equals(10),
+            ))
+            .get();
+    for (final doc in waiting) {
+      final data = jsonDecode(doc.data) as Map<String, dynamic>;
+      final Map<String, dynamic> row;
+      try {
+        row = await _remote.recordMonthClose(
+          month: doc.id,
+          closedOn: (data['closed_on'] as String).substring(0, 10),
+          limits: data['limits'] as Map<String, dynamic>,
+        );
+      } on SyncRejected {
+        // It still counts on this device.
+        continue;
+      }
+      await _db.transaction(() async {
+        await (_db.delete(d)..where(
+              (r) =>
+                  r.kind.equals(monthCloses) &
+                  r.id.equals(doc.id) &
+                  r.data.equals(doc.data),
+            ))
+            .go();
+        await _db
+            .into(d)
+            .insert(
+              LocalDocsCompanion.insert(
+                kind: monthCloses,
+                id: row['id'] as String,
+                data: jsonEncode(row),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      });
     }
   }
 

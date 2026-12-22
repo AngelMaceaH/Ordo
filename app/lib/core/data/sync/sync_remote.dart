@@ -5,6 +5,14 @@ abstract interface class SyncRemote {
   /// failures (network, auth) that should be retried later.
   Future<void> upsertTransactions(List<Map<String, Object?>> rows);
 
+  /// Records the close of a month and returns the row that stays, which may
+  /// be another device's. Throws like [upsertTransactions].
+  Future<Map<String, dynamic>> recordMonthClose({
+    required String month,
+    required String closedOn,
+    required Map<String, dynamic> limits,
+  });
+
   /// Rows with `updated_at > since` (all rows when null), oldest first.
   Future<List<Map<String, dynamic>>> transactionsChangedSince(
     String? since, {

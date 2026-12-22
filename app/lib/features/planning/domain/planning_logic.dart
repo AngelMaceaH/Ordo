@@ -1,6 +1,7 @@
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -170,27 +171,17 @@ enum Challenge {
   final int xp;
   final bool weekly;
 
-  /// First day of the period that contains [d].
-  DateTime periodOf(DateTime d) =>
-      weekly ? weekStart(d) : DateTime(d.year, d.month);
-
-  /// First day of the period after the one starting at [start].
-  DateTime nextPeriod(DateTime start) => weekly
-      ? DateTime(start.year, start.month, start.day + 7)
-      : DateTime(start.year, start.month + 1);
-
-  /// The last finished period before the one of [today].
-  DateTime lastFinished(DateTime today) => weekly
-      ? DateTime(
-          periodOf(today).year,
-          periodOf(today).month,
-          periodOf(today).day - 7,
-        )
-      : DateTime(today.year, today.month - 1);
+  /// The last finished period before the running one, as the server names it:
+  /// the Monday of the week, or day 1 of the month the user's month is named
+  /// after.
+  DateTime lastFinished(MoneyMonths months) {
+    if (!weekly) return months.previous(months.current).month;
+    final week = weekStart(months.today);
+    return DateTime(week.year, week.month, week.day - 7);
+  }
 }
 
-/// How a challenge is going in a period (which may
-/// still be running), from the movements in it.
+/// How a challenge is going in the running period, from the movements in it.
 final class ChallengeProgress {
   const ChallengeProgress(this.value, this.goal, {required this.failed});
 
@@ -211,7 +202,6 @@ final class ChallengeProgress {
 /// category id → its main category, whose limit it counts in too.
 ChallengeProgress challengeProgress(
   Challenge c, {
-  required DateTime start,
   required DateTime today,
   required List<Transaction> periodTxs,
   required Set<String> creditIds,
@@ -219,11 +209,9 @@ ChallengeProgress challengeProgress(
   required Map<String, int> budgets,
   Map<String, String> wholeOf = const {},
 }) {
-  final end = c.nextPeriod(start);
-  final t = _day(today);
-  final elapsedEnd = end.isAfter(t)
-      ? DateTime(t.year, t.month, t.day + 1)
-      : end;
+  // Days of the week so far, for the weekly ones.
+  final start = weekStart(today);
+  final elapsedEnd = DateTime(today.year, today.month, today.day + 1);
   switch (c) {
     case Challenge.noCardWeek:
       final used = periodTxs.any(
