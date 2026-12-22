@@ -38,6 +38,59 @@ class $LocalTransactionsTable extends LocalTransactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _toAccountIdMeta = const VerificationMeta(
+    'toAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> toAccountId = GeneratedColumn<String>(
+    'to_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loanMeta = const VerificationMeta('loan');
+  @override
+  late final GeneratedColumn<String> loan = GeneratedColumn<String>(
+    'loan',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _counterpartyMeta = const VerificationMeta(
+    'counterparty',
+  );
+  @override
+  late final GeneratedColumn<String> counterparty = GeneratedColumn<String>(
+    'counterparty',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _installmentsMeta = const VerificationMeta(
+    'installments',
+  );
+  @override
+  late final GeneratedColumn<int> installments = GeneratedColumn<int>(
+    'installments',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loanDueOnMeta = const VerificationMeta(
+    'loanDueOn',
+  );
+  @override
+  late final GeneratedColumn<String> loanDueOn = GeneratedColumn<String>(
+    'loan_due_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _categoryIdMeta = const VerificationMeta(
     'categoryId',
   );
@@ -194,6 +247,11 @@ class $LocalTransactionsTable extends LocalTransactions
     id,
     userId,
     accountId,
+    toAccountId,
+    loan,
+    counterparty,
+    installments,
+    loanDueOn,
     categoryId,
     direction,
     amountMinor,
@@ -238,6 +296,45 @@ class $LocalTransactionsTable extends LocalTransactions
       context.handle(
         _accountIdMeta,
         accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
+    if (data.containsKey('to_account_id')) {
+      context.handle(
+        _toAccountIdMeta,
+        toAccountId.isAcceptableOrUnknown(
+          data['to_account_id']!,
+          _toAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('loan')) {
+      context.handle(
+        _loanMeta,
+        loan.isAcceptableOrUnknown(data['loan']!, _loanMeta),
+      );
+    }
+    if (data.containsKey('counterparty')) {
+      context.handle(
+        _counterpartyMeta,
+        counterparty.isAcceptableOrUnknown(
+          data['counterparty']!,
+          _counterpartyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('installments')) {
+      context.handle(
+        _installmentsMeta,
+        installments.isAcceptableOrUnknown(
+          data['installments']!,
+          _installmentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('loan_due_on')) {
+      context.handle(
+        _loanDueOnMeta,
+        loanDueOn.isAcceptableOrUnknown(data['loan_due_on']!, _loanDueOnMeta),
       );
     }
     if (data.containsKey('category_id')) {
@@ -368,6 +465,26 @@ class $LocalTransactionsTable extends LocalTransactions
         DriftSqlType.string,
         data['${effectivePrefix}account_id'],
       ),
+      toAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_account_id'],
+      ),
+      loan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loan'],
+      ),
+      counterparty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counterparty'],
+      ),
+      installments: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}installments'],
+      ),
+      loanDueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}loan_due_on'],
+      ),
       categoryId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
@@ -437,6 +554,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String id;
   final String userId;
   final String? accountId;
+  final String? toAccountId;
+  final String? loan;
+  final String? counterparty;
+  final int? installments;
+  final String? loanDueOn;
   final String? categoryId;
   final String direction;
   final int amountMinor;
@@ -463,6 +585,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     required this.id,
     required this.userId,
     this.accountId,
+    this.toAccountId,
+    this.loan,
+    this.counterparty,
+    this.installments,
+    this.loanDueOn,
     this.categoryId,
     required this.direction,
     required this.amountMinor,
@@ -485,6 +612,21 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     map['user_id'] = Variable<String>(userId);
     if (!nullToAbsent || accountId != null) {
       map['account_id'] = Variable<String>(accountId);
+    }
+    if (!nullToAbsent || toAccountId != null) {
+      map['to_account_id'] = Variable<String>(toAccountId);
+    }
+    if (!nullToAbsent || loan != null) {
+      map['loan'] = Variable<String>(loan);
+    }
+    if (!nullToAbsent || counterparty != null) {
+      map['counterparty'] = Variable<String>(counterparty);
+    }
+    if (!nullToAbsent || installments != null) {
+      map['installments'] = Variable<int>(installments);
+    }
+    if (!nullToAbsent || loanDueOn != null) {
+      map['loan_due_on'] = Variable<String>(loanDueOn);
     }
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
@@ -522,6 +664,19 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       accountId: accountId == null && nullToAbsent
           ? const Value.absent()
           : Value(accountId),
+      toAccountId: toAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountId),
+      loan: loan == null && nullToAbsent ? const Value.absent() : Value(loan),
+      counterparty: counterparty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(counterparty),
+      installments: installments == null && nullToAbsent
+          ? const Value.absent()
+          : Value(installments),
+      loanDueOn: loanDueOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loanDueOn),
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
@@ -558,6 +713,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       id: serializer.fromJson<String>(json['id']),
       userId: serializer.fromJson<String>(json['userId']),
       accountId: serializer.fromJson<String?>(json['accountId']),
+      toAccountId: serializer.fromJson<String?>(json['toAccountId']),
+      loan: serializer.fromJson<String?>(json['loan']),
+      counterparty: serializer.fromJson<String?>(json['counterparty']),
+      installments: serializer.fromJson<int?>(json['installments']),
+      loanDueOn: serializer.fromJson<String?>(json['loanDueOn']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       direction: serializer.fromJson<String>(json['direction']),
       amountMinor: serializer.fromJson<int>(json['amountMinor']),
@@ -581,6 +741,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'id': serializer.toJson<String>(id),
       'userId': serializer.toJson<String>(userId),
       'accountId': serializer.toJson<String?>(accountId),
+      'toAccountId': serializer.toJson<String?>(toAccountId),
+      'loan': serializer.toJson<String?>(loan),
+      'counterparty': serializer.toJson<String?>(counterparty),
+      'installments': serializer.toJson<int?>(installments),
+      'loanDueOn': serializer.toJson<String?>(loanDueOn),
       'categoryId': serializer.toJson<String?>(categoryId),
       'direction': serializer.toJson<String>(direction),
       'amountMinor': serializer.toJson<int>(amountMinor),
@@ -602,6 +767,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     String? id,
     String? userId,
     Value<String?> accountId = const Value.absent(),
+    Value<String?> toAccountId = const Value.absent(),
+    Value<String?> loan = const Value.absent(),
+    Value<String?> counterparty = const Value.absent(),
+    Value<int?> installments = const Value.absent(),
+    Value<String?> loanDueOn = const Value.absent(),
     Value<String?> categoryId = const Value.absent(),
     String? direction,
     int? amountMinor,
@@ -620,6 +790,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     id: id ?? this.id,
     userId: userId ?? this.userId,
     accountId: accountId.present ? accountId.value : this.accountId,
+    toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+    loan: loan.present ? loan.value : this.loan,
+    counterparty: counterparty.present ? counterparty.value : this.counterparty,
+    installments: installments.present ? installments.value : this.installments,
+    loanDueOn: loanDueOn.present ? loanDueOn.value : this.loanDueOn,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     direction: direction ?? this.direction,
     amountMinor: amountMinor ?? this.amountMinor,
@@ -640,6 +815,17 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       id: data.id.present ? data.id.value : this.id,
       userId: data.userId.present ? data.userId.value : this.userId,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      toAccountId: data.toAccountId.present
+          ? data.toAccountId.value
+          : this.toAccountId,
+      loan: data.loan.present ? data.loan.value : this.loan,
+      counterparty: data.counterparty.present
+          ? data.counterparty.value
+          : this.counterparty,
+      installments: data.installments.present
+          ? data.installments.value
+          : this.installments,
+      loanDueOn: data.loanDueOn.present ? data.loanDueOn.value : this.loanDueOn,
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
@@ -673,6 +859,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('loan: $loan, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('installments: $installments, ')
+          ..write('loanDueOn: $loanDueOn, ')
           ..write('categoryId: $categoryId, ')
           ..write('direction: $direction, ')
           ..write('amountMinor: $amountMinor, ')
@@ -692,10 +883,15 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     userId,
     accountId,
+    toAccountId,
+    loan,
+    counterparty,
+    installments,
+    loanDueOn,
     categoryId,
     direction,
     amountMinor,
@@ -710,7 +906,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     dirty,
     localUpdatedAt,
     syncError,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -718,6 +914,11 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.id == this.id &&
           other.userId == this.userId &&
           other.accountId == this.accountId &&
+          other.toAccountId == this.toAccountId &&
+          other.loan == this.loan &&
+          other.counterparty == this.counterparty &&
+          other.installments == this.installments &&
+          other.loanDueOn == this.loanDueOn &&
           other.categoryId == this.categoryId &&
           other.direction == this.direction &&
           other.amountMinor == this.amountMinor &&
@@ -738,6 +939,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<String> id;
   final Value<String> userId;
   final Value<String?> accountId;
+  final Value<String?> toAccountId;
+  final Value<String?> loan;
+  final Value<String?> counterparty;
+  final Value<int?> installments;
+  final Value<String?> loanDueOn;
   final Value<String?> categoryId;
   final Value<String> direction;
   final Value<int> amountMinor;
@@ -757,6 +963,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.loan = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.installments = const Value.absent(),
+    this.loanDueOn = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.direction = const Value.absent(),
     this.amountMinor = const Value.absent(),
@@ -777,6 +988,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     required String id,
     required String userId,
     this.accountId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.loan = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.installments = const Value.absent(),
+    this.loanDueOn = const Value.absent(),
     this.categoryId = const Value.absent(),
     required String direction,
     required int amountMinor,
@@ -805,6 +1021,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Expression<String>? id,
     Expression<String>? userId,
     Expression<String>? accountId,
+    Expression<String>? toAccountId,
+    Expression<String>? loan,
+    Expression<String>? counterparty,
+    Expression<int>? installments,
+    Expression<String>? loanDueOn,
     Expression<String>? categoryId,
     Expression<String>? direction,
     Expression<int>? amountMinor,
@@ -825,6 +1046,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (id != null) 'id': id,
       if (userId != null) 'user_id': userId,
       if (accountId != null) 'account_id': accountId,
+      if (toAccountId != null) 'to_account_id': toAccountId,
+      if (loan != null) 'loan': loan,
+      if (counterparty != null) 'counterparty': counterparty,
+      if (installments != null) 'installments': installments,
+      if (loanDueOn != null) 'loan_due_on': loanDueOn,
       if (categoryId != null) 'category_id': categoryId,
       if (direction != null) 'direction': direction,
       if (amountMinor != null) 'amount_minor': amountMinor,
@@ -847,6 +1073,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<String>? id,
     Value<String>? userId,
     Value<String?>? accountId,
+    Value<String?>? toAccountId,
+    Value<String?>? loan,
+    Value<String?>? counterparty,
+    Value<int?>? installments,
+    Value<String?>? loanDueOn,
     Value<String?>? categoryId,
     Value<String>? direction,
     Value<int>? amountMinor,
@@ -867,6 +1098,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       accountId: accountId ?? this.accountId,
+      toAccountId: toAccountId ?? this.toAccountId,
+      loan: loan ?? this.loan,
+      counterparty: counterparty ?? this.counterparty,
+      installments: installments ?? this.installments,
+      loanDueOn: loanDueOn ?? this.loanDueOn,
       categoryId: categoryId ?? this.categoryId,
       direction: direction ?? this.direction,
       amountMinor: amountMinor ?? this.amountMinor,
@@ -896,6 +1132,21 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
     }
     if (accountId.present) {
       map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (toAccountId.present) {
+      map['to_account_id'] = Variable<String>(toAccountId.value);
+    }
+    if (loan.present) {
+      map['loan'] = Variable<String>(loan.value);
+    }
+    if (counterparty.present) {
+      map['counterparty'] = Variable<String>(counterparty.value);
+    }
+    if (installments.present) {
+      map['installments'] = Variable<int>(installments.value);
+    }
+    if (loanDueOn.present) {
+      map['loan_due_on'] = Variable<String>(loanDueOn.value);
     }
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
@@ -951,6 +1202,11 @@ class LocalTransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('accountId: $accountId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('loan: $loan, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('installments: $installments, ')
+          ..write('loanDueOn: $loanDueOn, ')
           ..write('categoryId: $categoryId, ')
           ..write('direction: $direction, ')
           ..write('amountMinor: $amountMinor, ')
@@ -1068,6 +1324,17 @@ class $LocalAccountsTable extends LocalAccounts
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _statementDayMeta = const VerificationMeta(
+    'statementDay',
+  );
+  @override
+  late final GeneratedColumn<int> statementDay = GeneratedColumn<int>(
+    'statement_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _payFromAccountIdMeta = const VerificationMeta(
     'payFromAccountId',
   );
@@ -1077,6 +1344,28 @@ class $LocalAccountsTable extends LocalAccounts
     aliasedName,
     true,
     type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _balanceMinorMeta = const VerificationMeta(
+    'balanceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> balanceMinor = GeneratedColumn<int>(
+    'balance_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _balanceAtMeta = const VerificationMeta(
+    'balanceAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> balanceAt = GeneratedColumn<DateTime>(
+    'balance_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
   static const VerificationMeta _archivedAtMeta = const VerificationMeta(
@@ -1101,7 +1390,10 @@ class $LocalAccountsTable extends LocalAccounts
     matchLast4,
     loanInstallmentMinor,
     paymentDay,
+    statementDay,
     payFromAccountId,
+    balanceMinor,
+    balanceAt,
     archivedAt,
   ];
   @override
@@ -1183,6 +1475,15 @@ class $LocalAccountsTable extends LocalAccounts
         paymentDay.isAcceptableOrUnknown(data['payment_day']!, _paymentDayMeta),
       );
     }
+    if (data.containsKey('statement_day')) {
+      context.handle(
+        _statementDayMeta,
+        statementDay.isAcceptableOrUnknown(
+          data['statement_day']!,
+          _statementDayMeta,
+        ),
+      );
+    }
     if (data.containsKey('pay_from_account_id')) {
       context.handle(
         _payFromAccountIdMeta,
@@ -1190,6 +1491,21 @@ class $LocalAccountsTable extends LocalAccounts
           data['pay_from_account_id']!,
           _payFromAccountIdMeta,
         ),
+      );
+    }
+    if (data.containsKey('balance_minor')) {
+      context.handle(
+        _balanceMinorMeta,
+        balanceMinor.isAcceptableOrUnknown(
+          data['balance_minor']!,
+          _balanceMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('balance_at')) {
+      context.handle(
+        _balanceAtMeta,
+        balanceAt.isAcceptableOrUnknown(data['balance_at']!, _balanceAtMeta),
       );
     }
     if (data.containsKey('archived_at')) {
@@ -1243,9 +1559,21 @@ class $LocalAccountsTable extends LocalAccounts
         DriftSqlType.int,
         data['${effectivePrefix}payment_day'],
       ),
+      statementDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}statement_day'],
+      ),
       payFromAccountId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}pay_from_account_id'],
+      ),
+      balanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_minor'],
+      ),
+      balanceAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}balance_at'],
       ),
       archivedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -1272,7 +1600,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String matchLast4;
   final int? loanInstallmentMinor;
   final int? paymentDay;
+  final int? statementDay;
   final String? payFromAccountId;
+  final int? balanceMinor;
+  final DateTime? balanceAt;
   final DateTime? archivedAt;
   const AccountRow({
     required this.id,
@@ -1284,7 +1615,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     required this.matchLast4,
     this.loanInstallmentMinor,
     this.paymentDay,
+    this.statementDay,
     this.payFromAccountId,
+    this.balanceMinor,
+    this.balanceAt,
     this.archivedAt,
   });
   @override
@@ -1305,8 +1639,17 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     if (!nullToAbsent || paymentDay != null) {
       map['payment_day'] = Variable<int>(paymentDay);
     }
+    if (!nullToAbsent || statementDay != null) {
+      map['statement_day'] = Variable<int>(statementDay);
+    }
     if (!nullToAbsent || payFromAccountId != null) {
       map['pay_from_account_id'] = Variable<String>(payFromAccountId);
+    }
+    if (!nullToAbsent || balanceMinor != null) {
+      map['balance_minor'] = Variable<int>(balanceMinor);
+    }
+    if (!nullToAbsent || balanceAt != null) {
+      map['balance_at'] = Variable<DateTime>(balanceAt);
     }
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<DateTime>(archivedAt);
@@ -1331,9 +1674,18 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       paymentDay: paymentDay == null && nullToAbsent
           ? const Value.absent()
           : Value(paymentDay),
+      statementDay: statementDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statementDay),
       payFromAccountId: payFromAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(payFromAccountId),
+      balanceMinor: balanceMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balanceMinor),
+      balanceAt: balanceAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balanceAt),
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
@@ -1357,7 +1709,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         json['loanInstallmentMinor'],
       ),
       paymentDay: serializer.fromJson<int?>(json['paymentDay']),
+      statementDay: serializer.fromJson<int?>(json['statementDay']),
       payFromAccountId: serializer.fromJson<String?>(json['payFromAccountId']),
+      balanceMinor: serializer.fromJson<int?>(json['balanceMinor']),
+      balanceAt: serializer.fromJson<DateTime?>(json['balanceAt']),
       archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
     );
   }
@@ -1374,7 +1729,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'matchLast4': serializer.toJson<String>(matchLast4),
       'loanInstallmentMinor': serializer.toJson<int?>(loanInstallmentMinor),
       'paymentDay': serializer.toJson<int?>(paymentDay),
+      'statementDay': serializer.toJson<int?>(statementDay),
       'payFromAccountId': serializer.toJson<String?>(payFromAccountId),
+      'balanceMinor': serializer.toJson<int?>(balanceMinor),
+      'balanceAt': serializer.toJson<DateTime?>(balanceAt),
       'archivedAt': serializer.toJson<DateTime?>(archivedAt),
     };
   }
@@ -1389,7 +1747,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     String? matchLast4,
     Value<int?> loanInstallmentMinor = const Value.absent(),
     Value<int?> paymentDay = const Value.absent(),
+    Value<int?> statementDay = const Value.absent(),
     Value<String?> payFromAccountId = const Value.absent(),
+    Value<int?> balanceMinor = const Value.absent(),
+    Value<DateTime?> balanceAt = const Value.absent(),
     Value<DateTime?> archivedAt = const Value.absent(),
   }) => AccountRow(
     id: id ?? this.id,
@@ -1403,9 +1764,12 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         ? loanInstallmentMinor.value
         : this.loanInstallmentMinor,
     paymentDay: paymentDay.present ? paymentDay.value : this.paymentDay,
+    statementDay: statementDay.present ? statementDay.value : this.statementDay,
     payFromAccountId: payFromAccountId.present
         ? payFromAccountId.value
         : this.payFromAccountId,
+    balanceMinor: balanceMinor.present ? balanceMinor.value : this.balanceMinor,
+    balanceAt: balanceAt.present ? balanceAt.value : this.balanceAt,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
   AccountRow copyWithCompanion(LocalAccountsCompanion data) {
@@ -1427,9 +1791,16 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       paymentDay: data.paymentDay.present
           ? data.paymentDay.value
           : this.paymentDay,
+      statementDay: data.statementDay.present
+          ? data.statementDay.value
+          : this.statementDay,
       payFromAccountId: data.payFromAccountId.present
           ? data.payFromAccountId.value
           : this.payFromAccountId,
+      balanceMinor: data.balanceMinor.present
+          ? data.balanceMinor.value
+          : this.balanceMinor,
+      balanceAt: data.balanceAt.present ? data.balanceAt.value : this.balanceAt,
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
@@ -1448,7 +1819,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('matchLast4: $matchLast4, ')
           ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
           ..write('paymentDay: $paymentDay, ')
+          ..write('statementDay: $statementDay, ')
           ..write('payFromAccountId: $payFromAccountId, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('balanceAt: $balanceAt, ')
           ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
@@ -1465,7 +1839,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     matchLast4,
     loanInstallmentMinor,
     paymentDay,
+    statementDay,
     payFromAccountId,
+    balanceMinor,
+    balanceAt,
     archivedAt,
   );
   @override
@@ -1481,7 +1858,10 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.matchLast4 == this.matchLast4 &&
           other.loanInstallmentMinor == this.loanInstallmentMinor &&
           other.paymentDay == this.paymentDay &&
+          other.statementDay == this.statementDay &&
           other.payFromAccountId == this.payFromAccountId &&
+          other.balanceMinor == this.balanceMinor &&
+          other.balanceAt == this.balanceAt &&
           other.archivedAt == this.archivedAt);
 }
 
@@ -1495,7 +1875,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String> matchLast4;
   final Value<int?> loanInstallmentMinor;
   final Value<int?> paymentDay;
+  final Value<int?> statementDay;
   final Value<String?> payFromAccountId;
+  final Value<int?> balanceMinor;
+  final Value<DateTime?> balanceAt;
   final Value<DateTime?> archivedAt;
   final Value<int> rowid;
   const LocalAccountsCompanion({
@@ -1508,7 +1891,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     this.matchLast4 = const Value.absent(),
     this.loanInstallmentMinor = const Value.absent(),
     this.paymentDay = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.payFromAccountId = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
+    this.balanceAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1522,7 +1908,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     this.matchLast4 = const Value.absent(),
     this.loanInstallmentMinor = const Value.absent(),
     this.paymentDay = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.payFromAccountId = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
+    this.balanceAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1540,7 +1929,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<String>? matchLast4,
     Expression<int>? loanInstallmentMinor,
     Expression<int>? paymentDay,
+    Expression<int>? statementDay,
     Expression<String>? payFromAccountId,
+    Expression<int>? balanceMinor,
+    Expression<DateTime>? balanceAt,
     Expression<DateTime>? archivedAt,
     Expression<int>? rowid,
   }) {
@@ -1555,7 +1947,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       if (loanInstallmentMinor != null)
         'loan_installment_minor': loanInstallmentMinor,
       if (paymentDay != null) 'payment_day': paymentDay,
+      if (statementDay != null) 'statement_day': statementDay,
       if (payFromAccountId != null) 'pay_from_account_id': payFromAccountId,
+      if (balanceMinor != null) 'balance_minor': balanceMinor,
+      if (balanceAt != null) 'balance_at': balanceAt,
       if (archivedAt != null) 'archived_at': archivedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1571,7 +1966,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String>? matchLast4,
     Value<int?>? loanInstallmentMinor,
     Value<int?>? paymentDay,
+    Value<int?>? statementDay,
     Value<String?>? payFromAccountId,
+    Value<int?>? balanceMinor,
+    Value<DateTime?>? balanceAt,
     Value<DateTime?>? archivedAt,
     Value<int>? rowid,
   }) {
@@ -1585,7 +1983,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
       matchLast4: matchLast4 ?? this.matchLast4,
       loanInstallmentMinor: loanInstallmentMinor ?? this.loanInstallmentMinor,
       paymentDay: paymentDay ?? this.paymentDay,
+      statementDay: statementDay ?? this.statementDay,
       payFromAccountId: payFromAccountId ?? this.payFromAccountId,
+      balanceMinor: balanceMinor ?? this.balanceMinor,
+      balanceAt: balanceAt ?? this.balanceAt,
       archivedAt: archivedAt ?? this.archivedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1621,8 +2022,17 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
     if (paymentDay.present) {
       map['payment_day'] = Variable<int>(paymentDay.value);
     }
+    if (statementDay.present) {
+      map['statement_day'] = Variable<int>(statementDay.value);
+    }
     if (payFromAccountId.present) {
       map['pay_from_account_id'] = Variable<String>(payFromAccountId.value);
+    }
+    if (balanceMinor.present) {
+      map['balance_minor'] = Variable<int>(balanceMinor.value);
+    }
+    if (balanceAt.present) {
+      map['balance_at'] = Variable<DateTime>(balanceAt.value);
     }
     if (archivedAt.present) {
       map['archived_at'] = Variable<DateTime>(archivedAt.value);
@@ -1645,7 +2055,10 @@ class LocalAccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('matchLast4: $matchLast4, ')
           ..write('loanInstallmentMinor: $loanInstallmentMinor, ')
           ..write('paymentDay: $paymentDay, ')
+          ..write('statementDay: $statementDay, ')
           ..write('payFromAccountId: $payFromAccountId, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('balanceAt: $balanceAt, ')
           ..write('archivedAt: $archivedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2192,6 +2605,261 @@ class SyncCursorsCompanion extends UpdateCompanion<SyncCursorRow> {
   }
 }
 
+class $LocalDocsTable extends LocalDocs
+    with TableInfo<$LocalDocsTable, DocRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalDocsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [kind, id, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_docs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DocRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  DocRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DocRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalDocsTable createAlias(String alias) {
+    return $LocalDocsTable(attachedDatabase, alias);
+  }
+}
+
+class DocRow extends DataClass implements Insertable<DocRow> {
+  /// Server table name, e.g. `budgets`.
+  final String kind;
+  final String id;
+
+  /// The row as JSON, with the server's column names.
+  final String data;
+  const DocRow({required this.kind, required this.id, required this.data});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    map['id'] = Variable<String>(id);
+    map['data'] = Variable<String>(data);
+    return map;
+  }
+
+  LocalDocsCompanion toCompanion(bool nullToAbsent) {
+    return LocalDocsCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      data: Value(data),
+    );
+  }
+
+  factory DocRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DocRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      data: serializer.fromJson<String>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'id': serializer.toJson<String>(id),
+      'data': serializer.toJson<String>(data),
+    };
+  }
+
+  DocRow copyWith({String? kind, String? id, String? data}) => DocRow(
+    kind: kind ?? this.kind,
+    id: id ?? this.id,
+    data: data ?? this.data,
+  );
+  DocRow copyWithCompanion(LocalDocsCompanion data) {
+    return DocRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DocRow(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, id, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DocRow &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.data == this.data);
+}
+
+class LocalDocsCompanion extends UpdateCompanion<DocRow> {
+  final Value<String> kind;
+  final Value<String> id;
+  final Value<String> data;
+  final Value<int> rowid;
+  const LocalDocsCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalDocsCompanion.insert({
+    required String kind,
+    required String id,
+    required String data,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       id = Value(id),
+       data = Value(data);
+  static Insertable<DocRow> custom({
+    Expression<String>? kind,
+    Expression<String>? id,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalDocsCompanion copyWith({
+    Value<String>? kind,
+    Value<String>? id,
+    Value<String>? data,
+    Value<int>? rowid,
+  }) {
+    return LocalDocsCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalDocsCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2200,6 +2868,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalAccountsTable localAccounts = $LocalAccountsTable(this);
   late final $LocalUserStatsTable localUserStats = $LocalUserStatsTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
+  late final $LocalDocsTable localDocs = $LocalDocsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2209,6 +2878,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localAccounts,
     localUserStats,
     syncCursors,
+    localDocs,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -2220,6 +2890,11 @@ typedef $$LocalTransactionsTableCreateCompanionBuilder =
       required String id,
       required String userId,
       Value<String?> accountId,
+      Value<String?> toAccountId,
+      Value<String?> loan,
+      Value<String?> counterparty,
+      Value<int?> installments,
+      Value<String?> loanDueOn,
       Value<String?> categoryId,
       required String direction,
       required int amountMinor,
@@ -2241,6 +2916,11 @@ typedef $$LocalTransactionsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> userId,
       Value<String?> accountId,
+      Value<String?> toAccountId,
+      Value<String?> loan,
+      Value<String?> counterparty,
+      Value<int?> installments,
+      Value<String?> loanDueOn,
       Value<String?> categoryId,
       Value<String> direction,
       Value<int> amountMinor,
@@ -2279,6 +2959,31 @@ class $$LocalTransactionsTableFilterComposer
 
   ColumnFilters<String> get accountId => $composableBuilder(
     column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loan => $composableBuilder(
+    column: $table.loan,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loanDueOn => $composableBuilder(
+    column: $table.loanDueOn,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2377,6 +3082,31 @@ class $$LocalTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loan => $composableBuilder(
+    column: $table.loan,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loanDueOn => $composableBuilder(
+    column: $table.loanDueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get categoryId => $composableBuilder(
     column: $table.categoryId,
     builder: (column) => ColumnOrderings(column),
@@ -2465,6 +3195,27 @@ class $$LocalTransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get accountId =>
       $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get loan =>
+      $composableBuilder(column: $table.loan, builder: (column) => column);
+
+  GeneratedColumn<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get installments => $composableBuilder(
+    column: $table.installments,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get loanDueOn =>
+      $composableBuilder(column: $table.loanDueOn, builder: (column) => column);
 
   GeneratedColumn<String> get categoryId => $composableBuilder(
     column: $table.categoryId,
@@ -2562,6 +3313,11 @@ class $$LocalTransactionsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 Value<String?> accountId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<String?> loan = const Value.absent(),
+                Value<String?> counterparty = const Value.absent(),
+                Value<int?> installments = const Value.absent(),
+                Value<String?> loanDueOn = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 Value<String> direction = const Value.absent(),
                 Value<int> amountMinor = const Value.absent(),
@@ -2581,6 +3337,11 @@ class $$LocalTransactionsTableTableManager
                 id: id,
                 userId: userId,
                 accountId: accountId,
+                toAccountId: toAccountId,
+                loan: loan,
+                counterparty: counterparty,
+                installments: installments,
+                loanDueOn: loanDueOn,
                 categoryId: categoryId,
                 direction: direction,
                 amountMinor: amountMinor,
@@ -2602,6 +3363,11 @@ class $$LocalTransactionsTableTableManager
                 required String id,
                 required String userId,
                 Value<String?> accountId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<String?> loan = const Value.absent(),
+                Value<String?> counterparty = const Value.absent(),
+                Value<int?> installments = const Value.absent(),
+                Value<String?> loanDueOn = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
                 required String direction,
                 required int amountMinor,
@@ -2621,6 +3387,11 @@ class $$LocalTransactionsTableTableManager
                 id: id,
                 userId: userId,
                 accountId: accountId,
+                toAccountId: toAccountId,
+                loan: loan,
+                counterparty: counterparty,
+                installments: installments,
+                loanDueOn: loanDueOn,
                 categoryId: categoryId,
                 direction: direction,
                 amountMinor: amountMinor,
@@ -2682,7 +3453,10 @@ typedef $$LocalAccountsTableCreateCompanionBuilder =
       Value<String> matchLast4,
       Value<int?> loanInstallmentMinor,
       Value<int?> paymentDay,
+      Value<int?> statementDay,
       Value<String?> payFromAccountId,
+      Value<int?> balanceMinor,
+      Value<DateTime?> balanceAt,
       Value<DateTime?> archivedAt,
       Value<int> rowid,
     });
@@ -2697,7 +3471,10 @@ typedef $$LocalAccountsTableUpdateCompanionBuilder =
       Value<String> matchLast4,
       Value<int?> loanInstallmentMinor,
       Value<int?> paymentDay,
+      Value<int?> statementDay,
       Value<String?> payFromAccountId,
+      Value<int?> balanceMinor,
+      Value<DateTime?> balanceAt,
       Value<DateTime?> archivedAt,
       Value<int> rowid,
     });
@@ -2756,8 +3533,23 @@ class $$LocalAccountsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get payFromAccountId => $composableBuilder(
     column: $table.payFromAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get balanceAt => $composableBuilder(
+    column: $table.balanceAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2821,8 +3613,23 @@ class $$LocalAccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get payFromAccountId => $composableBuilder(
     column: $table.payFromAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get balanceAt => $composableBuilder(
+    column: $table.balanceAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -2876,10 +3683,23 @@ class $$LocalAccountsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get payFromAccountId => $composableBuilder(
     column: $table.payFromAccountId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get balanceAt =>
+      $composableBuilder(column: $table.balanceAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
@@ -2927,7 +3747,10 @@ class $$LocalAccountsTableTableManager
                 Value<String> matchLast4 = const Value.absent(),
                 Value<int?> loanInstallmentMinor = const Value.absent(),
                 Value<int?> paymentDay = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
                 Value<String?> payFromAccountId = const Value.absent(),
+                Value<int?> balanceMinor = const Value.absent(),
+                Value<DateTime?> balanceAt = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion(
@@ -2940,7 +3763,10 @@ class $$LocalAccountsTableTableManager
                 matchLast4: matchLast4,
                 loanInstallmentMinor: loanInstallmentMinor,
                 paymentDay: paymentDay,
+                statementDay: statementDay,
                 payFromAccountId: payFromAccountId,
+                balanceMinor: balanceMinor,
+                balanceAt: balanceAt,
                 archivedAt: archivedAt,
                 rowid: rowid,
               ),
@@ -2955,7 +3781,10 @@ class $$LocalAccountsTableTableManager
                 Value<String> matchLast4 = const Value.absent(),
                 Value<int?> loanInstallmentMinor = const Value.absent(),
                 Value<int?> paymentDay = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
                 Value<String?> payFromAccountId = const Value.absent(),
+                Value<int?> balanceMinor = const Value.absent(),
+                Value<DateTime?> balanceAt = const Value.absent(),
                 Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion.insert(
@@ -2968,7 +3797,10 @@ class $$LocalAccountsTableTableManager
                 matchLast4: matchLast4,
                 loanInstallmentMinor: loanInstallmentMinor,
                 paymentDay: paymentDay,
+                statementDay: statementDay,
                 payFromAccountId: payFromAccountId,
+                balanceMinor: balanceMinor,
+                balanceAt: balanceAt,
                 archivedAt: archivedAt,
                 rowid: rowid,
               ),
@@ -3354,6 +4186,171 @@ typedef $$SyncCursorsTableProcessedTableManager =
       SyncCursorRow,
       PrefetchHooks Function()
     >;
+typedef $$LocalDocsTableCreateCompanionBuilder =
+    LocalDocsCompanion Function({
+      required String kind,
+      required String id,
+      required String data,
+      Value<int> rowid,
+    });
+typedef $$LocalDocsTableUpdateCompanionBuilder =
+    LocalDocsCompanion Function({
+      Value<String> kind,
+      Value<String> id,
+      Value<String> data,
+      Value<int> rowid,
+    });
+
+class $$LocalDocsTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalDocsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalDocsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalDocsTable> {
+  $$LocalDocsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $$LocalDocsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalDocsTable,
+          DocRow,
+          $$LocalDocsTableFilterComposer,
+          $$LocalDocsTableOrderingComposer,
+          $$LocalDocsTableAnnotationComposer,
+          $$LocalDocsTableCreateCompanionBuilder,
+          $$LocalDocsTableUpdateCompanionBuilder,
+          (DocRow, BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>),
+          DocRow,
+          PrefetchHooks Function()
+        > {
+  $$LocalDocsTableTableManager(_$AppDatabase db, $LocalDocsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalDocsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalDocsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalDocsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> kind = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocsCompanion(
+                kind: kind,
+                id: id,
+                data: data,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String kind,
+                required String id,
+                required String data,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalDocsCompanion.insert(
+                kind: kind,
+                id: id,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalDocsTable, DocRow>(table),
+                  BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalDocsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalDocsTable,
+      DocRow,
+      $$LocalDocsTableFilterComposer,
+      $$LocalDocsTableOrderingComposer,
+      $$LocalDocsTableAnnotationComposer,
+      $$LocalDocsTableCreateCompanionBuilder,
+      $$LocalDocsTableUpdateCompanionBuilder,
+      (DocRow, BaseReferences<_$AppDatabase, $LocalDocsTable, DocRow>),
+      DocRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3366,4 +4363,6 @@ class $AppDatabaseManager {
       $$LocalUserStatsTableTableManager(_db, _db.localUserStats);
   $$SyncCursorsTableTableManager get syncCursors =>
       $$SyncCursorsTableTableManager(_db, _db.syncCursors);
+  $$LocalDocsTableTableManager get localDocs =>
+      $$LocalDocsTableTableManager(_db, _db.localDocs);
 }

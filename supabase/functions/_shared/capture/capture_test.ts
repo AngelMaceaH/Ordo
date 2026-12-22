@@ -355,7 +355,7 @@ const KASH_RECEIPT = [
   "ELGA",
 ].join("\n");
 
-Deno.test("Kash transfer to one of the user's own Kash users is ignored", async () => {
+Deno.test("Kash transfer to one of the user's own Kash users is a transfer from the paying card", async () => {
   const store = new FakeStore();
   store.ownKash = ["yo2"];
   const r = await processEmail(
@@ -363,9 +363,11 @@ Deno.test("Kash transfer to one of the user's own Kash users is ignored", async 
     store,
     CONFIG,
   );
-  assertEquals(r.status, "ignored");
-  assertEquals(store.transactions.size, 0);
-  assertEquals(store.captures.get("m1")?.record.error, "Kash: transferencia entre tus cuentas (#yo2)");
+  assertEquals(r.status, "parsed");
+  const tx = store.transactions.get("tx-m1");
+  assertEquals(tx?.direction, "transfer");
+  assertEquals(tx?.merchant, "Kash entre tus cuentas (#yo2)");
+  assertEquals(store.hints, [{ last4: "6219", institution: "ELGA" }]);
 });
 
 Deno.test("Kash transfer to someone else is an expense on the paying bank", async () => {

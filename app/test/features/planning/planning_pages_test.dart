@@ -1,0 +1,270 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
+import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/budget_page.dart';
+import 'package:ordo/features/planning/presentation/goals_page.dart';
+import 'package:ordo/features/planning/presentation/month_close_page.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
+
+final class _FakeRepo implements PlanningRepository {
+  final claims = <String>[];
+
+  @override
+  Stream<List<Category>> watchCategories() => Stream.value(const []);
+  @override
+  Stream<List<Budget>> watchBudgets() => Stream.value(const []);
+  @override
+  Stream<List<RecurringPayment>> watchRecurring() => Stream.value(const []);
+  @override
+  Stream<List<SavingsGoal>> watchGoals() => Stream.value(const []);
+  @override
+  Future<void> save(String table, Map<String, Object?> row) async {}
+  @override
+  Future<void> remove(String table, String id) async {}
+  @override
+  Future<void> setBudget(String c, String cur, int? amount) async {}
+  @override
+  Future<int> claimGoal(String goalId) async {
+    claims.add('goal:$goalId');
+    return 40;
+  }
+
+  @override
+  Future<bool> claimChallenge(String code, DateTime period) async {
+    claims.add(code);
+    return code == 'save_10';
+  }
+
+  @override
+  Future<Map<String, int>> xpEarned(DateTime from, DateTime to) async => {
+    'income_logged': 30,
+    'challenge_save_10': 150,
+  };
+}
+
+final _now = DateTime.now();
+
+Transaction _tx(
+  TransactionDirection d,
+  int minor, {
+  String? category,
+  String account = 'd',
+  int monthsAgo = 0,
+}) => Transaction(
+  id: 't$minor$d$monthsAgo',
+  userId: 'u',
+  direction: d,
+  amount: Money(minor, Currency.hnl),
+  occurredAt: DateTime(_now.year, _now.month - monthsAgo, 1, 10),
+  source: TransactionSource.manual,
+  status: TransactionStatus.confirmed,
+  accountId: account,
+  categoryId: category,
+  merchant: 'Tienda $minor',
+);
+
+const _food = Category(
+  id: 'food',
+  name: 'Comida',
+  icon: 'restaurant',
+  isDefault: true,
+);
+const _fun = Category(
+  id: 'fun',
+  name: 'Entretenimiento',
+  icon: 'movie',
+  isDefault: true,
+);
+
+const _accounts = [
+  Account(
+    id: 'd',
+    name: 'Débito',
+    kind: AccountKind.debit,
+    currency: Currency.hnl,
+  ),
+  Account(
+    id: 's',
+    name: 'Ahorro',
+    kind: AccountKind.savings,
+    currency: Currency.hnl,
+  ),
+  Account(
+    id: 'c',
+    name: 'Crédito',
+    kind: AccountKind.credit,
+    currency: Currency.hnl,
+    paymentDay: 24,
+    statementDay: 5,
+  ),
+];
+
+final List<Transaction> _thisMonth = [
+  _tx(TransactionDirection.income, 2000000),
+  _tx(TransactionDirection.expense, 300000, category: 'food'),
+  _tx(TransactionDirection.expense, 90000, category: 'fun'),
+  _tx(TransactionDirection.expense, 45000),
+];
+
+final List<Transaction> _lastMonth = [
+  _tx(TransactionDirection.income, 2500000, monthsAgo: 1),
+  _tx(TransactionDirection.expense, 400000, category: 'food', monthsAgo: 1),
+];
+
+List<Override> _overrides(_FakeRepo repo) => [
+  planningRepositoryProvider.overrideWithValue(repo),
+  accountsProvider.overrideWith((_) => Stream.value(_accounts)),
+  accountBalancesProvider.overrideWithValue({
+    'd': const Money(1500000, Currency.hnl),
+    's': const Money(800000, Currency.hnl),
+    'c': const Money(-1258773, Currency.hnl),
+  }),
+  categoriesProvider.overrideWith((_) => Stream.value(const [_food, _fun])),
+  budgetsProvider.overrideWith(
+    (_) => Stream.value([
+      const Budget(
+        id: 'b',
+        categoryId: 'food',
+        amount: Money(250000, Currency.hnl),
+      ),
+    ]),
+  ),
+  recurringProvider.overrideWith(
+    (_) => Stream.value([
+      const RecurringPayment(
+        id: 'r',
+        name: 'Netflix',
+        direction: TransactionDirection.expense,
+        amount: Money(35000, Currency.hnl),
+        dayOfMonth: 15,
+        active: true,
+        accountId: 'c',
+      ),
+    ]),
+  ),
+  goalsProvider.overrideWith(
+    (_) => Stream.value([
+      SavingsGoal(
+        id: 'g',
+        name: 'Fondo de emergencia',
+        icon: 'shield',
+        target: const Money(3000000, Currency.hnl),
+        targetDate: DateTime(_now.year + 1, _now.month),
+      ),
+    ]),
+  ),
+  thisMonthMovementsProvider.overrideWith((_) => Stream.value(_thisMonth)),
+  lastMonthMovementsProvider.overrideWith((_) => Stream.value(_lastMonth)),
+  recentMovementsProvider.overrideWith(
+    (_) => Stream.value([..._thisMonth, ..._lastMonth]),
+  ),
+  userStatsProvider.overrideWith(
+    (_) => Stream.value(
+      const UserStats(totalXp: 500, currentStreak: 4, longestStreak: 9),
+    ),
+  ),
+  monthlySpendProvider.overrideWithValue(const Money(400000, Currency.hnl)),
+];
+
+void main() {
+  setUpAll(() => initializeDateFormatting('es'));
+
+  final pages = <String, Widget>{
+    'budget': const BudgetPage(),
+    'goals': const GoalsPage(),
+    'month close': const MonthClosePage(),
+  };
+
+  for (final size in [const Size(1400, 1000), const Size(390, 900)]) {
+    for (final MapEntry(key: name, value: page) in pages.entries) {
+      testWidgets('$name page lays out at ${size.width} px', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final repo = _FakeRepo();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _overrides(repo),
+            child: MaterialApp(home: page),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('budget page shows spend against the budget', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(_FakeRepo()),
+        child: const MaterialApp(home: BudgetPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('L3,000.00 / L2,500.00'), findsOneWidget);
+    expect(find.text('Te pasaste por'), findsOneWidget);
+    expect(find.textContaining('1 gasto sin categoría'), findsOneWidget);
+    expect(find.text('Netflix'), findsOneWidget);
+
+    // Tapping a category lists its movements; the limit has its own button.
+    await tester.tap(find.byKey(const Key('budget.category.Comida')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('budget.categoryMovements')), findsOneWidget);
+    expect(find.textContaining('gasto'), findsWidgets);
+    expect(find.text('Editar tope'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('budget.limit.Comida')), findsOneWidget);
+  });
+
+  testWidgets('goals page claims challenges and goal milestones', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _FakeRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(repo),
+        child: const MaterialApp(home: GoalsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.claims, containsAll(['no_card_week', 'save_10', 'goal:g']));
+    expect(find.text('4 días'), findsOneWidget);
+    expect(find.text('Fondo de emergencia'), findsOneWidget);
+    // L8,000 of L30,000 in all savings accounts.
+    expect(find.textContaining('L8,000.00 de L30,000.00'), findsOneWidget);
+  });
+
+  testWidgets('month close sums last month and earned XP', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(_FakeRepo()),
+        child: const MaterialApp(home: MonthClosePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('L21,000.00'), findsOneWidget);
+    expect(find.text('+180'), findsOneWidget);
+    expect(find.textContaining('84 %'), findsWidgets);
+  });
+}

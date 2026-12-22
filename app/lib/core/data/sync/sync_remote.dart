@@ -16,6 +16,13 @@ abstract interface class SyncRemote {
     required int limit,
   });
 
+  /// All columns of [table]'s rows with `updated_at > since`, oldest first.
+  Future<List<Map<String, dynamic>>> rowsChangedSince(
+    String table,
+    String? since, {
+    required int limit,
+  });
+
   /// The signed-in user's `user_stats` row, if any.
   Future<Map<String, dynamic>?> userStats();
 }

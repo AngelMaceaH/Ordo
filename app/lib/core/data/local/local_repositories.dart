@@ -3,6 +3,7 @@ import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/local/row_mappers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
@@ -28,6 +29,19 @@ final class LocalTransactionRepository implements TransactionRepository {
       ..orderBy([(r) => OrderingTerm.desc(r.occurredAt)])
       ..limit(limit);
     return query.watch().map(_toDomain);
+  }
+
+  @override
+  Stream<List<DateTime>> watchActiveMonths() {
+    final query = _db.selectOnly(_t)
+      ..addColumns([_t.occurredAt])
+      ..where(
+        _t.deletedAt.isNull() &
+            _t.status.equals(Wire.status(TransactionStatus.confirmed)),
+      );
+    return query.watch().map(
+      (rows) => monthsWithData(rows.map((r) => r.read(_t.occurredAt)!)),
+    );
   }
 
   @override
@@ -67,6 +81,11 @@ final class LocalTransactionRepository implements TransactionRepository {
             id: tx.id,
             userId: tx.userId,
             accountId: Value(tx.accountId),
+            toAccountId: Value(tx.toAccountId),
+            loan: Value(tx.loan?.name),
+            counterparty: Value(tx.counterparty),
+            installments: Value(tx.installments),
+            loanDueOn: Value(_day(tx.loanDueOn)),
             categoryId: Value(tx.categoryId),
             direction: tx.direction.name,
             amountMinor: tx.amount.minorUnits,
@@ -154,3 +173,10 @@ final class LocalUserStatsRepository implements UserStatsRepository {
               ),
       );
 }
+
+/// A calendar day as "YYYY-MM-DD", the wire form of a Postgres `date`.
+String? _day(DateTime? d) => d == null
+    ? null
+    : '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';

@@ -1,6 +1,6 @@
 import { fold } from "../text.ts";
 import type { EmailParser, ParseContext, ParseResult } from "../types.ts";
-import { amountOf, localDate } from "./util.ts";
+import { amountOf, dmyDate, last4, localDate } from "./util.ts";
 
 const CUR = String.raw`US\$|USD|HNL|Lps?\.?|L\.?|\$`;
 const NUM = String.raw`\d[\d.,]*`;
@@ -25,7 +25,7 @@ export const bacParser: EmailParser = {
     // The plain-text part marks bold labels with asterisks: "*Comercio*".
     const flat = ctx.body.replace(/\*/g, "").replace(/\n/g, " ").replace(/ {2,}/g, " ");
     const m = TEXT.exec(flat) ?? ROW.exec(flat) ?? BLOCKS.exec(flat);
-    if (!m) return null;
+    if (!m) return accountMovement(flat, ctx);
 
     if (/rechazad|declinad|denegad|no aprobad/.test(fold(flat))) {
       return { skip: "transacción no aprobada" };
@@ -46,3 +46,31 @@ export const bacParser: EmailParser = {
     };
   },
 };
+
+// "Notificación Movimiento Monetario" (alerta@baccredomatic.com): a movement
+// on the bank account itself, named by the account number, not the card.
+const MOVEMENT = new RegExp(
+  String.raw`transacci[oó]n en su cuenta en (LPS|USD|HNL)\S*\s*,?\s*n[uú]mero\s+([*\d]+)\s*,\s*` +
+    String.raw`por un monto de (${NUM})`,
+  "i",
+);
+const WHEN = /fecha\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+a las\s+(\d{1,2}:\d{2}(?::\d{2})?)/i;
+
+function accountMovement(flat: string, ctx: ParseContext): ParseResult {
+  const m = MOVEMENT.exec(flat);
+  if (!m) return null;
+  const amount = amountOf(`${m[3]} ${m[1].toUpperCase() === "USD" ? "USD" : "HNL"}`);
+  if (!amount) return null;
+  const when = WHEN.exec(flat);
+  const occurredAt = when ? dmyDate(`${when[1]} ${when[2]}`, ctx.utcOffsetMinutes) : null;
+  const text = fold(flat);
+  const income = /monto (?:recibido|acreditado|depositado)|deposito|credito a su cuenta/.test(text);
+  return {
+    direction: income ? "income" : "expense",
+    amountMinor: amount.minor,
+    currency: amount.currency,
+    merchant: income ? "Transferencia recibida BAC" : "Transferencia enviada BAC",
+    occurredAt: occurredAt ?? ctx.receivedAt,
+    cardLast4: last4(m[2]),
+  };
+}

@@ -36,6 +36,45 @@ void main() {
     expect(totals[Currency.usd]!.expense, const Money(300, Currency.usd));
   });
 
+  test('summarize leaves out transfers between own accounts', () {
+    final totals = summarize([
+      tx(1000, Currency.hnl),
+      tx(7000, Currency.hnl, direction: TransactionDirection.transfer),
+    ])[Currency.hnl]!;
+    expect(totals.expense.minorUnits, 1000);
+    expect(totals.income.minorUnits, 0);
+  });
+
+  test('a purchase in installments counts by monthly shares', () {
+    final buy = Transaction(
+      id: 'p',
+      userId: 'u',
+      direction: TransactionDirection.expense,
+      amount: const Money(760001, Currency.hnl),
+      occurredAt: DateTime(2026, 12, 7, 12),
+      source: TransactionSource.email,
+      status: TransactionStatus.confirmed,
+      merchant: 'Clínica',
+      installments: 3,
+    );
+    final fee = tx(45600, Currency.hnl);
+    // December: only the commission.
+    expect(
+      summarize(
+        spreadInstallments([buy, fee], DateTime(2026, 12)),
+      )[Currency.hnl]!.expense.minorUnits,
+      45600,
+    );
+    final jan = spreadInstallments([buy, fee], DateTime(2027));
+    expect(jan.single.amount.minorUnits, 253335);
+    expect(jan.single.merchant, 'Clínica (cuota 1/3)');
+    expect(
+      spreadInstallments([buy], DateTime(2027, 3)).single.amount.minorUnits,
+      253333,
+    );
+    expect(spreadInstallments([buy], DateTime(2027, 4)), isEmpty);
+  });
+
   test('monthRange handles December', () {
     final r = monthRange(DateTime(2026, 12, 20));
     expect(r.from, DateTime(2026, 12));
@@ -60,5 +99,18 @@ void main() {
     final ids = List.generate(1000, (_) => uuidV4());
     expect(ids.every(re.hasMatch), isTrue);
     expect(ids.toSet(), hasLength(1000));
+  });
+
+  test('monthsWithData keeps distinct months, newest first', () {
+    expect(
+      monthsWithData([
+        DateTime(2026, 12, 20),
+        DateTime(2026, 11, 2),
+        DateTime(2026, 12, 5),
+        DateTime(2025, 12, 31),
+      ]),
+      [DateTime(2026, 12), DateTime(2026, 11), DateTime(2025, 12)],
+    );
+    expect(monthsWithData(const []), isEmpty);
   });
 }

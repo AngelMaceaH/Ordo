@@ -11,6 +11,11 @@ class LocalTransactions extends Table {
   TextColumn get id => text()();
   TextColumn get userId => text()();
   TextColumn get accountId => text().nullable()();
+  TextColumn get toAccountId => text().nullable()();
+  TextColumn get loan => text().nullable()();
+  TextColumn get counterparty => text().nullable()();
+  IntColumn get installments => integer().nullable()();
+  TextColumn get loanDueOn => text().nullable()();
   TextColumn get categoryId => text().nullable()();
   TextColumn get direction => text()();
   IntColumn get amountMinor => integer()();
@@ -51,7 +56,10 @@ class LocalAccounts extends Table {
   TextColumn get matchLast4 => text().withDefault(const Constant(''))();
   IntColumn get loanInstallmentMinor => integer().nullable()();
   IntColumn get paymentDay => integer().nullable()();
+  IntColumn get statementDay => integer().nullable()();
   TextColumn get payFromAccountId => text().nullable()();
+  IntColumn get balanceMinor => integer().nullable()();
+  DateTimeColumn get balanceAt => dateTime().nullable()();
   DateTimeColumn get archivedAt => dateTime().nullable()();
 
   @override
@@ -79,8 +87,30 @@ class SyncCursors extends Table {
   Set<Column<Object>> get primaryKey => {entity};
 }
 
+/// Server rows of small user-edited tables (categories, budgets, recurring
+/// payments, savings goals), kept as JSON. They are edited online and only
+/// pulled here, so the app can show them offline.
+@DataClassName('DocRow')
+class LocalDocs extends Table {
+  /// Server table name, e.g. `budgets`.
+  TextColumn get kind => text()();
+  TextColumn get id => text()();
+
+  /// The row as JSON, with the server's column names.
+  TextColumn get data => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {kind, id};
+}
+
 @DriftDatabase(
-  tables: [LocalTransactions, LocalAccounts, LocalUserStats, SyncCursors],
+  tables: [
+    LocalTransactions,
+    LocalAccounts,
+    LocalUserStats,
+    SyncCursors,
+    LocalDocs,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -97,7 +127,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -119,7 +149,7 @@ class AppDatabase extends _$AppDatabase {
       );
     },
     onUpgrade: (m, from, to) async {
-      if (from < 2) {
+      if (from < 3) {
         // Accounts are a pull-only server mirror: rebuild with the new
         // columns and pull them again from scratch.
         await m.deleteTable(localAccounts.actualTableName);
@@ -127,6 +157,23 @@ class AppDatabase extends _$AppDatabase {
         await (delete(
           syncCursors,
         )..where((c) => c.entity.equals('accounts'))).go();
+      }
+      if (from < 4) {
+        await m.addColumn(localTransactions, localTransactions.toAccountId);
+      }
+      if (from < 5) {
+        await m.addColumn(localTransactions, localTransactions.loan);
+        await m.addColumn(localTransactions, localTransactions.counterparty);
+      }
+      if (from < 6) {
+        await m.addColumn(localTransactions, localTransactions.installments);
+      }
+      if (from < 7) {
+        await m.addColumn(localTransactions, localTransactions.loanDueOn);
+      }
+      if (from < 8) {
+        await m.addColumn(localAccounts, localAccounts.statementDay);
+        await m.createTable(localDocs);
       }
     },
   );

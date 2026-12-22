@@ -35,4 +35,16 @@ void main() {
     expect(Currency.fromCode('hnl'), Currency.hnl);
     expect(() => Currency.fromCode('XXX'), throwsArgumentError);
   });
+
+  test('toDecimalString round-trips through parse', () {
+    for (final m in const [
+      Money(500000, Currency.hnl),
+      Money(10605, Currency.hnl),
+      Money(7, Currency.usd),
+      Money(0, Currency.hnl),
+    ]) {
+      expect(Money.parse(m.toDecimalString(), m.currency), m);
+    }
+    expect(const Money(10605, Currency.hnl).toDecimalString(), '106.05');
+  });
 }

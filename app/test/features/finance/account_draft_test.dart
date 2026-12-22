@@ -60,7 +60,9 @@ void main() {
       'match_last4': ['1234'],
       'loan_installment_minor': 250000,
       'payment_day': 20,
+      'statement_day': null,
       'pay_from_account_id': 'a1',
+      'balance_minor': null,
     });
   });
 
@@ -97,5 +99,25 @@ void main() {
       'Efectivo y otras',
     ]);
     expect(groups[1].$2.map((x) => x.id), ['f1', 'f2']);
+  });
+
+  test('balance must be in the account currency and is sent signed', () {
+    const debt = AccountDraft(
+      name: 'Crédito',
+      kind: AccountKind.credit,
+      currency: Currency.hnl,
+      balance: Money(-120000, Currency.hnl),
+    );
+    expect(debt.validate(), isNull);
+    expect(debt.toRow()['balance_minor'], -120000);
+    expect(
+      const AccountDraft(
+        name: 'X',
+        kind: AccountKind.debit,
+        currency: Currency.hnl,
+        balance: Money(1, Currency.usd),
+      ).validate(),
+      isNotNull,
+    );
   });
 }

@@ -104,3 +104,45 @@ Tarjeta Presente
 Aprobada
 Para consultas o dudas sobre esta transacción, escríbenos a WhatsApp`,
 };
+
+// Real security notices (personal data changed): they carry no movement.
+export const FICOHSA_LOGIN = {
+  from: "interbanca@ficohsa.com",
+  subject: "Advertencia de inicio de sesión",
+  html: `<p>Notificación de inicio de sesión</p>
+<p>Nombre:</p><p>CLIENTE</p><p>Apellido:</p><p>EJEMPLO</p>
+<p>Hora de inicio de sesión:</p><p>20/12/2026 19:44:27</p>
+<p>IP de último acceso:</p><p>192.0.2.10</p>
+<p>País:</p><p>Honduras</p>
+<p>Recuerde que Ficohsa no solicita datos personales ni credenciales de acceso a Interbanca por mensaje de texto, llamadas o WhatsApp.</p>
+<p>Nota: Este e-mail es generado de manera automática, por favor no responda a este mensaje.</p>`,
+};
+
+export const BANPAIS_PASSWORD = {
+  from: "bpenlinea@banpais.hn",
+  subject: "BP en Línea te informa: Cambio de Contraseña",
+  html: `<p>Estimado (a): CLIENTE EJEMPLO</p>
+<p>Te notificamos que tu Cambio de Contraseña fue relizado exitosamente. A continuación, te compartimos el detalle de la misma:</p>
+<p>Fecha y hora: 20/12/2026 20:05:38</p>
+<p>Recuerda que Banpaís nunca solicitará tus datos personales ni contraseñas por mensajes de texto, WhatsApp o llamadas.</p>`,
+};
+
+export const GMAIL_FORWARDING = {
+  from: "forwarding-noreply@google.com",
+  subject: "Confirmación de reenvío de Gmail: recibir correo de cliente@example.com",
+  html: `<p>cliente@example.com ha solicitado reenviar automáticamente el correo a tu dirección ordo.aapp+alias@gmail.com.</p>
+<p>Para permitir que cliente@example.com reenvíe automáticamente el correo a tu dirección, haz clic en el enlace que aparece más abajo para confirmar la solicitud.</p>`,
+};
+
+// Real "Notificación Movimiento Monetario" layout (personal data changed).
+export const BAC_ACCOUNT_MOVEMENT = {
+  from: "BAC Honduras <alerta@baccredomatic.com>",
+  subject: "Notificación Movimiento Monetario",
+  html: `<table><tr><td><h3>Hola CLIENTE EJEMPLO ,</h3></td></tr>
+<tr><td>Se ha realizado una transacción por</td><td>LPS 150.00</td></tr></table>
+<p>Estimado(a) CLIENTE EJEMPLO</p>
+<p>BAC Credomatic le informa que se ha realizado una transacción en su cuenta en LPS, número *****1111, por un monto de 150.00 LPS.</p>
+<table><tr><td>Fecha</td><td>21/12/2026 a las 8:11:27</td></tr>
+<tr><td>Monto enviado</td><td>150.00 LPS.</td></tr></table>
+<p>Por favor verifique su transacción en el histórico transaccional de nuestra Banca en Línea.</p>`,
+};

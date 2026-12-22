@@ -37,6 +37,11 @@ extension TransactionRowMapper on TransactionRow {
     source: Wire.parseSource(source),
     status: Wire.parseStatus(status),
     accountId: accountId,
+    toAccountId: toAccountId,
+    loan: loan == null ? null : LoanRole.values.byName(loan!),
+    counterparty: counterparty,
+    installments: installments,
+    loanDueOn: loanDueOn == null ? null : DateTime.parse(loanDueOn!),
     categoryId: categoryId,
     merchant: merchant,
     note: note,
@@ -56,6 +61,11 @@ extension AccountRowMapper on AccountRow {
         ? null
         : Money(loanInstallmentMinor!, Currency.fromCode(currency)),
     paymentDay: paymentDay,
+    statementDay: statementDay,
     payFromAccountId: payFromAccountId,
+    balance: balanceMinor == null
+        ? null
+        : Money(balanceMinor!, Currency.fromCode(currency)),
+    balanceAt: balanceAt?.toLocal(),
   );
 }

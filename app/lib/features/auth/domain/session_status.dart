@@ -5,8 +5,16 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String onboarding = '/onboarding';
   static const String home = '/';
-  static const String capture = '/capture';
   static const String accounts = '/accounts';
+  static const String movements = '/movements';
+  static const String loans = '/loans';
+  static const String budget = '/budget';
+  static const String goals = '/goals';
+  static const String monthClose = '/month-close';
+  static const String settings = '/settings';
+
+  /// Old address of the capture page, now a section of [settings].
+  static const String capture = '/capture';
 }
 
 /// Decides where the router should send the user for a given session state.

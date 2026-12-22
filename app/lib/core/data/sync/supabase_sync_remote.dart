@@ -7,13 +7,17 @@ final class SupabaseSyncRemote implements SyncRemote {
   final SupabaseClient _client;
 
   static const _txColumns =
-      'id, user_id, account_id, category_id, direction, amount_minor, '
-      'currency, merchant, note, occurred_at, source, status, external_ref, '
-      'deleted_at, updated_at';
+      'id, user_id, account_id, to_account_id, category_id, direction, '
+      'amount_minor, currency, merchant, note, occurred_at, source, status, '
+      'external_ref, loan, counterparty, installments, loan_due_on, '
+      'deleted_at, '
+      'updated_at';
 
   static const _accountColumns =
       'id, user_id, name, kind, currency, institution, match_last4, '
-      'loan_installment_minor, payment_day, pay_from_account_id, archived_at, '
+      'loan_installment_minor, payment_day, statement_day, '
+      'pay_from_account_id, '
+      'balance_minor, balance_at, archived_at, '
       'updated_at';
 
   @override
@@ -42,6 +46,13 @@ final class SupabaseSyncRemote implements SyncRemote {
     String? since, {
     required int limit,
   }) => _changedSince('accounts', _accountColumns, since, limit);
+
+  @override
+  Future<List<Map<String, dynamic>>> rowsChangedSince(
+    String table,
+    String? since, {
+    required int limit,
+  }) => _changedSince(table, '*', since, limit);
 
   @override
   Future<Map<String, dynamic>?> userStats() => _client

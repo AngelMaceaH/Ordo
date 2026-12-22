@@ -1,14 +1,20 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ordo/app/shell.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/auth/presentation/splash_page.dart';
-import 'package:ordo/features/capture/presentation/capture_page.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
+import 'package:ordo/features/finance/presentation/loans_page.dart';
+import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
+import 'package:ordo/features/planning/presentation/budget_page.dart';
+import 'package:ordo/features/planning/presentation/goals_page.dart';
+import 'package:ordo/features/planning/presentation/month_close_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
+import 'package:ordo/features/settings/presentation/settings_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final status = ValueNotifier<SessionStatus>(ref.read(sessionStatusProvider));
@@ -25,11 +31,47 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingPage(),
       ),
-      GoRoute(path: AppRoutes.home, builder: (_, _) => const HomePage()),
-      GoRoute(path: AppRoutes.capture, builder: (_, _) => const CapturePage()),
-      GoRoute(
-        path: AppRoutes.accounts,
-        builder: (_, _) => const AccountsPage(),
+      ShellRoute(
+        builder: (_, state, child) =>
+            AppShell(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            pageBuilder: (_, state) => _fade(state, const HomePage()),
+          ),
+          GoRoute(
+            path: AppRoutes.accounts,
+            pageBuilder: (_, state) => _fade(state, const AccountsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.movements,
+            pageBuilder: (_, state) => _fade(state, const MovementsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.loans,
+            pageBuilder: (_, state) => _fade(state, const LoansPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.budget,
+            pageBuilder: (_, state) => _fade(state, const BudgetPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.goals,
+            pageBuilder: (_, state) => _fade(state, const GoalsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.monthClose,
+            pageBuilder: (_, state) => _fade(state, const MonthClosePage()),
+          ),
+          GoRoute(
+            path: AppRoutes.settings,
+            pageBuilder: (_, state) => _fade(state, const SettingsPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.capture,
+            redirect: (_, _) => AppRoutes.settings,
+          ),
+        ],
       ),
     ],
   );
@@ -39,3 +81,25 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+/// Tabs cross-fade with a slight zoom instead of sliding like pushed pages.
+Page<void> _fade(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 380),
+      reverseTransitionDuration: const Duration(milliseconds: 200),
+      child: child,
+      transitionsBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );

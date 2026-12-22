@@ -6,6 +6,10 @@ abstract interface class TransactionRepository {
   /// Most recent confirmed, non-deleted transactions, newest first.
   Stream<List<Transaction>> watchRecent({int limit = 50});
 
+  /// Months (local time, day 1) that have at least one confirmed,
+  /// non-deleted transaction, newest first.
+  Stream<List<DateTime>> watchActiveMonths();
+
   /// Auto-captured transactions awaiting the user's confirmation.
   Stream<List<Transaction>> watchPendingReview();
 

@@ -17,7 +17,9 @@ final class AccountDraft {
     this.matchLast4 = const [],
     this.loanInstallment,
     this.paymentDay,
+    this.statementDay,
     this.payFromAccountId,
+    this.balance,
   });
 
   final String name;
@@ -27,7 +29,11 @@ final class AccountDraft {
   final List<String> matchLast4;
   final Money? loanInstallment;
   final int? paymentDay;
+  final int? statementDay;
   final String? payFromAccountId;
+
+  /// Current balance, signed (debts negative); null leaves it unset.
+  final Money? balance;
 
   static final RegExp _last4 = RegExp(r'^\d{4}$');
 
@@ -61,11 +67,27 @@ final class AccountDraft {
         return 'El día de pago debe estar entre 1 y 31';
       }
     }
+    for (final d in [
+      if (kind == AccountKind.credit) paymentDay,
+      statementDay,
+    ]) {
+      if (d != null && (d < 1 || d > 31)) {
+        return 'Los días deben estar entre 1 y 31';
+      }
+    }
+    final b = balance;
+    if (b != null) {
+      if (b.currency != currency) {
+        return 'El saldo debe estar en la moneda de la cuenta';
+      }
+      if (b.minorUnits.abs() > 100000000000) return 'Saldo demasiado grande';
+    }
     return null;
   }
 
   Map<String, Object?> toRow() {
     final isLoan = kind == AccountKind.loan;
+    final isCard = kind == AccountKind.credit;
     final inst = institution?.trim();
     return {
       'name': name.trim(),
@@ -74,8 +96,11 @@ final class AccountDraft {
       'institution': (inst == null || inst.isEmpty) ? null : inst,
       'match_last4': matchLast4,
       'loan_installment_minor': isLoan ? loanInstallment?.minorUnits : null,
-      'payment_day': isLoan ? paymentDay : null,
+      'payment_day': isLoan || isCard ? paymentDay : null,
+      'statement_day': isCard ? statementDay : null,
       'pay_from_account_id': isLoan ? payFromAccountId : null,
+      // The server stamps balance_at when this changes.
+      'balance_minor': balance?.minorUnits,
     };
   }
 }

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/motion.dart';
+import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/credentials_validator.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
@@ -63,90 +67,122 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '¡Bienvenido a Ordo!',
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Primera misión: cuéntanos lo básico. Te toma 30 segundos.',
-                  ),
-                  const SizedBox(height: 32),
-                  TextFormField(
-                    key: const Key('onboarding.name'),
-                    controller: _name,
-                    decoration: const InputDecoration(
-                      labelText: '¿Cómo te llamamos?',
-                    ),
-                    textCapitalization: TextCapitalization.words,
-                    validator: CredentialsValidator.displayName,
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Moneda principal', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  SegmentedButton<Currency>(
-                    segments: [
-                      for (final c in Currency.values)
-                        ButtonSegment(
-                          value: c,
-                          label: Text('${c.code} (${c.symbol})'),
-                        ),
-                    ],
-                    selected: {_currency},
-                    onSelectionChanged: (s) =>
-                        setState(() => _currency = s.single),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Tu primera cuenta', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    key: const Key('onboarding.account'),
-                    controller: _account,
-                    decoration: const InputDecoration(labelText: 'Nombre'),
-                    validator: CredentialsValidator.accountName,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: FadeSlideIn(
+              child: GlassCard(
+                padding: const EdgeInsets.all(28),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final k in const [
-                        AccountKind.cash,
-                        AccountKind.debit,
-                        AccountKind.credit,
-                        AccountKind.savings,
-                      ])
-                        ChoiceChip(
-                          label: Text(accountKindLabel(k)),
-                          selected: _kind == k,
-                          onSelected: (_) => setState(() => _kind = k),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: OrdoMark(size: 48, animate: true),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        '¡Bienvenido a Ordo!',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          GlassPill(
+                            icon: Icons.flag_outlined,
+                            color: OrdoColors.mint,
+                            child: const Text('Misión 1'),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Cuéntanos lo básico. Te toma 30 segundos.',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 32),
+                      TextFormField(
+                        key: const Key('onboarding.name'),
+                        controller: _name,
+                        decoration: const InputDecoration(
+                          labelText: '¿Cómo te llamamos?',
                         ),
+                        textCapitalization: TextCapitalization.words,
+                        validator: CredentialsValidator.displayName,
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Moneda principal',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<Currency>(
+                        segments: [
+                          for (final c in Currency.values)
+                            ButtonSegment(
+                              value: c,
+                              label: Text('${c.code} (${c.symbol})'),
+                            ),
+                        ],
+                        selected: {_currency},
+                        onSelectionChanged: (s) =>
+                            setState(() => _currency = s.single),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Tu primera cuenta',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        key: const Key('onboarding.account'),
+                        controller: _account,
+                        decoration: const InputDecoration(labelText: 'Nombre'),
+                        validator: CredentialsValidator.accountName,
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final k in const [
+                            AccountKind.cash,
+                            AccountKind.debit,
+                            AccountKind.credit,
+                            AccountKind.savings,
+                          ])
+                            ChoiceChip(
+                              label: Text(accountKindLabel(k)),
+                              selected: _kind == k,
+                              onSelected: (_) => setState(() => _kind = k),
+                            ),
+                        ],
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      ],
+                      const SizedBox(height: 32),
+                      FilledButton(
+                        key: const Key('onboarding.submit'),
+                        onPressed: _busy ? null : _submit,
+                        child: _busy
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Empezar'),
+                      ),
                     ],
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  FilledButton(
-                    key: const Key('onboarding.submit'),
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Empezar'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

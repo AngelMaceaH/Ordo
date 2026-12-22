@@ -37,11 +37,13 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   late final TextEditingController _last4;
   late final TextEditingController _installment;
   late final TextEditingController _day;
+  late final TextEditingController _balance;
   late String _institution;
   late AccountKind _kind;
   late Currency _currency;
   String? _payFrom;
   int? _paymentDay;
+  int? _statementDay;
   bool _saving = false;
   String? _error;
 
@@ -67,7 +69,18 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       },
     );
     _paymentDay = a?.paymentDay;
+    _statementDay = a?.statementDay;
     _day = TextEditingController(text: _dayLabel(_paymentDay));
+    // Pre-fill with today's balance (debts as a positive amount owed).
+    final current = a == null ? null : ref.read(accountBalancesProvider)[a.id];
+    _balance = TextEditingController(
+      text: current == null
+          ? ''
+          : Money(
+              a!.isDebt ? -current.minorUnits : current.minorUnits,
+              current.currency,
+            ).toDecimalString(),
+    );
     _kind = a?.kind ?? AccountKind.debit;
     _currency = a?.currency ?? Currency.hnl;
     _payFrom = a?.payFromAccountId;
@@ -80,10 +93,28 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     _last4.dispose();
     _installment.dispose();
     _day.dispose();
+    _balance.dispose();
     super.dispose();
   }
 
   bool get _isLoan => _kind == AccountKind.loan;
+
+  bool get _isDebt => _kind == AccountKind.credit || _isLoan;
+
+  /// The typed balance, signed for storage (debts negative). Null when the
+  /// field is empty; throws [FormatException] when it is not a valid amount.
+  Money? _parseBalance(String text) {
+    final t = text.trim().replaceAll(',', '');
+    if (t.isEmpty) return null;
+    final m = Money.parse(t, _currency);
+    if (m.minorUnits.abs() > 100000000000) {
+      throw const FormatException('too large');
+    }
+    if (_isDebt && m.minorUnits < 0) {
+      throw const FormatException('debt must be positive');
+    }
+    return _isDebt ? Money(-m.minorUnits, _currency) : m;
+  }
 
   static String _dayLabel(int? day) => day == null ? '' : 'El $day de cada mes';
 
@@ -124,8 +155,10 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       loanInstallment: _isLoan
           ? parseAmount(_installment.text, _currency)
           : null,
-      paymentDay: _isLoan ? _paymentDay : null,
+      paymentDay: _isLoan || _kind == AccountKind.credit ? _paymentDay : null,
+      statementDay: _kind == AccountKind.credit ? _statementDay : null,
       payFromAccountId: _isLoan ? _payFrom : null,
+      balance: _parseBalance(_balance.text),
     );
     setState(() {
       _saving = true;
@@ -290,6 +323,66 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                     ? 'Grupos de 4 números, separados por coma'
                     : null,
               ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const Key('account.balance'),
+                controller: _balance,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: switch (_kind) {
+                    AccountKind.loan => 'Lo que debes hoy (opcional)',
+                    AccountKind.credit => 'Deuda actual (opcional)',
+                    _ => 'Saldo actual (opcional)',
+                  },
+                  prefixText: '${_currency.symbol} ',
+                  helperText: _isLoan
+                      ? 'Cada cuota confirmada lo irá bajando.'
+                      : 'Lo que muestra hoy tu banco. Desde ahora se le '
+                            'suman tus movimientos.',
+                  helperMaxLines: 2,
+                ),
+                validator: (v) {
+                  try {
+                    _parseBalance(v ?? '');
+                    return null;
+                  } on FormatException {
+                    return 'Monto no válido';
+                  }
+                },
+              ),
+              if (_kind == AccountKind.credit) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _DayField(
+                        key: const Key('account.statementDay'),
+                        label: 'Día de corte',
+                        value: _statementDay,
+                        onChanged: (d) => setState(() => _statementDay = d),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _DayField(
+                        key: const Key('account.cardPayDay'),
+                        label: 'Fecha límite de pago',
+                        value: _paymentDay,
+                        onChanged: (d) => setState(() => _paymentDay = d),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Con estas fechas Hoy te avisa cuándo pagar la tarjeta y '
+                  'cuánto llevas gastado desde el corte.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
               if (_isLoan) ...[
                 const SizedBox(height: 12),
                 TextFormField(
@@ -362,4 +455,31 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       ),
     );
   }
+}
+
+/// A day of the month, 1 to 31, or none.
+class _DayField extends StatelessWidget {
+  const _DayField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<int?>(
+    initialValue: value,
+    decoration: InputDecoration(labelText: label),
+    menuMaxHeight: 320,
+    items: [
+      const DropdownMenuItem(child: Text('Sin definir')),
+      for (var d = 1; d <= 31; d++)
+        DropdownMenuItem(value: d, child: Text('El $d')),
+    ],
+    onChanged: onChanged,
+  );
 }
