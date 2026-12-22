@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
+import 'package:ordo/app/ui/sheet.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/account_draft.dart';
@@ -11,10 +14,8 @@ import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart'
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 
 Future<void> showAccountForm(BuildContext context, {Account? existing}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showOrdoSheet<void>(
+      context,
       builder: (_) => AccountFormSheet(existing: existing),
     );
 
@@ -243,6 +244,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 key: const Key('account.institution'),
                 initialValue: _institution,
                 decoration: const InputDecoration(labelText: 'Banco'),
@@ -291,7 +293,11 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                 children: [
                   for (final k in AccountKind.values)
                     ChoiceChip(
-                      avatar: Icon(accountKindIcon(k), size: 18),
+                      avatar: Icon(
+                        accountKindIcon(k),
+                        size: 18,
+                        color: _kind == k ? OrdoColors.onAccent : null,
+                      ),
                       label: Text(accountKindLabel(k)),
                       selected: _kind == k,
                       onSelected: (_) => setState(() => _kind = k),
@@ -299,13 +305,14 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              SegmentedButton<Currency>(
-                segments: const [
-                  ButtonSegment(value: Currency.hnl, label: Text('Lempiras')),
-                  ButtonSegment(value: Currency.usd, label: Text('Dólares')),
+              SegmentedTabs<Currency>(
+                maxWidth: double.infinity,
+                options: const [
+                  (Currency.hnl, 'Lempiras'),
+                  (Currency.usd, 'Dólares'),
                 ],
-                selected: {_currency},
-                onSelectionChanged: (s) => setState(() => _currency = s.single),
+                selected: _currency,
+                onSelected: (c) => setState(() => _currency = c),
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -415,6 +422,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
+                  isExpanded: true,
                   initialValue: payers.any((p) => p.id == _payFrom)
                       ? _payFrom
                       : null,
@@ -472,6 +480,7 @@ class _DayField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DropdownButtonFormField<int?>(
+    isExpanded: true,
     initialValue: value,
     decoration: InputDecoration(labelText: label),
     menuMaxHeight: 320,

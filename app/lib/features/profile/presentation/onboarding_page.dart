@@ -4,6 +4,7 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/credentials_validator.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
@@ -118,17 +119,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                         style: theme.textTheme.titleSmall,
                       ),
                       const SizedBox(height: 8),
-                      SegmentedButton<Currency>(
-                        segments: [
+                      SegmentedTabs<Currency>(
+                        maxWidth: double.infinity,
+                        options: [
                           for (final c in Currency.values)
-                            ButtonSegment(
-                              value: c,
-                              label: Text('${c.code} (${c.symbol})'),
-                            ),
+                            (c, '${c.code} (${c.symbol})'),
                         ],
-                        selected: {_currency},
-                        onSelectionChanged: (s) =>
-                            setState(() => _currency = s.single),
+                        selected: _currency,
+                        onSelected: (c) => setState(() => _currency = c),
                       ),
                       const SizedBox(height: 24),
                       Text(

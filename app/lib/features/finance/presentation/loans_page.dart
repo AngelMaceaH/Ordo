@@ -7,14 +7,17 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
+import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/uuid.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/movement_filter.dart';
 import 'package:ordo/features/finance/domain/personal_loans.dart';
+import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
@@ -35,8 +38,9 @@ class LoansPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loans = ref.watch(personalLoansProvider);
     return ShellPage(
-      title: 'Préstamos',
-      subtitle: 'Quién te debe, cuánto te ha pagado y cuánto falta.',
+      title: 'Cuentas',
+      tabs: accountTabs,
+      current: AppRoutes.loans,
       action: PageAction(
         key: const Key('loans.add'),
         label: 'Agregar deuda',
@@ -45,27 +49,27 @@ class LoansPage extends ConsumerWidget {
       ),
       children: [
         loans.when(
-          loading: () => const GlassCard(
-            child: Center(child: CircularProgressIndicator()),
+          loading: SkeletonList.new,
+          error: (_, _) => StateView.error(
+            title: 'No se pudieron cargar los préstamos',
+            onRetry: () => ref.invalidate(personalLoansProvider),
           ),
-          error: (_, _) =>
-              const GlassCard(child: Text('No se pudieron cargar.')),
           data: (list) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Totals(loans: list),
-              const SizedBox(height: 16),
+              if (list.isNotEmpty) ...[
+                _Totals(loans: list),
+                const SizedBox(height: 16),
+              ],
               if (list.isEmpty)
-                GlassCard(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Text(
-                      'Nadie te debe por ahora.\nUsa "Agregar deuda" para '
-                      'anotar lo que te deben, o marca un gasto como préstamo.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
+                StateView.empty(
+                  icon: Icons.handshake_outlined,
+                  title: 'Nadie te debe por ahora',
+                  detail:
+                      'Anota una deuda, o marca un gasto como préstamo al '
+                      'registrarlo.',
+                  actionLabel: 'Agregar deuda',
+                  onAction: () => unawaited(_addDebt(context)),
                 )
               else
                 ResponsiveColumns(
@@ -107,23 +111,17 @@ class _Totals extends StatelessWidget {
         Money(minor, currency).format(locale: _moneyLocale);
     final tiles = [
       StatTile(
-        icon: Icons.handshake_outlined,
-        color: OrdoColors.mint,
         label: 'Te deben',
         value: money(pending),
         valueColor: OrdoColors.mint,
         caption: owing == 1 ? '1 persona' : '$owing personas',
       ),
       StatTile(
-        icon: Icons.north_east,
-        color: OrdoColors.indigoLight,
         label: 'Has prestado',
         value: money(lent),
         caption: 'en total',
       ),
       StatTile(
-        icon: Icons.south_west,
-        color: OrdoColors.income,
         label: 'Te han devuelto',
         value: money(repaid),
         caption: lent == 0
@@ -154,13 +152,11 @@ class _PersonCard extends ConsumerWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: loan.isSettled
-                    ? OrdoColors.glass
-                    : OrdoColors.indigo,
+                backgroundColor: OrdoColors.glass,
                 child: Text(
                   loan.person.characters.first.toUpperCase(),
                   style: sora(16, FontWeight.w700).copyWith(
-                    color: loan.isSettled ? OrdoColors.text : Colors.white,
+                    color: OrdoColors.accent,
                   ),
                 ),
               ),
@@ -189,10 +185,10 @@ class _PersonCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           ClipRRect(
-            borderRadius: BorderRadius.circular(99),
+            borderRadius: BorderRadius.circular(OrdoRadius.full),
             child: LinearProgressIndicator(
               value: back.toDouble(),
-              minHeight: 8,
+              minHeight: 6,
               backgroundColor: OrdoColors.glass,
               color: OrdoColors.mint,
             ),
@@ -207,71 +203,7 @@ class _PersonCard extends ConsumerWidget {
           const SizedBox(height: 8),
           for (final t in loan.movements) _HistoryRow(tx: t),
           const SizedBox(height: 8),
-          if (MediaQuery.sizeOf(context).width < 600)
-            _PhoneActions(loan: loan)
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (!loan.isSettled)
-                  FilledButton.icon(
-                    key: Key('loans.repay.${loan.person}'),
-                    onPressed: () => unawaited(
-                      showAddTransactionSheet(
-                        context,
-                        loan: LoanRole.repaid,
-                        loanWith: loan.person,
-                      ),
-                    ),
-                    icon: const Icon(Icons.south_west, size: 18),
-                    label: const Text('Registrar pago'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () => unawaited(
-                    showAddTransactionSheet(
-                      context,
-                      loan: LoanRole.lent,
-                      loanWith: loan.person,
-                    ),
-                  ),
-                  icon: const Icon(Icons.north_east, size: 18),
-                  label: const Text('Prestar más'),
-                ),
-                TextButton.icon(
-                  key: Key('loans.link.${loan.person}'),
-                  onPressed: () => unawaited(
-                    _linkMovement(context, loan.person, LoanRole.repaid),
-                  ),
-                  icon: const Icon(Icons.link, size: 18),
-                  label: const Text('Vincular un ingreso'),
-                ),
-                TextButton.icon(
-                  onPressed: () => unawaited(
-                    _linkMovement(context, loan.person, LoanRole.lent),
-                  ),
-                  icon: const Icon(Icons.link, size: 18),
-                  label: const Text('Vincular un gasto'),
-                ),
-                if (!loan.isSettled)
-                  TextButton.icon(
-                    key: Key('loans.whatsapp.${loan.person}'),
-                    onPressed: () => unawaited(_remind(context, loan)),
-                    icon: const Icon(Icons.chat_outlined, size: 18),
-                    label: const Text('Recordar por WhatsApp'),
-                  ),
-                TextButton.icon(
-                  key: Key('loans.delete.${loan.person}'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: OrdoColors.expense,
-                  ),
-                  onPressed: () =>
-                      unawaited(_confirmDeleteLoan(context, ref, loan)),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Eliminar préstamo'),
-                ),
-              ],
-            ),
+          _Actions(loan: loan),
         ],
       ),
     );
@@ -288,7 +220,7 @@ class _HistoryRow extends ConsumerWidget {
     final lent = tx.loan == LoanRole.lent;
     final small = Theme.of(context).textTheme.bodySmall;
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(OrdoRadius.sm),
       onTap: () => unawaited(showAddTransactionSheet(context, edit: tx)),
       onLongPress: () => deleteTransactionWithUndo(context, ref, tx),
       child: Padding(
@@ -305,7 +237,7 @@ class _HistoryRow extends ConsumerWidget {
               child: Text(
                 '${DateFormat('d MMM y', 'es').format(tx.occurredAt)} · '
                 '${lent ? (tx.merchant ?? 'Préstamo') : 'Pago'}',
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: small,
               ),
@@ -345,8 +277,8 @@ class _HistoryRow extends ConsumerWidget {
 
 /// Loan actions on phones: the two common ones as buttons, the rest in a
 /// menu, instead of a column of six buttons.
-class _PhoneActions extends ConsumerWidget {
-  const _PhoneActions({required this.loan});
+class _Actions extends ConsumerWidget {
+  const _Actions({required this.loan});
 
   final PersonalLoan loan;
 
@@ -386,7 +318,7 @@ class _PhoneActions extends ConsumerWidget {
               key: Key('loans.repay.${loan.person}'),
               onPressed: () => add(LoanRole.repaid),
               icon: const Icon(Icons.south_west, size: 18),
-              label: const Text('Pago', maxLines: 1),
+              label: const FittedBox(child: Text('Pago')),
             ),
           ),
           const SizedBox(width: 8),
@@ -395,7 +327,7 @@ class _PhoneActions extends ConsumerWidget {
           child: OutlinedButton.icon(
             onPressed: () => add(LoanRole.lent),
             icon: const Icon(Icons.north_east, size: 18),
-            label: const Text('Prestar', maxLines: 1),
+            label: const FittedBox(child: Text('Prestar')),
           ),
         ),
         PopupMenuButton<int>(
@@ -406,6 +338,9 @@ class _PhoneActions extends ConsumerWidget {
           itemBuilder: (_) => [
             for (final (i, (label, icon, _)) in options.indexed)
               PopupMenuItem(
+                key: i == options.length - 1
+                    ? Key('loans.delete.${loan.person}')
+                    : null,
                 value: i,
                 child: Row(
                   children: [
@@ -417,11 +352,13 @@ class _PhoneActions extends ConsumerWidget {
                           : null,
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      label,
-                      style: i == options.length - 1
-                          ? TextStyle(color: OrdoColors.expense)
-                          : null,
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: i == options.length - 1
+                            ? TextStyle(color: OrdoColors.expense)
+                            : null,
+                      ),
                     ),
                   ],
                 ),
@@ -586,12 +523,16 @@ class _AddDebtDialogState extends ConsumerState<_AddDebtDialog> {
             key: const Key('loans.debt.name'),
             controller: _name,
             autofocus: true,
-            decoration: const InputDecoration(labelText: '¿Quién te debe?'),
+            decoration: const InputDecoration(
+              counterText: '',
+              labelText: '¿Quién te debe?',
+            ),
             textCapitalization: TextCapitalization.words,
             maxLength: 80,
             validator: (v) =>
                 (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
           ),
+          const SizedBox(height: 12),
           TextFormField(
             key: const Key('loans.debt.amount'),
             controller: _amount,

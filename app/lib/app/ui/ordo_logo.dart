@@ -16,21 +16,15 @@ class OrdoMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tile = BoxDecoration(
-      color: OrdoColors.indigo,
+      color: OrdoPalette.light.indigo,
       borderRadius: BorderRadius.circular(size * 0.24),
-      boxShadow: [
-        BoxShadow(
-          color: OrdoColors.indigo.withValues(alpha: 0.55),
-          blurRadius: size * 0.5,
-        ),
-      ],
     );
     Widget ring(double v, double dot) => CustomPaint(
       painter: RingPainter(
         value: v * _sweep,
         stroke: size * 0.13,
         color: Colors.white,
-        dotColor: OrdoColors.mint,
+        dotColor: OrdoPalette.dark.mint,
         dotScale: dot,
       ),
     );

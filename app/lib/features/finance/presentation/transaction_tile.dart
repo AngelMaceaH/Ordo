@@ -3,22 +3,41 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 const String _moneyLocale = 'es_419';
 
+/// Banks write merchants in capitals: "SUPERMERCADO LA COLONIA" reads better
+/// as "Supermercado La Colonia". Initials stay (KFC, UNO), and so do names
+/// with lowercase letters.
+String readableName(String name) {
+  if (name != name.toUpperCase()) return name;
+  return name
+      .split(' ')
+      .map(
+        (w) => name.length <= 3 || !w.contains(RegExp('[AEIOUÁÉÍÓÚÜY]'))
+            ? w
+            : w.characters.first + w.substring(1).toLowerCase(),
+      )
+      .join(' ');
+}
+
 /// Title of a movement: its merchant, or its kind when it has none.
-String transactionTitle(Transaction tx) =>
-    tx.merchant ??
-    switch (tx.direction) {
-      TransactionDirection.expense => 'Gasto',
-      TransactionDirection.income => 'Ingreso',
-      TransactionDirection.transfer => 'Transferencia entre tus cuentas',
-    };
+String transactionTitle(Transaction tx) => switch (tx.merchant) {
+  final m? => readableName(m),
+  null => switch (tx.direction) {
+    TransactionDirection.expense => 'Gasto',
+    TransactionDirection.income => 'Ingreso',
+    TransactionDirection.transfer => 'Transferencia entre tus cuentas',
+  },
+};
 
 /// "Préstamo a Ana" / "Te pagó Ana", or `null` if it is not a loan.
 String? loanLabel(Transaction tx) => switch (tx.loan) {
@@ -34,40 +53,54 @@ String? transactionAccounts(Transaction tx, Map<String, String> names) {
   return '${from ?? '?'} → ${names[tx.toAccountId] ?? 'elige destino'}';
 }
 
-/// Icon of a movement, colored by direction.
-class TransactionIcon extends StatelessWidget {
+/// Icon of a movement: its category, or its direction without one.
+class TransactionIcon extends ConsumerWidget {
   const TransactionIcon({required this.tx, super.key});
 
   final Transaction tx;
 
   @override
-  Widget build(BuildContext context) {
-    return switch (tx.direction) {
-      TransactionDirection.expense => const IconTile(
-        Icons.shopping_bag_outlined,
-      ),
-      TransactionDirection.income => IconTile(
-        Icons.savings_outlined,
-        color: OrdoColors.income,
-      ),
-      TransactionDirection.transfer => IconTile(
-        Icons.swap_horiz,
-        color: OrdoColors.mint,
-      ),
-    };
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (tx.isTransfer) {
+      return IconTile(Icons.swap_horiz, color: OrdoColors.textMuted);
+    }
+    if (tx.direction == TransactionDirection.income) {
+      return IconTile(Icons.south_west, color: OrdoColors.income);
+    }
+    final category = tx.categoryId == null
+        ? null
+        : (ref.watch(categoriesProvider).value ?? const <Category>[])
+              .where((c) => c.id == tx.categoryId)
+              .firstOrNull;
+    return IconTile(
+      category == null
+          ? Icons.shopping_bag_outlined
+          : categoryIcon(category.icon),
+    );
   }
 }
 
 /// Signed amount of a movement: expenses with a minus, incomes in mint,
 /// transfers unsigned.
 class TransactionAmount extends StatelessWidget {
-  const TransactionAmount({required this.tx, super.key});
+  const TransactionAmount({
+    required this.tx,
+    this.hidden = false,
+    super.key,
+  });
 
   final Transaction tx;
 
+  /// Shows dots instead of the figure.
+  final bool hidden;
+
   @override
   Widget build(BuildContext context) {
-    final amount = tx.amount.format(locale: _moneyLocale);
+    final amount = masked(
+      tx.amount.format(locale: _moneyLocale),
+      hidden: hidden,
+      symbol: tx.amount.currency.symbol,
+    );
     // Muted when it doesn't count as this month's spending or earning.
     final loan = tx.loan != null || tx.installments != null;
     final (text, color) = switch (tx.direction) {
@@ -83,7 +116,7 @@ class TransactionAmount extends StatelessWidget {
     };
     return Text(
       text,
-      style: sora(15, FontWeight.w700).copyWith(
+      style: sora(14, FontWeight.w600).copyWith(
         color: color,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
@@ -99,6 +132,7 @@ class TransactionText extends StatelessWidget {
     this.accountName,
     this.categoryName,
     this.dateFormat = 'd MMM · HH:mm',
+    this.relativeDate = false,
     super.key,
   });
 
@@ -107,6 +141,9 @@ class TransactionText extends StatelessWidget {
   final String? categoryName;
   final String dateFormat;
 
+  /// "Hoy" and "Ayer" for the last two days.
+  final bool relativeDate;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -114,13 +151,25 @@ class TransactionText extends StatelessWidget {
     final format = tx.occurredAt.year == DateTime.now().year
         ? dateFormat.replaceFirst(' y', '')
         : dateFormat;
-    final date = DateFormat(format, 'es').format(tx.occurredAt);
+    final now = DateTime.now();
+    final at = tx.occurredAt.toLocal();
+    final day = DateTime.utc(at.year, at.month, at.day);
+    final ago = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(day).inDays;
+    final date = relativeDate && ago == 0
+        ? 'Hoy'
+        : relativeDate && ago == 1
+        ? 'Ayer'
+        : DateFormat(format, 'es').format(tx.occurredAt);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           transactionTitle(tx),
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall,
         ),
@@ -132,7 +181,7 @@ class TransactionText extends StatelessWidget {
             ?categoryName,
             ?accountName,
           ].join(' · '),
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall,
         ),
@@ -168,12 +217,16 @@ class TransactionTile extends ConsumerWidget {
     required this.tx,
     this.accountName,
     this.dateFormat = 'd MMM · HH:mm',
+    this.hidden = false,
+    this.relativeDate = false,
     super.key,
   });
 
   final Transaction tx;
   final String? accountName;
   final String dateFormat;
+  final bool hidden;
+  final bool relativeDate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -185,17 +238,17 @@ class TransactionTile extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: OrdoColors.expense.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(OrdoRadius.sm),
         ),
         child: Icon(Icons.delete_outline, color: OrdoColors.expense),
       ),
       onDismissed: (_) => deleteTransactionWithUndo(context, ref, tx),
       child: InkWell(
         key: Key('home.tx.${tx.id}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(OrdoRadius.sm),
         onTap: () => showAddTransactionSheet(context, edit: tx),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(
             children: [
               TransactionIcon(tx: tx),
@@ -204,11 +257,12 @@ class TransactionTile extends ConsumerWidget {
                 child: TransactionText(
                   tx: tx,
                   accountName: accountName,
-                  dateFormat: dateFormat,
+                  dateFormat: relativeDate ? 'd MMM' : dateFormat,
+                  relativeDate: relativeDate,
                 ),
               ),
               const SizedBox(width: 10),
-              TransactionAmount(tx: tx),
+              TransactionAmount(tx: tx, hidden: hidden),
             ],
           ),
         ),

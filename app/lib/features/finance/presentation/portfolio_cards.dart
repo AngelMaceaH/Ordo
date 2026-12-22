@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/account_portfolio.dart';
 
@@ -78,7 +79,7 @@ class WhereYourMoneyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CardHeader('Dónde está tu dinero', icon: Icons.donut_large),
+          const CardHeader('Dónde está tu dinero'),
           const SizedBox(height: 16),
           if (rows.isEmpty)
             const Text('Agrega el saldo de tus cuentas para verlo aquí.')
@@ -168,7 +169,7 @@ class CompositionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CardHeader('Tienes vs. debes', icon: Icons.stacked_bar_chart),
+          const CardHeader('Tienes vs. debes'),
           const SizedBox(height: 16),
           bar('Tienes', p.assets, assets, OrdoColors.income),
           const SizedBox(height: 14),
@@ -251,13 +252,15 @@ class _StackedBar extends StatelessWidget {
     alignment: Alignment.centerLeft,
     child: TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: fraction.clamp(0, 1)),
-      duration: const Duration(milliseconds: 1100),
+      duration: motion(context, 700),
       curve: Curves.easeOutCubic,
       builder: (_, f, _) => FractionallySizedBox(
         widthFactor: f,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(7),
           child: Row(
+            // Boxes without content would have no height.
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (i, (v, color)) in segments.indexed) ...[
                 if (i > 0) const SizedBox(width: 2),
@@ -292,7 +295,7 @@ class _Donut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 1200),
+    duration: motion(context, 700),
     curve: Curves.easeOutCubic,
     builder: (_, t, child) => CustomPaint(
       painter: _DonutPainter(segments: segments, progress: t),

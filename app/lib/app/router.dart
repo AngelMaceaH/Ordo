@@ -7,12 +7,15 @@ import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/auth/presentation/splash_page.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
+import 'package:ordo/features/finance/presentation/analysis_page.dart';
 import 'package:ordo/features/finance/presentation/loans_page.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
+import 'package:ordo/features/home/presentation/pending_page.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/goals_page.dart';
 import 'package:ordo/features/planning/presentation/month_close_page.dart';
+import 'package:ordo/features/planning/presentation/recurring_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
 import 'package:ordo/features/settings/presentation/settings_page.dart';
 
@@ -40,6 +43,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _fade(state, const HomePage()),
           ),
           GoRoute(
+            path: AppRoutes.pending,
+            pageBuilder: (_, state) => _fade(state, const PendingPage()),
+          ),
+          GoRoute(
             path: AppRoutes.accounts,
             pageBuilder: (_, state) => _fade(state, const AccountsPage()),
           ),
@@ -48,12 +55,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _fade(state, const MovementsPage()),
           ),
           GoRoute(
+            path: AppRoutes.analysis,
+            pageBuilder: (_, state) => _fade(state, const AnalysisPage()),
+          ),
+          GoRoute(
             path: AppRoutes.loans,
             pageBuilder: (_, state) => _fade(state, const LoansPage()),
           ),
           GoRoute(
             path: AppRoutes.budget,
             pageBuilder: (_, state) => _fade(state, const BudgetPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.recurring,
+            pageBuilder: (_, state) => _fade(state, const RecurringPage()),
           ),
           GoRoute(
             path: AppRoutes.goals,
@@ -82,24 +97,15 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-/// Tabs cross-fade with a slight zoom instead of sliding like pushed pages.
+/// Pages cross-fade instead of sliding like pushed ones.
 Page<void> _fade(GoRouterState state, Widget child) =>
     CustomTransitionPage<void>(
       key: state.pageKey,
-      transitionDuration: const Duration(milliseconds: 380),
-      reverseTransitionDuration: const Duration(milliseconds: 200),
+      transitionDuration: const Duration(milliseconds: 200),
+      reverseTransitionDuration: const Duration(milliseconds: 150),
       child: child,
-      transitionsBuilder: (_, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
-            child: child,
-          ),
-        );
-      },
+      transitionsBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: child,
+      ),
     );

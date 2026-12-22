@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/motion.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
 
 /// Main action of a page: a button next to the title (smaller on phones,
 /// where the bottom bar's "+" already floats).
@@ -11,49 +12,56 @@ class PageAction {
     required this.icon,
     required this.onPressed,
     this.key,
+    this.onPhone = true,
   });
 
+  /// False when the bottom bar's "+" already does it.
+  final bool onPhone;
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final Key? key;
 }
 
-/// Layout of a signed-in screen: big title, optional subtitle and action,
-/// then [children] entering with a stagger.
+/// Layout of a signed-in screen: title, optional subtitle, action and the
+/// section's tabs, then [children] entering with a stagger.
 class ShellPage extends StatelessWidget {
   const ShellPage({
     required this.title,
     required this.children,
     this.subtitle,
     this.action,
+    this.tabs,
+    this.current,
     super.key,
   });
 
   final String title;
   final String? subtitle;
   final PageAction? action;
+
+  /// Views of the section, as (route, label), and which one this is.
+  final List<(String, String)>? tabs;
+  final String? current;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
-    final action = this.action;
+    final action = wide || (this.action?.onPhone ?? false) ? this.action : null;
     final header = Row(
       crossAxisAlignment: wide
-          ? CrossAxisAlignment.end
+          ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: wide
-                    ? theme.textTheme.displaySmall
-                    : theme.textTheme.headlineLarge,
+              Semantics(
+                header: true,
+                child: Text(title, style: theme.textTheme.headlineMedium),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 6),
@@ -78,8 +86,8 @@ class ShellPage extends StatelessWidget {
         ] else if (action != null) ...[
           const SizedBox(width: 12),
           Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: FilledButton.tonalIcon(
+            padding: EdgeInsets.zero,
+            child: FilledButton.icon(
               key: action.key,
               onPressed: action.onPressed,
               style: FilledButton.styleFrom(
@@ -97,14 +105,18 @@ class ShellPage extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            wide ? 28 : 16,
-            wide ? 28 : 12,
-            wide ? 28 : 16,
-            wide ? 32 : 120,
+            wide ? OrdoSpace.lg : 20,
+            wide ? OrdoSpace.lg : OrdoSpace.sm,
+            wide ? OrdoSpace.lg : 20,
+            OrdoSpace.lg,
           ),
           children: [
             FadeSlideIn(child: header),
-            const SizedBox(height: 24),
+            if (tabs != null) ...[
+              const SizedBox(height: OrdoSpace.sm),
+              SectionTabs(tabs: tabs!, current: current!),
+            ],
+            const SizedBox(height: OrdoSpace.md),
             for (final (i, c) in children.indexed)
               FadeSlideIn.nth(i + 1, child: c),
           ],
@@ -138,7 +150,10 @@ class ResponsiveColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, c) {
-      final n = (c.maxWidth / minWidth).floor().clamp(1, 3);
+      // Two cards fill the width instead of leaving a third column empty; one
+      // alone keeps the size of a column.
+      final most = items.length == 2 ? 2 : 3;
+      final n = (c.maxWidth / minWidth).floor().clamp(1, most);
       final columns = List.generate(n, (_) => <Widget>[]);
       final heights = List<double>.filled(n, 0);
       for (final (i, w) in items.indexed) {

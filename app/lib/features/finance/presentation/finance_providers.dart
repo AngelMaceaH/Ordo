@@ -154,20 +154,6 @@ final monthlySpendProvider = Provider<Money?>(
   ),
 );
 
-/// Confirmed movements of today, newest first.
-final todayTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
-  final now = DateTime.now();
-  final start = DateTime(now.year, now.month, now.day);
-  return ref
-      .watch(transactionRepositoryProvider)
-      .watchRange(from: start, to: DateTime(now.year, now.month, now.day + 1))
-      .map(
-        (txs) =>
-            txs.where((t) => t.status == TransactionStatus.confirmed).toList()
-              ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)),
-      );
-});
-
 /// Money the user has lent, per person, from every confirmed movement.
 final personalLoansProvider = StreamProvider<List<PersonalLoan>>(
   (ref) => ref

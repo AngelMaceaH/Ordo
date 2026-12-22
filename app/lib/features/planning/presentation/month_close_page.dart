@@ -100,51 +100,31 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
           ? 'Cerraste en positivo. El reto es llegar al 10 %.'
           : 'Gastaste más de lo que entró. Este mes lo volteamos.',
       children: [
-        LayoutBuilder(
-          builder: (_, c) {
-            final perRow = c.maxWidth >= 900 ? 4 : 2;
-            const gap = 16.0;
-            final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final t in [
-                  StatTile(
-                    icon: Icons.south_west,
-                    color: OrdoColors.income,
-                    label: 'Ingresos',
-                    value: _money(totals.income),
-                    caption: 'sin préstamos ni transferencias',
-                  ),
-                  StatTile(
-                    icon: Icons.north_east,
-                    color: OrdoColors.expense,
-                    label: 'Gastos',
-                    value: _money(totals.expense),
-                    caption: 'incluye cuotas del mes',
-                  ),
-                  StatTile(
-                    icon: Icons.savings_outlined,
-                    color: saved >= 0 ? OrdoColors.mint : OrdoColors.expense,
-                    label: 'Ahorro',
-                    value: _money(Money(saved, Currency.hnl)),
-                    caption: rate == null
-                        ? 'sin ingresos'
-                        : '$rate % de tus ingresos',
-                  ),
-                  StatTile(
-                    icon: Icons.bolt,
-                    color: OrdoColors.warning,
-                    label: 'XP ganado',
-                    value: xpTotal == null ? '—' : '+$xpTotal',
-                    caption: xpTotal == null ? 'Sin conexión' : 'en el mes',
-                  ),
-                ])
-                  SizedBox(width: w, child: t),
-              ],
-            );
-          },
+        KpiGrid(
+          tiles: [
+            StatTile(
+              label: 'Ingresos',
+              value: _money(totals.income),
+              caption: 'sin préstamos ni transferencias',
+            ),
+            StatTile(
+              label: 'Gastos',
+              value: _money(totals.expense),
+              caption: 'incluye cuotas del mes',
+            ),
+            StatTile(
+              label: 'Ahorro',
+              value: _money(Money(saved, Currency.hnl)),
+              caption: rate == null
+                  ? 'sin ingresos'
+                  : '$rate % de tus ingresos',
+            ),
+            StatTile(
+              label: 'XP ganado',
+              value: xpTotal == null ? '—' : '+$xpTotal',
+              caption: xpTotal == null ? 'Sin conexión' : 'en el mes',
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         ResponsiveColumns(
@@ -155,7 +135,6 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
                 children: [
                   const CardHeader(
                     'En qué se fue',
-                    icon: Icons.pie_chart_outline,
                   ),
                   const SizedBox(height: 8),
                   if (byCategory.isEmpty)
@@ -192,7 +171,6 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
                 children: [
                   const CardHeader(
                     'Retos del mes',
-                    icon: Icons.emoji_events_outlined,
                   ),
                   const SizedBox(height: 8),
                   for (final c in Challenge.values.where((c) => !c.weekly))
