@@ -229,10 +229,11 @@ class _Header extends ConsumerWidget {
       ),
       onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
     );
-    final ask = IconButton(
+    // Bigger screens have it in the side bar.
+    final chat = IconButton(
       key: const Key('home.advisor'),
-      tooltip: '¿Puedo comprarlo?',
-      icon: const Icon(Icons.shopping_bag_outlined),
+      tooltip: 'Chat',
+      icon: const Icon(Icons.chat_bubble_outline),
       onPressed: () => context.go(AppRoutes.advisor),
     );
     if (wide) {
@@ -259,7 +260,6 @@ class _Header extends ConsumerWidget {
               ],
             ),
           ),
-          ask,
           eye,
           const SizedBox(width: 12),
           FilledButton.icon(
@@ -296,7 +296,7 @@ class _Header extends ConsumerWidget {
           ),
         ),
         const SyncNotice(compact: true),
-        ask,
+        chat,
         eye,
       ],
     );

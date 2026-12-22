@@ -1,4 +1,4 @@
-// Explains whether a purchase is a good idea. Called by the app with the
+// Answers a question about the user's money. Called by the app with the
 // signed-in user's JWT, which is checked here:
 // POST { "question", "facts": [string], "history": [{ "question", "answer" }] }
 // -> { "advice": string } | 429 { "error": "daily limit" } | 503.

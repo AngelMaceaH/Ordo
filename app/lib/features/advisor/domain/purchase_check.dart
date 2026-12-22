@@ -4,6 +4,7 @@ import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
+import 'package:ordo/features/reports/domain/report_period.dart';
 
 /// Days ahead a purchase is checked against.
 const int advisorDays = 31;
@@ -50,6 +51,7 @@ final class MoneyOutlook {
     required this.goalsPerMonth,
     required this.budgets,
     required this.gaps,
+    this.monthly = const [],
   });
 
   final DateTime today;
@@ -71,7 +73,24 @@ final class MoneyOutlook {
   final List<BudgetLeft> budgets;
   final Set<DataGap> gaps;
 
+  /// Every payment and income that repeats each month, with its next date
+  /// (which may already be paid, and so not in [dues]).
+  final List<DueItem> monthly;
+
   Currency get currency => available.currency;
+
+  Money get fixedIncome => _sumMonthly(income: true);
+  Money get fixedPayments => _sumMonthly(income: false);
+
+  /// What is left of a usual month; negative when it does not cover itself.
+  Money get monthlyLeft => fixedIncome - fixedPayments - everydayPerMonth;
+
+  Money _sumMonthly({required bool income}) => Money(
+    monthly
+        .where((d) => d.income == income && d.amount.currency == currency)
+        .fold(0, (sum, d) => sum + d.amount.minorUnits),
+    currency,
+  );
 
   Money get committed => _sum(income: false);
   Money get expectedIncome => _sum(income: true);
@@ -108,6 +127,88 @@ final class MoneyOutlook {
   }
 }
 
+/// The money of [MoneyOutlook] carried years ahead: what repeats each month
+/// keeps repeating, and the usual spending stays the same. Savings, raises
+/// and the last installment of a loan are not known, so it is an estimate.
+final class MoneyForecast {
+  MoneyForecast(this.outlook)
+    : _money = List.filled(_days, 0),
+      _income = List.filled(_days, 0) {
+    final currency = outlook.currency;
+    final paid = List<int>.filled(_days, 0);
+    void add(DateTime due, DueItem d) {
+      final day = daysBetween(outlook.today, due);
+      if (day >= _days || d.amount.currency != currency) return;
+      // What is overdue is still to be paid.
+      final at = day < 0 ? 0 : day;
+      (d.income ? _income : paid)[at] += d.amount.minorUnits;
+    }
+
+    for (final d in outlook.dues) {
+      add(d.due, d);
+    }
+    for (final d in outlook.monthly) {
+      final pending = d.due.difference(outlook.today).inDays >= advisorDays;
+      for (var m = pending ? 0 : 1; m <= _months; m++) {
+        add(dayIn(DateTime(d.due.year, d.due.month + m), d.due.day), d);
+      }
+    }
+    final start =
+        outlook.available.minorUnits - outlook.pendingExpenses.minorUnits;
+    var flows = 0;
+    for (var day = 0; day < _days; day++) {
+      flows -= paid[day];
+      _money[day] =
+          start + flows - outlook.everydayPerMonth.minorUnits * day ~/ 30;
+      flows += _income[day];
+    }
+  }
+
+  static const int _months = 60;
+  static const int _days = _months * 30;
+
+  /// The last day it can tell something about.
+  static DateTime lastDay(DateTime today) => DateTime(
+    today.year,
+    today.month,
+    today.day + _days - advisorDays - 1,
+  );
+
+  final MoneyOutlook outlook;
+
+  /// Minor units at the end of each day from today, before its income.
+  final List<int> _money;
+  final List<int> _income;
+
+  /// The most that can be spent on [date] with the month after it covered.
+  Money canSpendOn(DateTime date) {
+    final from = daysBetween(outlook.today, date).clamp(
+      0,
+      _days - advisorDays - 1,
+    );
+    var lowest = _money[from] + _income[from];
+    for (var day = from + 1; day <= from + advisorDays; day++) {
+      if (_money[day] < lowest) lowest = _money[day];
+    }
+    return Money(lowest, outlook.currency);
+  }
+
+  /// First month after [after] in which [price] fits; null when it doesn't
+  /// in the years ahead, or without a fixed income to count on.
+  DateTime? monthFor(Money price, DateTime after) {
+    if (outlook.gaps.contains(DataGap.noRecurringIncome)) return null;
+    final last = lastDay(outlook.today);
+    for (
+      var month = DateTime(after.year, after.month + 1);
+      month.isBefore(last);
+      month = DateTime(month.year, month.month + 1)
+    ) {
+      if (canSpendOn(month).minorUnits >= price.minorUnits) return month;
+    }
+    return null;
+  }
+}
+
 /// The answer to "can I buy this?".
 @immutable
 final class PurchaseCheck {
@@ -118,13 +219,21 @@ final class PurchaseCheck {
     required this.canSpend,
     this.waitUntil,
     this.touchesGoals = false,
+    this.on,
+    this.reachedIn,
   });
 
   final Money price;
   final Verdict verdict;
   final MoneyOutlook outlook;
 
-  /// The most that can be spent today; negative when already short.
+  /// The day of the purchase; null for today.
+  final DateTime? on;
+
+  /// When it does not fit: the month in which it would, at the usual pace.
+  final DateTime? reachedIn;
+
+  /// The most that can be spent that day; negative when already short.
   final Money canSpend;
 
   /// Payday from which it fits.
@@ -149,6 +258,7 @@ MoneyOutlook moneyOutlook({
   required bool hasRecurringIncome,
   required Money goalsPerMonth,
   required List<BudgetLeft> budgets,
+  List<DueItem> monthly = const [],
 }) {
   final spendable = [
     for (final a in accounts)
@@ -183,6 +293,7 @@ MoneyOutlook moneyOutlook({
       currency,
     ),
     dues: dues,
+    monthly: monthly,
     everydayPerMonth: Money(usual > 0 ? usual : 0, currency),
     goalsPerMonth: goalsPerMonth,
     budgets: budgets,
@@ -200,12 +311,19 @@ MoneyOutlook moneyOutlook({
   );
 }
 
-PurchaseCheck checkPurchase(Money price, MoneyOutlook outlook) {
-  final sameCurrency = price.currency == outlook.currency;
-  final canSpend = outlook.lowestFrom(0);
+/// Whether [price] fits today, or on the day [on].
+PurchaseCheck checkPurchase(
+  Money price,
+  MoneyOutlook outlook, {
+  DateTime? on,
+}) {
+  final later = on != null && daysBetween(outlook.today, on) > 0;
+  final forecast = MoneyForecast(outlook);
+  final canSpend = later ? forecast.canSpendOn(on) : outlook.lowestFrom(0);
   PurchaseCheck answer(
     Verdict verdict, {
     DateTime? waitUntil,
+    DateTime? reachedIn,
     bool touchesGoals = false,
   }) => PurchaseCheck(
     price: price,
@@ -214,20 +332,34 @@ PurchaseCheck checkPurchase(Money price, MoneyOutlook outlook) {
     canSpend: canSpend,
     waitUntil: waitUntil,
     touchesGoals: touchesGoals,
+    on: later ? on : null,
+    reachedIn: reachedIn,
   );
 
-  if (!sameCurrency || outlook.gaps.contains(DataGap.noSpendableAccount)) {
+  if (price.currency != outlook.currency ||
+      outlook.gaps.contains(DataGap.noSpendableAccount)) {
     return answer(Verdict.unknown);
   }
   final spare = canSpend.minorUnits - price.minorUnits;
-  if (spare >= outlook.goalsPerMonth.minorUnits) return answer(Verdict.yes);
+  // By a later day, the goals have needed their part of every month.
+  final months = later
+      ? (on.year - outlook.today.year) * 12 + on.month - outlook.today.month + 1
+      : 1;
+  if (spare >= outlook.goalsPerMonth.minorUnits * months) {
+    return answer(Verdict.yes);
+  }
   if (spare >= 0) return answer(Verdict.wait, touchesGoals: true);
-  for (final d in outlook.dues) {
-    if (!d.income || d.amount.currency != outlook.currency) continue;
-    final day = d.daysLeft(outlook.today);
-    if (outlook.lowestFrom(day).minorUnits >= price.minorUnits) {
-      return answer(Verdict.wait, waitUntil: d.due);
+  if (!later) {
+    for (final d in outlook.dues) {
+      if (!d.income || d.amount.currency != outlook.currency) continue;
+      final day = d.daysLeft(outlook.today);
+      if (outlook.lowestFrom(day).minorUnits >= price.minorUnits) {
+        return answer(Verdict.wait, waitUntil: d.due);
+      }
     }
   }
-  return answer(Verdict.no);
+  return answer(
+    Verdict.no,
+    reachedIn: forecast.monthFor(price, later ? on : outlook.today),
+  );
 }

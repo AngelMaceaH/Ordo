@@ -17,9 +17,9 @@ Deno.test("keeps an answer that only uses known amounts", async () => {
 Deno.test("rejects made-up amounts, however they are written", async () => {
   for (
     const a of [
-      "Te faltan L6,799.50.",
+      "Te faltan L6,790.50.",
       "Ahorra 500 lempiras.",
-      "Son 6,800 más.",
+      "Son 6,801 más.",
       "Unos $300.",
       "Faltan L500.",
       "Son Lps. 700",
@@ -29,9 +29,22 @@ Deno.test("rejects made-up amounts, however they are written", async () => {
   }
 });
 
+Deno.test("allows one simple operation on known amounts", async () => {
+  for (const a of ["Te faltan L6,799.50.", "En dos meses son L2,401.00.", "Cerca de L1,200."]) {
+    assertEquals(await explain(REQ, says(a)), a);
+  }
+});
+
+Deno.test("asks again once when the amounts are made up", async () => {
+  const replies = ["Tienes L777.77.", "Hoy puedes gastar hasta L1,200.50."];
+  let calls = 0;
+  assertEquals(await explain(REQ, () => Promise.resolve(replies[calls++])), replies[1]);
+  assertEquals(calls, 2);
+});
+
 Deno.test("rejects an empty or endless answer", async () => {
   await assertRejects(() => explain(REQ, says("  ")));
-  await assertRejects(() => explain(REQ, says("a".repeat(901))));
+  await assertRejects(() => explain(REQ, says("a".repeat(1201))));
 });
 
 Deno.test("what the user or a merchant writes cannot leave its tag", () => {
@@ -57,7 +70,7 @@ Deno.test("rejects payloads out of bounds", () => {
       { facts: ["a"] },
       { question: "a", facts: [] },
       { question: "a".repeat(301), facts: ["a"] },
-      { question: "a", facts: Array(31).fill("a") },
+      { question: "a", facts: Array(61).fill("a") },
       { question: "a", facts: [1] },
       { question: "a", facts: ["a"], history: Array(4).fill({ question: "a", answer: "b" }) },
     ]

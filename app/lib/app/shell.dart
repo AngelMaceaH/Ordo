@@ -40,13 +40,13 @@ class _Dest {
   final IconData icon;
   final IconData selectedIcon;
 
-  /// Section that holds it as a tab on phones, whose bar has no room for it.
+  /// Section it is reached from on phones, whose bar has no room for it.
   final String? parent;
 }
 
 const _destinations = [
   _Dest(
-    [AppRoutes.home, AppRoutes.pending, AppRoutes.advisor],
+    [AppRoutes.home, AppRoutes.pending],
     'Inicio',
     Icons.home_outlined,
     Icons.home_rounded,
@@ -80,6 +80,13 @@ const _destinations = [
     'Plan',
     Icons.track_changes_outlined,
     Icons.track_changes,
+  ),
+  _Dest(
+    [AppRoutes.advisor],
+    'Chat',
+    Icons.chat_bubble_outline,
+    Icons.chat_bubble,
+    parent: AppRoutes.home,
   ),
 ];
 

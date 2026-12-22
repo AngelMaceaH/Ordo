@@ -24,7 +24,7 @@ export function openAiStyleModel(baseUrl: string, key: string, model: string): C
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
       // Room for the model's reasoning, which counts as output.
-      body: JSON.stringify({ model, messages, max_tokens: 1500, temperature: 0.3 }),
+      body: JSON.stringify({ model, messages, max_tokens: 2500, temperature: 0.3 }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {

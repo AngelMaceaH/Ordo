@@ -25,7 +25,7 @@ final class SupabaseAdviceService implements AdviceService {
               ],
             },
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 45));
       final data = response.data;
       if (data is Map && data['advice'] is String) {
         return data['advice'] as String;

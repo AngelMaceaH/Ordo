@@ -49,6 +49,7 @@ void main() {
       find.byKey(const Key('advisor.question')),
       question,
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('advisor.ask')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -58,15 +59,49 @@ void main() {
     await open(tester);
     await ask(tester, 'Un carro de L 900,000');
     expect(find.text('No'), findsOneWidget);
+    expect(find.text('Débito y efectivo'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('advisor.details')));
+    await tester.tap(find.byKey(const Key('advisor.details')));
+    await tester.pumpAndSettle();
     expect(find.text('Débito y efectivo'), findsOneWidget);
     // The sample has captures to review.
     expect(find.textContaining('por revisar'), findsWidgets);
   });
 
-  testWidgets('asks for the price when there is none', (tester) async {
-    await open(tester);
-    await ask(tester, 'Unos tenis');
-    expect(find.text('¿Cuánto cuesta?'), findsOneWidget);
+  testWidgets('answers about the month, not the last purchase', (
+    tester,
+  ) async {
+    final ai = _FakeAdvice(() async => 'Esto es lo que ahorraste.');
+    await open(tester, advice: ai);
+    await ask(tester, 'Un carro de L 900,000');
+    await ask(tester, '¿Cúanto ahorré este mes?');
+    expect(find.text('Esto es lo que ahorraste.'), findsNWidgets(2));
+    final facts = ai.asked.last.facts;
+    expect(facts, contains(startsWith('Este mes, hasta hoy tuvo ingresos')));
+    expect(facts, contains(startsWith('El mes pasado')));
+    expect(facts.where((f) => f.contains('900,000')), isEmpty);
+    expect(facts.length, lessThanOrEqualTo(60));
+    expect(facts.every((f) => f.length <= 200), isTrue);
+  });
+
+  testWidgets('a later date gets its own verdict', (tester) async {
+    final ai = _FakeAdvice(() async => 'Ok');
+    await open(tester, advice: ai);
+    await ask(tester, 'Un carro de L 900,000');
+    await ask(tester, '¿Y si espero 3 meses?');
+    expect(find.text('No'), findsNWidgets(2));
+    expect(
+      ai.asked.last.facts,
+      isNot(contains('Fecha de la compra: hoy')),
+    );
+  });
+
+  testWidgets('a suggestion asks right away', (tester) async {
+    final ai = _FakeAdvice(() async => 'En comida.');
+    await open(tester, advice: ai);
+    await tester.tap(find.text('¿En qué gasto más?'));
+    await tester.pumpAndSettle();
+    expect(find.text('En comida.'), findsOneWidget);
   });
 
   testWidgets('says so when the price is in another currency', (tester) async {
@@ -90,13 +125,43 @@ void main() {
     expect(ai.asked.single.facts, contains('Precio: L900,000.00'));
 
     ai.reply = () async => 'Con más ahorro, sí.';
-    await ask(tester, '¿Y si espero un año?');
+    await ask(tester, '¿Y si mejor no?');
     expect(find.text('Con más ahorro, sí.'), findsOneWidget);
     expect(ai.asked.last.history.single, (
       question: 'Un carro de L 900,000',
       answer: 'No te conviene todavía.',
     ));
     expect(ai.asked.last.facts, contains('Precio: L900,000.00'));
+  });
+
+  testWidgets('greets, keeps the last answer in view and starts over', (
+    tester,
+  ) async {
+    await open(tester, advice: _FakeAdvice(() async => 'Explicado.'));
+    expect(find.text('¿En qué te ayudo?'), findsOneWidget);
+    for (var i = 1; i <= 6; i++) {
+      await ask(tester, 'Compra $i de L ${i}00');
+    }
+    expect(find.text('¿En qué te ayudo?'), findsNothing);
+    final last = tester.getRect(find.text('Compra 6 de L 600'));
+    final field = tester.getRect(find.byKey(const Key('advisor.question')));
+    expect(last.bottom, lessThan(field.top));
+    expect(last.top, greaterThan(0));
+
+    await tester.tap(find.byKey(const Key('advisor.new')));
+    await tester.pumpAndSettle();
+    expect(find.text('¿En qué te ayudo?'), findsOneWidget);
+  });
+
+  testWidgets('the keyboard sends the question', (tester) async {
+    await open(tester);
+    await tester.enterText(
+      find.byKey(const Key('advisor.question')),
+      'Un café de L 50',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('advisor.details')), findsOneWidget);
   });
 
   testWidgets('sends no account numbers or names', (tester) async {
@@ -114,7 +179,7 @@ void main() {
     await ask(tester, 'Un carro de L 900,000');
     expect(find.text('No'), findsOneWidget);
     await ask(tester, '¿Y si espero?');
-    expect(find.text('¿Cuánto cuesta?'), findsOneWidget);
+    expect(find.textContaining('No pude conectar'), findsOneWidget);
   });
 
   testWidgets('says when the daily questions ran out', (tester) async {

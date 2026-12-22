@@ -26,6 +26,7 @@ void main() {
     int everyday = 0,
     int goals = 0,
     Set<DataGap> gaps = const {},
+    List<DueItem> monthly = const [],
   }) => MoneyOutlook(
     today: today,
     available: l(available),
@@ -35,6 +36,7 @@ void main() {
     goalsPerMonth: l(goals),
     budgets: const [],
     gaps: gaps,
+    monthly: monthly,
   );
 
   test('yes when it fits, up to the last lempira', () {
@@ -175,4 +177,76 @@ void main() {
       });
     });
   });
+
+  group('for a later day', () {
+    // L 34,000 on the 1st, L 4,000 of payments on the 15th and L 20,000 of
+    // usual spending: L 10,000 left each month, give or take a day.
+    final salary = due(1, 34000, income: true, month: 13);
+    final rent = due(15, 4000, month: 13);
+    final o = outlook(
+      available: 15000,
+      dues: [salary, rent],
+      everyday: 20000,
+      monthly: [salary, rent],
+    );
+
+    test('counts the months in between', () {
+      final c = checkPurchase(l(200000), o, on: DateTime(2027, 4));
+      expect(c.verdict, Verdict.no);
+      expect(c.on, DateTime(2027, 4));
+      // Lowest right before May's salary, 130 days ahead: 4 salaries in and
+      // 4 payments out by then.
+      expect(c.canSpend, l(15000 + 4 * 34000 - 4 * 4000) - spent(20000, 130));
+      final reached = c.reachedIn!;
+      expect(
+        MoneyForecast(o).canSpendOn(reached).minorUnits,
+        greaterThanOrEqualTo(l(200000).minorUnits),
+      );
+      expect(
+        MoneyForecast(
+          o,
+        ).canSpendOn(DateTime(reached.year, reached.month - 1)).minorUnits,
+        lessThan(l(200000).minorUnits),
+      );
+    });
+
+    test('fits later what does not fit today', () {
+      expect(checkPurchase(l(30000), o).verdict, Verdict.no);
+      final c = checkPurchase(l(30000), o, on: DateTime(2027, 5));
+      expect(c.verdict, Verdict.yes);
+    });
+
+    test('goals keep their part of every month', () {
+      final saving = outlook(
+        available: 15000,
+        dues: [salary, rent],
+        everyday: 20000,
+        monthly: [salary, rent],
+        goals: 9000,
+      );
+      final c = checkPurchase(l(30000), saving, on: DateTime(2027, 5));
+      expect(c.verdict, Verdict.wait);
+      expect(c.touchesGoals, isTrue);
+    });
+
+    test('an income already received this month still repeats', () {
+      // Today's salary is in the balance, so it is not due any more.
+      final paid = due(22, 34000, income: true);
+      final f = MoneyForecast(outlook(monthly: [paid]));
+      expect(f.canSpendOn(DateTime(2027, 1, 2)), l(10000));
+      expect(f.canSpendOn(DateTime(2027, 1, 22)), l(44000));
+    });
+
+    test('says no month without a fixed income', () {
+      final c = checkPurchase(
+        l(20000),
+        outlook(gaps: {DataGap.noRecurringIncome}),
+      );
+      expect(c.reachedIn, isNull);
+    });
+  });
 }
+
+/// Usual spending of [days] days at [perMonth].
+Money spent(int perMonth, int days) =>
+    Money(perMonth * 100 * days ~/ 30, Currency.hnl);

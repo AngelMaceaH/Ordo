@@ -4,15 +4,20 @@ import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/advisor/data/supabase_advice_service.dart';
 import 'package:ordo/features/advisor/domain/advice.dart';
 import 'package:ordo/features/advisor/domain/purchase_check.dart';
-import 'package:ordo/features/advisor/domain/purchase_price.dart';
+import 'package:ordo/features/advisor/domain/question.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
+import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/reports/domain/report.dart';
+import 'package:ordo/features/reports/domain/report_period.dart';
+import 'package:ordo/features/reports/presentation/report_providers.dart';
 
-/// The user's money ahead, or null while the data loads.
-final moneyOutlookProvider = Provider<AsyncValue<MoneyOutlook>>((ref) {
+/// The user's money: now, these months and ahead.
+final moneyPictureProvider = Provider<AsyncValue<MoneyPicture>>((ref) {
   final sources = [
     ref.watch(accountsProvider),
     ref.watch(recentMovementsProvider),
@@ -21,6 +26,7 @@ final moneyOutlookProvider = Provider<AsyncValue<MoneyOutlook>>((ref) {
     ref.watch(budgetsProvider),
     ref.watch(categoriesProvider),
     ref.watch(thisMonthMovementsProvider),
+    ref.watch(reportMovementsProvider),
   ];
   for (final s in sources) {
     if (s.hasError) return AsyncError(s.error!, s.stackTrace!);
@@ -39,21 +45,32 @@ final moneyOutlookProvider = Provider<AsyncValue<MoneyOutlook>>((ref) {
   final savings = accounts
       .where((a) => a.kind == AccountKind.savings && a.currency == currency)
       .fold(0, (sum, a) => sum + (balances[a.id]?.minorUnits ?? 0));
-  var goals = 0;
+  final goals = <GoalStatus>[];
   for (final g in ref.watch(goalsProvider).requireValue) {
     if (g.target.currency != currency || g.reachedAt != null) continue;
     final now = g.accountId == null
         ? savings
         : balances[g.accountId]?.minorUnits ?? 0;
-    goals +=
-        monthlyToReach(
-          g.target,
-          Money(now, currency),
-          g.targetDate,
-          today,
-        )?.minorUnits ??
-        0;
+    goals.add((
+      goal: g,
+      now: Money(now, currency),
+      perMonth: monthlyToReach(
+        g.target,
+        Money(now, currency),
+        g.targetDate,
+        today,
+      ),
+    ));
   }
+  Report report(DateTime month) => buildReport(
+    period: ReportPeriod.of(ReportSpan.month, month),
+    now: today,
+    currency: currency,
+    transactions: ref.watch(reportMovementsProvider).requireValue,
+    accounts: accounts,
+    categories: ref.watch(categoriesProvider).requireValue,
+    recurring: ref.watch(recurringProvider).requireValue,
+  );
 
   final names = {
     for (final c in ref.watch(categoriesProvider).requireValue) c.id: c.name,
@@ -62,34 +79,57 @@ final moneyOutlookProvider = Provider<AsyncValue<MoneyOutlook>>((ref) {
     ref.watch(thisMonthMovementsProvider).requireValue,
     currency,
   );
-  return AsyncData(
-    moneyOutlook(
+  final outlook = moneyOutlook(
+    today: today,
+    currency: currency,
+    accounts: accounts,
+    balances: balances,
+    dues: ref.watch(dueSoonProvider),
+    monthly: dueSoon(
       today: today,
-      currency: currency,
-      accounts: accounts,
-      balances: balances,
-      dues: ref.watch(dueSoonProvider),
-      recentTxs: ref.watch(recentMovementsProvider).requireValue,
-      monthlySpend: ref.watch(monthlySpendProvider),
-      recurringExpenses: Money(
-        recurring
-            .where((r) => !r.isIncome)
-            .fold(0, (sum, r) => sum + r.amount.minorUnits),
-        currency,
-      ),
-      hasRecurringIncome: recurring.any((r) => r.isIncome),
-      goalsPerMonth: Money(goals, currency),
-      budgets: [
-        for (final b in ref.watch(budgetsProvider).requireValue)
-          if (b.amount.currency == currency)
-            (
-              category: names[b.categoryId] ?? 'Sin categoría',
-              left: Money(
-                b.amount.minorUnits - (spent[b.categoryId] ?? 0),
-                currency,
-              ),
-            ),
+      // Cards don't repeat: each statement depends on what is spent.
+      accounts: const [],
+      balances: const {},
+      loans: [
+        for (final p in upcomingPayments(accounts, today))
+          (p.account, p.due, p.amount),
       ],
+      recurring: ref.watch(recurringProvider).requireValue,
+      createdRefs: const {},
+      days: 62,
+    ),
+    recentTxs: ref.watch(recentMovementsProvider).requireValue,
+    monthlySpend: ref.watch(monthlySpendProvider),
+    recurringExpenses: Money(
+      recurring
+          .where((r) => !r.isIncome)
+          .fold(0, (sum, r) => sum + r.amount.minorUnits),
+      currency,
+    ),
+    hasRecurringIncome: recurring.any((r) => r.isIncome),
+    goalsPerMonth: Money(
+      goals.fold(0, (sum, g) => sum + (g.perMonth?.minorUnits ?? 0)),
+      currency,
+    ),
+    budgets: [
+      for (final b in ref.watch(budgetsProvider).requireValue)
+        if (b.amount.currency == currency)
+          (
+            category: names[b.categoryId] ?? 'Sin categoría',
+            left: Money(
+              b.amount.minorUnits - (spent[b.categoryId] ?? 0),
+              currency,
+            ),
+          ),
+    ],
+  );
+  return AsyncData(
+    MoneyPicture(
+      outlook: outlook,
+      month: report(today),
+      lastMonth: report(DateTime(today.year, today.month - 1)),
+      portfolio: portfolio(accounts, balances, currency),
+      goals: goals,
     ),
   );
 });
@@ -116,7 +156,7 @@ final class AdvisorTurn {
   final int id;
   final String question;
 
-  /// Null when there is no clear price to go by.
+  /// Null when it is not about a purchase, or its price is not clear.
   final PurchaseCheck? check;
 
   /// Without a price of its own: about the purchase before it.
@@ -144,28 +184,37 @@ class Advisor extends Notifier<List<AdvisorTurn>> {
     return const [];
   }
 
-  /// Answers at once with Ordo's own numbers; the explanation comes after.
-  Future<void> ask(String question, MoneyOutlook outlook) async {
-    final price = priceIn(question);
+  /// Starts a new conversation.
+  void clear() => state = const [];
+
+  /// A purchase is answered at once with Ordo's own numbers; the AI's words
+  /// come after.
+  Future<void> ask(String question, MoneyPicture picture) async {
+    final outlook = picture.outlook;
+    final read = readQuestion(question, outlook.today);
     final previous = state.where((t) => t.check != null).firstOrNull?.check;
-    final check = price != null
-        ? checkPurchase(price, outlook)
+    final check = read.aboutMoney
+        ? null
+        : read.price != null
+        ? checkPurchase(read.price!, outlook, on: read.on)
         : previous == null
         ? null
-        : checkPurchase(previous.price, outlook);
+        : checkPurchase(
+            previous.price,
+            outlook,
+            on: read.on ?? previous.on,
+          );
+    // Another date for the same purchase deserves its own verdict.
+    final followUp = check != null && read.price == null && read.on == null;
     final id = _nextId++;
     AdvisorTurn turn(AdviceState state, [String? advice]) => AdvisorTurn(
       id: id,
       question: question,
       check: check,
-      followUp: price == null,
+      followUp: followUp,
       state: state,
       advice: advice,
     );
-    if (check == null) {
-      state = [turn(AdviceState.unavailable), ...state];
-      return;
-    }
     final history = [
       for (final t in state.take(_remembered).toList().reversed)
         if (t.advice case final a?) (question: t.question, answer: a),
@@ -180,7 +229,7 @@ class Advisor extends Notifier<List<AdvisorTurn>> {
             .read(adviceServiceProvider)
             .explain(
               question: question,
-              facts: purchaseFacts(check),
+              facts: moneyFacts(picture, check: check, followUp: followUp),
               history: history,
             ),
       );
