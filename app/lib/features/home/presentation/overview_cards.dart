@@ -13,6 +13,7 @@ import 'package:ordo/features/finance/presentation/account_labels.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/spend_row.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:ordo/features/planning/domain/category_budget.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/goals_page.dart';
@@ -163,10 +164,14 @@ class _Budgets extends ConsumerWidget {
       ref.watch(thisMonthMovementsProvider).value ?? const [],
       Currency.hnl,
     );
-    double used(Category c) => (spend[c.id] ?? 0) / limits[c.id]!;
+    double used(CategoryBudget b) => b.spent / b.limit!;
     final budgeted = [
-      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-        if ((limits[c.id] ?? 0) > 0) c,
+      for (final b in categoryBudgets(
+        categories: ref.watch(categoriesProvider).value ?? const <Category>[],
+        limits: limits,
+        spend: spend,
+      ))
+        if ((b.limit ?? 0) > 0) b,
     ]..sort((a, b) => used(b).compareTo(used(a)));
     return _Card(
       key: const Key('home.budgets'),
@@ -184,15 +189,15 @@ class _Budgets extends ConsumerWidget {
               children: [
                 for (final c in budgeted.take(_maxRows))
                   SpendRow(
-                    label: c.name,
+                    label: c.category.name,
                     amount: _money(
-                      Money(spend[c.id] ?? 0, Currency.hnl),
+                      Money(c.spent, Currency.hnl),
                       hidden: hidden,
                     ),
                     detail:
                         'de '
                         '${_money(
-                          Money(limits[c.id]!, Currency.hnl),
+                          Money(c.limit!, Currency.hnl),
                           hidden: hidden,
                         )}',
                     detailLast: true,

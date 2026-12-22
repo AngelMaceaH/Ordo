@@ -17,6 +17,7 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:ordo/features/planning/domain/category_budget.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
@@ -50,23 +51,6 @@ const List<(String, String)> planTabs = [
   (AppRoutes.goals, 'Metas'),
 ];
 
-/// A category with its spending and limit, in minor units; with [parts], both
-/// are the sum of theirs.
-@immutable
-class _Row {
-  const _Row({
-    required this.category,
-    required this.spent,
-    required this.limit,
-    required this.parts,
-  });
-
-  final Category category;
-  final int spent;
-  final int? limit;
-  final List<_Row> parts;
-}
-
 /// This month's spending by category against each budget.
 class BudgetPage extends ConsumerWidget {
   const BudgetPage({super.key});
@@ -81,33 +65,13 @@ class BudgetPage extends ConsumerWidget {
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
 
-    List<_Row> sorted(Iterable<_Row> rows) => [...rows]
-      ..sort((a, b) {
-        // Budgeted first, then by what was spent.
-        final byBudget = (b.limit == null ? 0 : 1) - (a.limit == null ? 0 : 1);
-        return byBudget != 0 ? byBudget : b.spent.compareTo(a.spent);
-      });
-    // A category with parts adds them up and lists them below.
-    final wholes = categories.wholes;
-    _Row row(Category c) {
-      final parts = sorted(categories.partsOf(c).map(row));
-      final partLimits = [for (final p in parts) ?p.limit];
-      return _Row(
-        category: c,
-        spent: parts.fold(spend[c.id] ?? 0, (sum, p) => sum + p.spent),
-        limit: parts.isEmpty
-            ? limits[c.id]
-            : partLimits.isEmpty
-            ? null
-            : partLimits.fold<int>(0, (sum, l) => sum + l),
-        parts: parts,
-      );
-    }
-
-    final rows = sorted([
-      for (final c in categories)
-        if (wholes[c.id]!.id == c.id) row(c),
-    ]);
+    final rows = categoryBudgets(
+      categories: categories,
+      limits: limits,
+      spend: spend,
+    );
+    final open = ref.watch(openCategoriesProvider);
+    final monthShare = now.day / daysInMonth;
     final uncategorized = [
       for (final t in txs)
         if (isCountedSpend(t) &&
@@ -116,10 +80,8 @@ class BudgetPage extends ConsumerWidget {
             !t.id.contains('#'))
           t,
     ];
-    final totalBudget = limits.values.fold(0, (a, b) => a + b);
-    final spentBudgeted = [
-      for (final e in limits.entries) spend[e.key] ?? 0,
-    ].fold(0, (a, b) => a + b);
+    final totalBudget = rows.fold(0, (sum, r) => sum + (r.limit ?? 0));
+    final spentBudgeted = rows.fold(0, (sum, r) => sum + r.covered);
 
     return ShellPage(
       title: 'Plan',
@@ -143,7 +105,7 @@ class BudgetPage extends ConsumerWidget {
           _Overview(
             budget: totalBudget,
             spent: spentBudgeted,
-            monthShare: now.day / daysInMonth,
+            monthShare: monthShare,
           ),
           const SizedBox(height: OrdoSpace.md),
           if (uncategorized.isNotEmpty) _UncategorizedRow(items: uncategorized),
@@ -161,15 +123,28 @@ class BudgetPage extends ConsumerWidget {
             key: const Key('budget.categories'),
             children: [
               for (final r in rows) ...[
-                _CategoryRow(row: r, monthShare: now.day / daysInMonth),
-                for (final p in r.parts)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 30),
-                    child: _CategoryRow(
-                      row: p,
-                      monthShare: now.day / daysInMonth,
+                _CategoryRow(row: r, monthShare: monthShare),
+                if (r.parts.isNotEmpty && open.contains(r.category.id)) ...[
+                  for (final p in r.parts)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24),
+                      child: _CategoryRow(row: p, monthShare: monthShare),
+                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 40),
+                      child: TextButton.icon(
+                        key: Key('budget.addPart.${r.category.name}'),
+                        onPressed: () => unawaited(
+                          _addCategory(context, parent: r.category),
+                        ),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Agregar subcategoría'),
+                      ),
                     ),
                   ),
+                ],
               ],
             ],
           ),
@@ -325,13 +300,14 @@ class _Bar extends StatelessWidget {
 class _CategoryRow extends ConsumerWidget {
   const _CategoryRow({required this.row, required this.monthShare});
 
-  final _Row row;
+  final CategoryBudget row;
   final double monthShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final _Row(:category, :spent, :limit, :parts) = row;
+    final CategoryBudget(:category, :spent, :limit, :parts) = row;
+    final open = ref.watch(openCategoriesProvider).contains(category.id);
     final pace = limit == null ? 0.0 : spent / limit;
     final color = limit == null
         ? OrdoColors.accent
@@ -359,6 +335,28 @@ class _CategoryRow extends ConsumerWidget {
           children: [
             Row(
               children: [
+                // Same room without subcategories, so the names line up.
+                SizedBox.square(
+                  dimension: 32,
+                  child: parts.isEmpty
+                      ? null
+                      : IconButton(
+                          key: Key('budget.open.${category.name}'),
+                          tooltip: open
+                              ? 'Ocultar subcategorías'
+                              : 'Ver subcategorías',
+                          padding: EdgeInsets.zero,
+                          onPressed: () => ref
+                              .read(openCategoriesProvider.notifier)
+                              .toggle(category.id),
+                          icon: AnimatedRotation(
+                            turns: open ? 0.25 : 0,
+                            duration: motion(context, 200),
+                            child: const Icon(Icons.chevron_right, size: 22),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 4),
                 Icon(
                   categoryIcon(category.icon),
                   size: 20,
@@ -382,8 +380,8 @@ class _CategoryRow extends ConsumerWidget {
                     ],
                   ),
                 ),
-                // The limit of a whole is the sum of its parts'.
-                if (parts.isEmpty) ...[
+                // Without its own limit it adds up its subcategories'.
+                if (parts.isEmpty || row.hasOwnLimit) ...[
                   const SizedBox(width: 8),
                   _LimitButton(
                     key: Key('budget.limit.${category.name}'),
@@ -549,7 +547,14 @@ class _CategoryMovementsDialog extends ConsumerWidget {
               ),
       ),
       actions: [
-        if (category != null && parts.isEmpty)
+        if (category != null && category.parentId == null)
+          TextButton.icon(
+            key: const Key('budget.addPart'),
+            onPressed: () => unawaited(_addCategory(context, parent: category)),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Subcategoría'),
+          ),
+        if (category != null)
           OutlinedButton.icon(
             onPressed: () =>
                 unawaited(_setBudget(context, ref, category, limit)),
@@ -663,10 +668,12 @@ Future<void> _setBudget(
   );
 }
 
-Future<void> _addCategory(BuildContext context) => showDialog<void>(
-  context: context,
-  builder: (_) => const _CategoryDialog(),
-);
+/// Creates a category, inside [parent] when given.
+Future<void> _addCategory(BuildContext context, {Category? parent}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => _CategoryDialog(parent: parent),
+    );
 
 Future<void> _deleteCategory(
   BuildContext context,
@@ -701,7 +708,9 @@ Future<void> _deleteCategory(
 }
 
 class _CategoryDialog extends ConsumerStatefulWidget {
-  const _CategoryDialog();
+  const _CategoryDialog({this.parent});
+
+  final Category? parent;
 
   @override
   ConsumerState<_CategoryDialog> createState() => _CategoryDialogState();
@@ -709,7 +718,8 @@ class _CategoryDialog extends ConsumerStatefulWidget {
 
 class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   final _name = TextEditingController();
-  String _icon = 'tag';
+  late String _icon = widget.parent?.icon ?? 'tag';
+  late String? _parentId = widget.parent?.id;
   bool _saving = false;
 
   @override
@@ -730,10 +740,14 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
         'name': name,
         'icon': _icon,
         'direction': 'expense',
+        'parent_id': _parentId,
       }),
     );
     if (!mounted) return;
     if (ok) {
+      if (_parentId case final id?) {
+        ref.read(openCategoriesProvider.notifier).open(id);
+      }
       Navigator.of(context).pop();
     } else {
       setState(() => _saving = false);
@@ -742,7 +756,9 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nueva categoría'),
+    title: Text(
+      _parentId == null ? 'Nueva categoría' : 'Nueva subcategoría',
+    ),
     content: SizedBox(
       width: 400,
       child: Column(
@@ -758,6 +774,22 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
               counterText: '',
               labelText: 'Nombre',
             ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            key: const Key('category.parent'),
+            isExpanded: true,
+            menuMaxHeight: 320,
+            initialValue: _parentId,
+            decoration: const InputDecoration(labelText: 'Dentro de'),
+            items: [
+              const DropdownMenuItem(child: Text('Ninguna, es principal')),
+              for (final c
+                  in (ref.watch(categoriesProvider).value ?? const <Category>[])
+                      .main)
+                DropdownMenuItem(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (id) => setState(() => _parentId = id),
           ),
           const SizedBox(height: 12),
           IconPicker(value: _icon, onChanged: (i) => setState(() => _icon = i)),

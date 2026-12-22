@@ -207,7 +207,8 @@ final class ChallengeProgress {
 
 /// [periodTxs]: confirmed movements of the period (installments spread for
 /// monthly ones). [creditIds] and [savingsIds]: accounts by kind (savings
-/// includes contributions). [budgets]: category id → limit, HNL.
+/// includes contributions). [budgets]: category id → limit, HNL. [wholeOf]:
+/// category id → its main category, whose limit it counts in too.
 ChallengeProgress challengeProgress(
   Challenge c, {
   required DateTime start,
@@ -216,6 +217,7 @@ ChallengeProgress challengeProgress(
   required Set<String> creditIds,
   required Set<String> savingsIds,
   required Map<String, int> budgets,
+  Map<String, String> wholeOf = const {},
 }) {
   final end = c.nextPeriod(start);
   final t = _day(today);
@@ -263,7 +265,13 @@ ChallengeProgress challengeProgress(
     case Challenge.underBudget:
       final spend = spendByCategory(periodTxs, Currency.hnl);
       final over = budgets.entries
-          .where((b) => (spend[b.key] ?? 0) > b.value)
+          .where(
+            (b) =>
+                spend.entries
+                    .where((e) => e.key == b.key || wholeOf[e.key] == b.key)
+                    .fold(0, (sum, e) => sum + e.value) >
+                b.value,
+          )
           .length;
       return ChallengeProgress(
         budgets.length - over,

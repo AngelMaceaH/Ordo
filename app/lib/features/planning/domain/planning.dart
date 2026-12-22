@@ -29,21 +29,36 @@ final class Category {
   final String icon;
   final bool isDefault;
 
-  /// The category this one is a part of. The whole only groups its parts:
-  /// movements and budgets go to the parts.
+  /// The main category this one is a subcategory of.
   final String? parentId;
 }
 
 /// Categories with what they are a part of.
 extension CategoryTree on Iterable<Category> {
-  /// Those a movement or a budget can go to: all but the wholes.
-  List<Category> get assignable {
-    final wholes = {for (final c in this) ?c.parentId};
+  /// Those that are not inside another one.
+  List<Category> get main {
+    final all = wholes;
     return [
       for (final c in this)
-        if (!wholes.contains(c.id)) c,
+        if (all[c.id]!.id == c.id) c,
     ];
   }
+
+  /// Each main category followed by its subcategories.
+  List<Category> get nested => [
+    for (final c in main) ...[c, ...partsOf(c)],
+  ];
+
+  /// Those a limit is suggested for: the subcategories, or the main category
+  /// when it has none or already has its own limit in [limits].
+  List<Category> budgetable(Map<String, int> limits) => [
+    for (final c in main)
+      if (partsOf(c) case final parts
+          when parts.isNotEmpty && !limits.containsKey(c.id))
+        ...parts
+      else
+        c,
+  ];
 
   /// The parts of [whole], or none.
   List<Category> partsOf(Category whole) => [

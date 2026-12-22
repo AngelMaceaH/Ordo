@@ -10,6 +10,7 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 final class _Repo implements TransactionRepository {
@@ -53,7 +54,28 @@ const _accounts = [
   ),
 ];
 
-Future<_Repo> _pump(WidgetTester tester, {Transaction? edit}) async {
+Category _c(String id, String name, [String? parent]) => Category(
+  id: id,
+  name: name,
+  icon: 'restaurant',
+  isDefault: true,
+  parentId: parent,
+);
+
+/// More than fit on a phone, to check that the list scrolls.
+final List<Category> _categories = [
+  _c('food', 'Comida'),
+  _c('home', 'Comida para el hogar', 'food'),
+  _c('me', 'Comida para mí', 'food'),
+  _c('car', 'Transporte'),
+  for (var i = 0; i < 30; i++) _c('own$i', 'Categoría $i'),
+];
+
+Future<_Repo> _pump(
+  WidgetTester tester, {
+  Transaction? edit,
+  List<Category> categories = const [],
+}) async {
   await initializeDateFormatting('es');
   final repo = _Repo();
   await tester.pumpWidget(
@@ -63,7 +85,7 @@ Future<_Repo> _pump(WidgetTester tester, {Transaction? edit}) async {
         transactionRepositoryProvider.overrideWithValue(repo),
         currentUserIdProvider.overrideWithValue('u1'),
         profileProvider.overrideWith((_) async => null),
-        categoriesProvider.overrideWith((_) => Stream.value(const [])),
+        categoriesProvider.overrideWith((_) => Stream.value(categories)),
         merchantCategoryProvider.overrideWithValue(const {}),
       ],
       child: MaterialApp(
@@ -76,6 +98,58 @@ Future<_Repo> _pump(WidgetTester tester, {Transaction? edit}) async {
 }
 
 void main() {
+  for (final width in [375.0, 800.0]) {
+    testWidgets('picks category, subcategory and bank at $width px', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = await _pump(
+        tester,
+        categories: _categories,
+        edit: Transaction(
+          id: 't1',
+          userId: 'u1',
+          direction: TransactionDirection.expense,
+          amount: const Money(500000, Currency.hnl),
+          occurredAt: DateTime(2026, 12, 20),
+          source: TransactionSource.manual,
+          status: TransactionStatus.confirmed,
+          accountId: 'bac',
+          categoryId: 'home',
+        ),
+      );
+      Future<void> pick(String key, String option) async {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(option).last);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(find.text('Comida para el hogar'), findsOneWidget);
+      await pick('tx.subcategory', 'Comida para mí');
+      await pick('tx.bank', 'Ficohsa');
+      await tester.ensureVisible(find.byKey(const Key('tx.save')));
+      await tester.tap(find.byKey(const Key('tx.save')));
+      await tester.pumpAndSettle();
+      expect(repo.saved.last.categoryId, 'me');
+      expect(repo.saved.last.accountId, 'fico');
+
+      // Saving closed the sheet: start over.
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, categories: _categories);
+      await tester.tap(find.text('Gasto'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tx.subcategory')), findsNothing);
+      await pick('tx.category', 'Comida');
+      expect(find.byKey(const Key('tx.subcategory')), findsOneWidget);
+      await pick('tx.category', 'Transporte');
+      expect(find.byKey(const Key('tx.subcategory')), findsNothing);
+    });
+  }
+
   testWidgets('new movement defaults to income on BAC lempiras debit', (
     tester,
   ) async {

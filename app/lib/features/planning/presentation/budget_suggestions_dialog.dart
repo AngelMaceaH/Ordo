@@ -83,7 +83,7 @@ class _BudgetSuggestionsDialogState
   void _suggest() {
     final suggested = ref.read(suggestedBudgetsProvider(_incomeMinor));
     final categories = ref.read(categoriesProvider).value ?? const <Category>[];
-    for (final c in categories.assignable) {
+    for (final c in categories.budgetable(ref.read(budgetLimitsProvider))) {
       final v = suggested[c.id];
       (_amounts[c.id] ??= TextEditingController()).text = v == null
           ? ''

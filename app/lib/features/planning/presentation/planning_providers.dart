@@ -9,6 +9,7 @@ import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/domain/budget_suggestion.dart';
 import 'package:ordo/features/planning/domain/card_room.dart';
+import 'package:ordo/features/planning/domain/category_budget.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 
@@ -146,7 +147,11 @@ final cardRoomProvider = Provider<CardRoom?>((ref) {
   };
   return cardRoom(
     income: ref.watch(fixedIncomeProvider),
-    budgeted: categories.assignable.fold(0, (s, c) => s + (limits[c.id] ?? 0)),
+    budgeted: categoryBudgets(
+      categories: categories,
+      limits: limits,
+      spend: const {},
+    ).fold(0, (sum, b) => sum + (b.limit ?? 0)),
     accounts: accounts,
     balances: ref.watch(accountBalancesProvider),
     offCardByMonth: [
@@ -172,20 +177,45 @@ final nextPaydayProvider = Provider<DateTime?>((ref) {
 });
 
 /// What is spent in a month per category (HNL): the higher of this month and
-/// the last one, so a month that just started doesn't look cheap.
+/// the last one, so a month that just started doesn't look cheap. A category
+/// with its own limit includes its subcategories.
 final typicalSpendProvider = Provider<Map<String, int>>((ref) {
   final result = <String, int>{};
+  final limits = ref.watch(budgetLimitsProvider);
+  final wholes =
+      (ref.watch(categoriesProvider).value ?? const <Category>[]).wholes;
   for (final txs in [
     ref.watch(thisMonthMovementsProvider).value,
     ref.watch(lastMonthMovementsProvider).value,
   ]) {
     final month = spendByCategory(txs ?? const [], Currency.hnl);
+    for (final MapEntry(key: id, value: spent) in {...month}.entries) {
+      final whole = wholes[id]?.id;
+      if (whole != id && limits.containsKey(whole)) {
+        month[whole] = (month[whole] ?? 0) + spent;
+      }
+    }
     for (final MapEntry(key: id, value: spent) in month.entries) {
       if (id != null && spent > (result[id] ?? 0)) result[id] = spent;
     }
   }
   return result;
 });
+
+/// Main categories shown with their subcategories on the plan.
+final openCategoriesProvider = NotifierProvider<OpenCategories, Set<String>>(
+  OpenCategories.new,
+);
+
+class OpenCategories extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void toggle(String id) =>
+      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
+
+  void open(String id) => state = {...state, id};
+}
 
 /// Suggested budget per category id for a monthly income, in HNL.
 // The family type is long and says nothing new.
@@ -194,11 +224,15 @@ final suggestedBudgetsProvider = Provider.family<Map<String, int>, int>((
   ref,
   income,
 ) {
-  final categories =
-      (ref.watch(categoriesProvider).value ?? const <Category>[]).assignable;
+  final all = ref.watch(categoriesProvider).value ?? const <Category>[];
+  final limits = ref.watch(budgetLimitsProvider);
+  final categories = all.budgetable(limits);
+  final wholes = all.wholes;
   final fixed = <String, int>{};
-  void add(String? id, Money amount) {
-    if (id == null || amount.currency != Currency.hnl) return;
+  void add(String? category, Money amount) {
+    if (category == null || amount.currency != Currency.hnl) return;
+    final whole = wholes[category]?.id;
+    final id = whole != null && limits.containsKey(whole) ? whole : category;
     fixed[id] = (fixed[id] ?? 0) + amount.minorUnits;
   }
 

@@ -347,6 +347,14 @@ class _Challenges extends ConsumerWidget {
               creditIds: creditIds,
               savingsIds: savingsIds,
               budgets: budgets,
+              wholeOf: {
+                for (final e
+                    in (ref.watch(categoriesProvider).value ??
+                            const <Category>[])
+                        .wholes
+                        .entries)
+                  e.key: e.value.id,
+              },
             ),
             last: lastResults[c],
           ),

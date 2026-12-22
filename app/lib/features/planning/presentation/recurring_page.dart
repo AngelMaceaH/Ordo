@@ -248,7 +248,7 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
         if (a.kind != AccountKind.loan) a,
     ];
     final categories =
-        (ref.watch(categoriesProvider).value ?? const <Category>[]).assignable;
+        (ref.watch(categoriesProvider).value ?? const <Category>[]).nested;
     return AlertDialog(
       title: Text(
         widget.existing == null ? 'Nuevo pago fijo' : 'Editar pago fijo',
@@ -333,7 +333,15 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
                   items: [
                     const DropdownMenuItem(child: Text('Sin categoría')),
                     for (final c in categories)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      DropdownMenuItem(
+                        value: c.id,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: c.parentId == null ? 0 : 16,
+                          ),
+                          child: Text(c.name),
+                        ),
+                      ),
                   ],
                   onChanged: (v) => setState(() => _categoryId = v),
                 ),
