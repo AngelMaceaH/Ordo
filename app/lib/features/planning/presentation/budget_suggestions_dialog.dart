@@ -131,9 +131,23 @@ class _BudgetSuggestionsDialogState
     ].fold(0, (a, b) => a + b);
     final income = _incomeMinor;
     final left = income - total;
+    // The keyboard leaves no room to keep it in sight.
+    final writing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final summary = Text(
+      income == 0
+          ? 'Escribe tu ingreso para calcular los topes.'
+          : left >= 0
+          ? 'Topes: ${_money(total)}. Te quedan ${_money(left)} al mes '
+                'para ahorrar.'
+          : 'Topes: ${_money(total)}. Pasan tu ingreso por '
+                '${_money(-left)}.',
+      key: const Key('budget.suggestedTotal'),
+      style: small?.copyWith(
+        color: income > 0 && left < 0 ? OrdoColors.expense : null,
+      ),
+    );
     return AlertDialog(
       key: const Key('budget.suggestions'),
-      insetPadding: narrow ? const EdgeInsets.all(12) : null,
       title: const Text('Topes sugeridos'),
       content: SizedBox(
         width: 520,
@@ -141,36 +155,23 @@ class _BudgetSuggestionsDialogState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              key: const Key('budget.income'),
-              controller: _income,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Tu ingreso mensual',
-                prefixText: 'L ',
-              ),
-              onChanged: (_) => setState(_suggest),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              income == 0
-                  ? 'Escribe tu ingreso para calcular los topes.'
-                  : left >= 0
-                  ? 'Topes: ${_money(total)}. Te quedan ${_money(left)} al mes '
-                        'para ahorrar.'
-                  : 'Topes: ${_money(total)}. Pasan tu ingreso por '
-                        '${_money(-left)}.',
-              key: const Key('budget.suggestedTotal'),
-              style: small?.copyWith(
-                color: income > 0 && left < 0 ? OrdoColors.expense : null,
-              ),
-            ),
-            const SizedBox(height: 6),
             Expanded(
               child: ListView(
                 children: [
+                  TextField(
+                    key: const Key('budget.income'),
+                    controller: _income,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Tu ingreso mensual',
+                      prefixText: 'L ',
+                    ),
+                    onChanged: (_) => setState(_suggest),
+                  ),
+                  if (writing) ...[const SizedBox(height: 10), summary],
+                  const SizedBox(height: 6),
                   for (final c in categories)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -225,6 +226,7 @@ class _BudgetSuggestionsDialogState
                 ],
               ),
             ),
+            if (!writing) ...[const SizedBox(height: 10), summary],
           ],
         ),
       ),

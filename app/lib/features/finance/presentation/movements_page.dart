@@ -382,33 +382,23 @@ class _FilterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, menu) in const [
-              ('Fechas', _RangeMenu()),
-              ('Cuenta', _AccountMenu()),
-              ('Orden', _SortMenu()),
-            ]) ...[
-              Text(label, style: small),
-              const SizedBox(height: 6),
-              menu,
-              const SizedBox(height: 16),
-            ],
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Listo'),
-              ),
-            ),
-          ],
-        ),
+    return SheetBody(
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Listo'),
       ),
+      children: [
+        for (final (label, menu) in const [
+          ('Fechas', _RangeMenu()),
+          ('Cuenta', _AccountMenu()),
+          ('Orden', _SortMenu()),
+        ]) ...[
+          Text(label, style: small),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerLeft, child: menu),
+          const SizedBox(height: 16),
+        ],
+      ],
     );
   }
 }

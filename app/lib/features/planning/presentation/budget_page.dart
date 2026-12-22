@@ -211,37 +211,35 @@ class _Overview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      left >= 0 ? 'Te quedan' : 'Te pasaste por',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        _money(Money(left.abs(), Currency.hnl)),
-                        style: sora(
-                          28,
-                          FontWeight.w600,
-                        ).copyWith(color: left < 0 ? color : null),
-                      ),
-                    ),
-                  ],
+          Text(
+            left >= 0 ? 'Te quedan' : 'Te pasaste por',
+            style: theme.textTheme.bodySmall,
+          ),
+          SizedBox(
+            width: double.infinity,
+            // In two lines when they don't fit in one.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 12,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _money(Money(left.abs(), Currency.hnl)),
+                    style: sora(
+                      28,
+                      FontWeight.w600,
+                    ).copyWith(color: left < 0 ? color : null),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                '${_money(Money(spent, Currency.hnl))} de '
-                '${_money(Money(budget, Currency.hnl))}',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+                Text(
+                  '${_money(Money(spent, Currency.hnl))} de '
+                  '${_money(Money(budget, Currency.hnl))}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           _Bar(value: pace, marker: monthShare, color: color, height: 10),
@@ -636,23 +634,32 @@ Future<void> _setBudget(
   final result = await showDialog<(bool, Money?)>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Text('Presupuesto de ${category.name}'),
-      content: TextField(
-        key: const Key('budget.amount'),
-        controller: controller,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Tope mensual',
-          prefixText: 'L ',
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('budget.amount'),
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Tope mensual',
+              prefixText: 'L ',
+            ),
+          ),
+          if (current != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop((true, null)),
+              child: const Text('Quitar tope'),
+            ),
+          ],
+        ],
       ),
       actions: [
-        if (current != null)
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop((true, null)),
-            child: const Text('Quitar tope'),
-          ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
           child: const Text('Cancelar'),
@@ -766,6 +773,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    // Shorter than its fields with the keyboard open.
+    scrollable: true,
     title: Text(
       _parentId == null ? 'Nueva categoría' : 'Nueva subcategoría',
     ),

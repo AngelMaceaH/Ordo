@@ -358,6 +358,7 @@ abstract final class OrdoTheme {
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        errorMaxLines: 2,
         filled: true,
         fillColor: OrdoColors.glass,
         contentPadding: const EdgeInsets.symmetric(
@@ -390,6 +391,8 @@ abstract final class OrdoTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
+        // Phones need the room, most of all with the keyboard open.
+        insetPadding: const EdgeInsets.all(16),
         backgroundColor: OrdoColors.sheet,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(

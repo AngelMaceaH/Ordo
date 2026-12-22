@@ -513,6 +513,8 @@ class _AddDebtDialogState extends ConsumerState<_AddDebtDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    // Shorter than its fields with the keyboard open.
+    scrollable: true,
     title: const Text('Agregar deuda'),
     content: Form(
       key: _form,
@@ -693,10 +695,12 @@ class _LinkDialogState extends ConsumerState<_LinkDialog> {
       content: SizedBox(
         width: 480,
         height: 420,
-        child: Column(
+        // All of it scrolls: the keyboard leaves little room.
+        child: ListView(
           children: [
-            TextField(
+            TextFormField(
               autofocus: true,
+              initialValue: _query,
               decoration: const InputDecoration(
                 hintText: 'Buscar por nombre, cuenta o monto',
                 prefixIcon: Icon(Icons.search, size: 20),
@@ -705,54 +709,50 @@ class _LinkDialogState extends ConsumerState<_LinkDialog> {
               onChanged: (q) => setState(() => _query = q),
             ),
             const SizedBox(height: 8),
-            Expanded(
-              child: shown.isEmpty
-                  ? Center(
-                      child: Text(
-                        repaid
-                            ? 'No hay ingresos del último año sin vincular.'
-                            : 'No hay gastos del último año sin vincular.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    )
-                  : ListView(
-                      children: [
-                        for (final t in shown)
-                          InkWell(
-                            key: Key('loans.pick.${t.id}'),
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => unawaited(_link(t)),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 8,
-                                horizontal: 4,
-                              ),
-                              child: Row(
-                                children: [
-                                  TransactionIcon(tx: t),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: TransactionText(
-                                      tx: t,
-                                      accountName: names[t.accountId],
-                                      dateFormat: 'd MMM y',
-                                    ),
-                                  ),
-                                  TransactionAmount(tx: t),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 8),
             Text(
               repaid
                   ? 'Deja de contar como ingreso y se resta de lo que te debe.'
                   : 'Deja de contar como gasto y se suma a lo que te debe.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            const SizedBox(height: 8),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  repaid
+                      ? 'No hay ingresos del último año sin vincular.'
+                      : 'No hay gastos del último año sin vincular.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            for (final t in shown)
+              InkWell(
+                key: Key('loans.pick.${t.id}'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => unawaited(_link(t)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      TransactionIcon(tx: t),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TransactionText(
+                          tx: t,
+                          accountName: names[t.accountId],
+                          dateFormat: 'd MMM y',
+                        ),
+                      ),
+                      TransactionAmount(tx: t),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

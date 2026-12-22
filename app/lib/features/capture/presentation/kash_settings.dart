@@ -116,6 +116,7 @@ class _KashHandlesDialogState extends ConsumerState<_KashHandlesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: const Text('Tus usuarios de Kash'),
     content: TextField(
       key: const Key('kash.handles'),
@@ -124,6 +125,7 @@ class _KashHandlesDialogState extends ConsumerState<_KashHandlesDialog> {
       decoration: InputDecoration(
         hintText: '#amacea2',
         helperText: 'Solo los tuyos, no los de otras personas.',
+        helperMaxLines: 2,
         errorText: _error,
       ),
     ),

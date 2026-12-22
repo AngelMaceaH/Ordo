@@ -360,16 +360,18 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
+              if (widget.existing != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  child: const Text('Borrar pago fijo'),
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
-        if (widget.existing != null)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            child: const Text('Borrar'),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),

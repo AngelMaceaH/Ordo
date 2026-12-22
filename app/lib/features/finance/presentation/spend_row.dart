@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 
 /// A name, its amount and a thin bar with its [share] (0-1).
@@ -25,8 +26,10 @@ class SpendRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
+    // Phones: under the name, which needs the width.
+    final below = !detailLast && MediaQuery.sizeOf(context).width < wideLayout;
     final parts = [
-      if (detail != null) Text(detail!, style: theme.bodySmall),
+      if (detail != null && !below) Text(detail!, style: theme.bodySmall),
       Text(amount, style: sora(14, FontWeight.w600)),
     ];
     return Padding(
@@ -36,11 +39,18 @@ class SpendRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.titleSmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.titleSmall,
+                    ),
+                    if (below && (detail ?? '').isNotEmpty)
+                      Text(detail!, style: theme.bodySmall),
+                  ],
                 ),
               ),
               const SizedBox(width: 12),

@@ -232,7 +232,12 @@ class _AxisLabels extends StatelessWidget {
     ).textTheme.bodySmall?.copyWith(fontSize: 11, height: 1);
     Widget at(double y, int v) => Align(
       alignment: Alignment(-1, y),
-      child: Text(text(v), maxLines: 1, style: style),
+      // «L200k» in big text is smaller, not cut to «L200».
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(text(v), softWrap: false, style: style),
+      ),
     );
     return Stack(
       children: [

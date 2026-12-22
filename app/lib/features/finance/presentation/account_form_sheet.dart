@@ -224,242 +224,231 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
         )
         .toList();
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        8,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Form(
+      key: _formKey,
+      child: SheetBody(
+        action: FilledButton(
+          key: const Key('account.save'),
+          onPressed: _saving ? null : _save,
+          child: const Text('Guardar'),
+        ),
+        children: [
+          Text(
+            widget.existing == null ? 'Nueva cuenta' : 'Editar cuenta',
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            key: const Key('account.institution'),
+            initialValue: _institution,
+            decoration: const InputDecoration(labelText: 'Banco'),
+            items: [
+              for (final i in knownInstitutions)
+                DropdownMenuItem(value: i, child: Text(i)),
+              const DropdownMenuItem(
+                value: _otherInstitution,
+                child: Text('Otro'),
+              ),
+              const DropdownMenuItem(
+                value: _noInstitution,
+                child: Text('Ninguno (efectivo)'),
+              ),
+            ],
+            onChanged: (v) => setState(() => _institution = v ?? ''),
+          ),
+          if (_institution == _otherInstitution) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _otherName,
+              decoration: const InputDecoration(
+                labelText: 'Nombre del banco',
+              ),
+              validator: (v) =>
+                  (v ?? '').trim().isEmpty ? 'Escribe el banco' : null,
+            ),
+          ],
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('account.name'),
+            controller: _name,
+            decoration: const InputDecoration(
+              labelText: 'Nombre',
+              hintText: 'Ej. Débito lempiras',
+            ),
+            validator: (v) {
+              final n = (v ?? '').trim();
+              return n.isEmpty || n.length > 60 ? 'De 1 a 60 letras' : null;
+            },
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Text(
-                widget.existing == null ? 'Nueva cuenta' : 'Editar cuenta',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                key: const Key('account.institution'),
-                initialValue: _institution,
-                decoration: const InputDecoration(labelText: 'Banco'),
-                items: [
-                  for (final i in knownInstitutions)
-                    DropdownMenuItem(value: i, child: Text(i)),
-                  const DropdownMenuItem(
-                    value: _otherInstitution,
-                    child: Text('Otro'),
+              for (final k in AccountKind.values)
+                ChoiceChip(
+                  avatar: Icon(
+                    accountKindIcon(k),
+                    size: 18,
+                    color: _kind == k ? OrdoColors.onAccent : null,
                   ),
-                  const DropdownMenuItem(
-                    value: _noInstitution,
-                    child: Text('Ninguno (efectivo)'),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _institution = v ?? ''),
-              ),
-              if (_institution == _otherInstitution) ...[
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _otherName,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre del banco',
-                  ),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Escribe el banco' : null,
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('account.name'),
-                controller: _name,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre',
-                  hintText: 'Ej. Débito lempiras',
-                ),
-                validator: (v) {
-                  final n = (v ?? '').trim();
-                  return n.isEmpty || n.length > 60 ? 'De 1 a 60 letras' : null;
-                },
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final k in AccountKind.values)
-                    ChoiceChip(
-                      avatar: Icon(
-                        accountKindIcon(k),
-                        size: 18,
-                        color: _kind == k ? OrdoColors.onAccent : null,
-                      ),
-                      label: Text(accountKindLabel(k)),
-                      selected: _kind == k,
-                      onSelected: (_) => setState(() => _kind = k),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SegmentedTabs<Currency>(
-                maxWidth: double.infinity,
-                options: const [
-                  (Currency.hnl, 'Lempiras'),
-                  (Currency.usd, 'Dólares'),
-                ],
-                selected: _currency,
-                onSelected: (c) => setState(() => _currency = c),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('account.last4'),
-                controller: _last4,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Últimos 4 dígitos (opcional)',
-                  helperText:
-                      'De la cuenta y de sus tarjetas, separados por coma. '
-                      'Sirven para reconocer los correos del banco.',
-                  helperMaxLines: 2,
-                ),
-                validator: (v) => AccountDraft.parseLast4(v ?? '') == null
-                    ? 'Grupos de 4 números, separados por coma'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('account.balance'),
-                controller: _balance,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: switch (_kind) {
-                    AccountKind.loan => 'Lo que debes hoy (opcional)',
-                    AccountKind.credit => 'Deuda actual (opcional)',
-                    _ => 'Saldo actual (opcional)',
-                  },
-                  prefixText: '${_currency.symbol} ',
-                  helperText: _isLoan
-                      ? 'Cada cuota confirmada lo irá bajando.'
-                      : 'Lo que muestra hoy tu banco. Desde ahora se le '
-                            'suman tus movimientos.',
-                  helperMaxLines: 2,
-                ),
-                validator: (v) {
-                  try {
-                    _parseBalance(v ?? '');
-                    return null;
-                  } on FormatException {
-                    return 'Monto no válido';
-                  }
-                },
-              ),
-              if (_kind == AccountKind.credit) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _DayField(
-                        key: const Key('account.statementDay'),
-                        label: 'Día de corte',
-                        value: _statementDay,
-                        onChanged: (d) => setState(() => _statementDay = d),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _DayField(
-                        key: const Key('account.cardPayDay'),
-                        label: 'Fecha límite de pago',
-                        value: _paymentDay,
-                        onChanged: (d) => setState(() => _paymentDay = d),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Con estas fechas Hoy te avisa cuándo pagar la tarjeta y '
-                  'cuánto llevas gastado desde el corte.',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
-              if (_isLoan) ...[
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('account.installment'),
-                  controller: _installment,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'Cuota mensual'),
-                  validator: (v) => parseAmount(v ?? '', _currency) == null
-                      ? 'Monto no válido'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const Key('account.day'),
-                  controller: _day,
-                  readOnly: true,
-                  onTap: _pickPaymentDay,
-                  decoration: const InputDecoration(
-                    labelText: 'Día de pago',
-                    suffixIcon: Icon(Icons.calendar_month_outlined),
-                    helperText:
-                        'Elige la próxima fecha de pago; se repite ese '
-                        'día cada mes y la cuota aparece en "Por revisar".',
-                    helperMaxLines: 2,
-                  ),
-                  validator: (_) =>
-                      _paymentDay == null ? 'Elige el día de pago' : null,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  isExpanded: true,
-                  initialValue: payers.any((p) => p.id == _payFrom)
-                      ? _payFrom
-                      : null,
-                  decoration: const InputDecoration(labelText: 'Se paga desde'),
-                  items: [
-                    const DropdownMenuItem(child: Text('Sin especificar')),
-                    for (final p in payers)
-                      DropdownMenuItem(
-                        value: p.id,
-                        child: Text(
-                          p.institution == null
-                              ? p.name
-                              : '${p.institution} · ${p.name}',
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) => setState(() => _payFrom = v),
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              const SizedBox(height: 20),
-              FilledButton(
-                key: const Key('account.save'),
-                onPressed: _saving ? null : _save,
-                child: const Text('Guardar'),
-              ),
-              if (widget.existing != null)
-                TextButton(
-                  onPressed: _saving ? null : _archive,
-                  child: const Text('Archivar cuenta'),
+                  label: Text(accountKindLabel(k)),
+                  selected: _kind == k,
+                  onSelected: (_) => setState(() => _kind = k),
                 ),
             ],
           ),
-        ),
+          const SizedBox(height: 12),
+          SegmentedTabs<Currency>(
+            maxWidth: double.infinity,
+            options: const [
+              (Currency.hnl, 'Lempiras'),
+              (Currency.usd, 'Dólares'),
+            ],
+            selected: _currency,
+            onSelected: (c) => setState(() => _currency = c),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('account.last4'),
+            controller: _last4,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Últimos 4 dígitos (opcional)',
+              helperText:
+                  'De la cuenta y de sus tarjetas, separados por coma. '
+                  'Sirven para reconocer los correos del banco.',
+              helperMaxLines: 2,
+            ),
+            validator: (v) => AccountDraft.parseLast4(v ?? '') == null
+                ? 'Grupos de 4 números, separados por coma'
+                : null,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            key: const Key('account.balance'),
+            controller: _balance,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+            decoration: InputDecoration(
+              labelText: switch (_kind) {
+                AccountKind.loan => 'Lo que debes hoy (opcional)',
+                AccountKind.credit => 'Deuda actual (opcional)',
+                _ => 'Saldo actual (opcional)',
+              },
+              prefixText: '${_currency.symbol} ',
+              helperText: _isLoan
+                  ? 'Cada cuota confirmada lo irá bajando.'
+                  : 'Lo que muestra hoy tu banco. Desde ahora se le '
+                        'suman tus movimientos.',
+              helperMaxLines: 2,
+            ),
+            validator: (v) {
+              try {
+                _parseBalance(v ?? '');
+                return null;
+              } on FormatException {
+                return 'Monto no válido';
+              }
+            },
+          ),
+          if (_kind == AccountKind.credit) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _DayField(
+                    key: const Key('account.statementDay'),
+                    label: 'Día de corte',
+                    value: _statementDay,
+                    onChanged: (d) => setState(() => _statementDay = d),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _DayField(
+                    key: const Key('account.cardPayDay'),
+                    label: 'Fecha límite de pago',
+                    value: _paymentDay,
+                    onChanged: (d) => setState(() => _paymentDay = d),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Con estas fechas Hoy te avisa cuándo pagar la tarjeta y '
+              'cuánto llevas gastado desde el corte.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+          if (_isLoan) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('account.installment'),
+              controller: _installment,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Cuota mensual'),
+              validator: (v) => parseAmount(v ?? '', _currency) == null
+                  ? 'Monto no válido'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('account.day'),
+              controller: _day,
+              readOnly: true,
+              onTap: _pickPaymentDay,
+              decoration: const InputDecoration(
+                labelText: 'Día de pago',
+                suffixIcon: Icon(Icons.calendar_month_outlined),
+                helperText:
+                    'Elige la próxima fecha de pago; se repite ese '
+                    'día cada mes y la cuota aparece en "Por revisar".',
+                helperMaxLines: 2,
+              ),
+              validator: (_) =>
+                  _paymentDay == null ? 'Elige el día de pago' : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String?>(
+              isExpanded: true,
+              initialValue: payers.any((p) => p.id == _payFrom)
+                  ? _payFrom
+                  : null,
+              decoration: const InputDecoration(labelText: 'Se paga desde'),
+              items: [
+                const DropdownMenuItem(child: Text('Sin especificar')),
+                for (final p in payers)
+                  DropdownMenuItem(
+                    value: p.id,
+                    child: Text(
+                      p.institution == null
+                          ? p.name
+                          : '${p.institution} · ${p.name}',
+                    ),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _payFrom = v),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+          if (widget.existing != null) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _saving ? null : _archive,
+              child: const Text('Archivar cuenta'),
+            ),
+          ],
+        ],
       ),
     );
   }

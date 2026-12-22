@@ -655,16 +655,18 @@ class _GoalDialogState extends ConsumerState<_GoalDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
+              if (widget.existing != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  child: const Text('Borrar meta'),
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
-        if (widget.existing != null)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            child: const Text('Borrar'),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),

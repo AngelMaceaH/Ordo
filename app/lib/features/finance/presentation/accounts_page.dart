@@ -252,7 +252,7 @@ class _AccountTile extends StatelessWidget {
                   children: [
                     Text(
                       account.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: sora(14, FontWeight.w600),
                     ),

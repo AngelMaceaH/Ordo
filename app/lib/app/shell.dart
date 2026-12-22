@@ -150,7 +150,9 @@ class AppShell extends StatelessWidget {
                       child: child,
                     ),
                   ),
-                  _BottomBar(index: index),
+                  // Its place is for the page while writing.
+                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                    _BottomBar(index: index),
                 ],
               ),
       ),

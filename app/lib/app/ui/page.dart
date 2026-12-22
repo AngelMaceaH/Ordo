@@ -61,7 +61,16 @@ class ShellPage extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(title, style: theme.textTheme.headlineMedium),
+                // Next to a button, smaller rather than cut in two.
+                child: action == null
+                    ? Text(title, style: theme.textTheme.headlineMedium)
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          title,
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                      ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 6),
