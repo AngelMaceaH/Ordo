@@ -69,7 +69,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-        find.textContaining(RegExp(r'^Bue(nos|nas) \w+,$')),
+        find.textContaining(RegExp(r'^Bue(nos|nas) \S+,$')),
         findsOneWidget,
       );
       expect(find.text('Patrimonio neto'), findsOneWidget);

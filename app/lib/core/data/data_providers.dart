@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/local/local_repositories.dart';
 import 'package:ordo/core/data/sync/supabase_sync_remote.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/capture/domain/notification_uploader.dart';
+import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
@@ -31,7 +34,12 @@ final syncControllerProvider = Provider<SyncController>((ref) {
     ref.watch(databaseProvider),
     SupabaseSyncRemote(ref.watch(supabaseClientProvider)),
   );
-  final controller = SyncController(engine)..start();
+  final uploader = ref.watch(notificationUploaderProvider);
+  final controller = SyncController(
+    engine,
+    // First, so the pull that follows brings the new movements.
+    beforeSync: uploader?.upload,
+  )..start();
   ref.onDispose(controller.dispose);
   return controller;
 });
@@ -65,34 +73,55 @@ final userStatsRepositoryProvider = Provider<UserStatsRepository>(
   (ref) => LocalUserStatsRepository(ref.watch(databaseProvider)),
 );
 
-/// Decides *when* to sync: at start, shortly after local writes (debounced),
-/// periodically while the app is open, and on demand.
+/// Sends the bank notifications read by the phone; null off Android.
+final notificationUploaderProvider = Provider<NotificationUploader?>((ref) {
+  final device = ref.watch(deviceNotificationsProvider);
+  if (device == null) return null;
+  return NotificationUploader(
+    device,
+    ref.watch(notificationInboxProvider),
+    ref.watch(currentUserIdProvider),
+  );
+});
+
+/// Decides *when* to sync: at start, when the app comes back to the front,
+/// shortly after local writes (debounced), periodically while the app is
+/// open, and on demand.
 final class SyncController {
-  SyncController(this.engine);
+  SyncController(this.engine, {this.beforeSync});
 
   final SyncEngine engine;
+
+  /// Runs before each sync. Must not throw.
+  final Future<void> Function()? beforeSync;
 
   static const Duration debounce = Duration(milliseconds: 800);
   static const Duration interval = Duration(minutes: 2);
 
   Timer? _debounce;
   Timer? _periodic;
+  AppLifecycleListener? _lifecycle;
 
   void start() {
-    unawaited(engine.sync());
-    _periodic = Timer.periodic(interval, (_) => engine.sync());
+    unawaited(syncNow());
+    _periodic = Timer.periodic(interval, (_) => syncNow());
+    _lifecycle = AppLifecycleListener(onResume: syncNow);
   }
 
   void requestSync() {
     _debounce?.cancel();
-    _debounce = Timer(debounce, engine.sync);
+    _debounce = Timer(debounce, syncNow);
   }
 
-  Future<void> syncNow() => engine.sync();
+  Future<void> syncNow() async {
+    await beforeSync?.call();
+    await engine.sync();
+  }
 
   void dispose() {
     _debounce?.cancel();
     _periodic?.cancel();
+    _lifecycle?.dispose();
     unawaited(engine.dispose());
   }
 }

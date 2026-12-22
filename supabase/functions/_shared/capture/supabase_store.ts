@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.120.1";
 import type { CaptureRecord, CaptureStore, NewCapturedTransaction } from "./pipeline.ts";
+import type { CaptureSource } from "./types.ts";
 
 /** Service-role client. Bypasses RLS, so every query filters by user explicitly. */
 export function serviceClient(): SupabaseClient {
@@ -23,11 +24,11 @@ export class SupabaseCaptureStore implements CaptureStore {
     return data?.user_id ?? null;
   }
 
-  async alreadyProcessed(providerMessageId: string): Promise<boolean> {
+  async alreadyProcessed(source: CaptureSource, providerMessageId: string): Promise<boolean> {
     const { count, error } = await this.db
       .from("raw_captures")
       .select("id", { count: "exact", head: true })
-      .eq("source", "email")
+      .eq("source", source)
       .eq("provider_message_id", providerMessageId);
     if (error) throw error;
     return (count ?? 0) > 0;
@@ -73,60 +74,49 @@ export class SupabaseCaptureStore implements CaptureStore {
     return (data?.kash_handles as string[] | undefined) ?? [];
   }
 
-  async insertTransaction(tx: NewCapturedTransaction, accountId: string | null): Promise<string> {
-    const { data, error } = await this.db
-      .from("transactions")
-      .upsert(
-        {
-          user_id: tx.userId,
-          account_id: accountId,
-          direction: tx.direction,
-          amount_minor: tx.amountMinor,
-          currency: tx.currency,
-          merchant: tx.merchant,
-          occurred_at: tx.occurredAt.toISOString(),
-          source: "email",
-          status: "pending_review",
-          external_ref: tx.externalRef,
-        },
-        { onConflict: "user_id,source,external_ref", ignoreDuplicates: true },
-      )
-      .select("id");
-    if (error) throw error;
-    if (data && data.length > 0) return data[0].id as string;
-
-    // Already existed (duplicate delivery): return the existing row.
-    const existing = await this.db
-      .from("transactions")
-      .select("id")
-      .eq("user_id", tx.userId)
-      .eq("source", "email")
-      .eq("external_ref", tx.externalRef)
-      .single();
-    if (existing.error) throw existing.error;
-    return existing.data.id as string;
-  }
-
-  async saveCapture(r: CaptureRecord, transactionId: string | null): Promise<void> {
-    const { error } = await this.db.from("raw_captures").upsert(
-      {
-        user_id: r.userId,
-        source: "email",
-        provider_message_id: r.providerMessageId,
-        recipient: r.recipient,
-        sender: r.sender.slice(0, 320),
-        subject: r.subject,
-        received_at: r.receivedAt.toISOString(),
-        body_text: r.bodyText,
-        status: r.status,
-        parser: r.parser,
-        error: r.error,
-        transaction_id: transactionId,
+  async recordTransaction(
+    r: CaptureRecord,
+    tx: NewCapturedTransaction,
+  ): Promise<{ transactionId: string; merged: boolean }> {
+    const { data, error } = await this.db.rpc("record_captured_transaction", {
+      p_capture: {
+        ...captureRow(r),
+        direction: tx.direction,
+        amount_minor: tx.amountMinor,
+        currency: tx.currency,
+        occurred_at: tx.occurredAt.toISOString(),
+        merchant: tx.merchant,
+        card_last4: tx.cardLast4,
+        institution: tx.institution ?? null,
+        account_id: tx.accountId,
       },
-      { onConflict: "source,provider_message_id" },
-    );
+    }).single<{ transaction_id: string; merged: boolean }>();
+    if (error) throw error;
+    return { transactionId: data.transaction_id, merged: data.merged };
+  }
+
+  async saveCapture(r: CaptureRecord): Promise<void> {
+    const { error } = await this.db.from("raw_captures").upsert(captureRow(r), {
+      onConflict: "source,provider_message_id",
+    });
     if (error) throw error;
   }
+}
+
+function captureRow(r: CaptureRecord) {
+  return {
+    user_id: r.userId,
+    source: r.source,
+    provider_message_id: r.providerMessageId,
+    recipient: r.recipient,
+    sender: r.sender.slice(0, 320),
+    subject: r.subject,
+    received_at: r.receivedAt.toISOString(),
+    body_text: r.bodyText,
+    status: r.status,
+    parser: r.parser,
+    error: r.error,
+  };
 }
 
 export async function getState(db: SupabaseClient, key: string): Promise<string | null> {

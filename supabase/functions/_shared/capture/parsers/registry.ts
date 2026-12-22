@@ -1,6 +1,7 @@
 import type { EmailParser } from "../types.ts";
 import { bacParser } from "./bac.ts";
 import { banpaisParser } from "./banpais.ts";
+import { declinedParser } from "./declined.ts";
 import { elgaParser } from "./elga.ts";
 import { ficohsaParser } from "./ficohsa.ts";
 import { genericParser } from "./generic.ts";
@@ -32,4 +33,21 @@ export function institutionFor(sender: string): string | null {
 /** Parsers to try: notices without a movement first, then most specific. */
 export function parsersFor(sender: string): EmailParser[] {
   return [noticeParser, ...banksFor(sender).map((p) => p.parser), genericParser];
+}
+
+/** Name of the bank as used for accounts, or null when Ordo does not know it. */
+export function knownInstitution(name: string): string | null {
+  return BANK_PARSERS.find((p) => p.institution === name)?.institution ?? null;
+}
+
+/**
+ * Parsers for a bank app's notification. Kash has none until there are real
+ * samples: whether a Kash transfer is an expense depends on its recipient, so
+ * guessing would record moves between the user's own accounts as spending.
+ * Its email receipt still records it.
+ */
+export function notificationParsersFor(institution: string): EmailParser[] {
+  if (institution === "Kash") return [];
+  const bank = BANK_PARSERS.filter((p) => p.institution === institution).map((p) => p.parser);
+  return [noticeParser, declinedParser, ...bank, genericParser];
 }

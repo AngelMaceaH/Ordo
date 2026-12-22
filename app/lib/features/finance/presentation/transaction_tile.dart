@@ -97,12 +97,14 @@ class TransactionText extends StatelessWidget {
   const TransactionText({
     required this.tx,
     this.accountName,
+    this.categoryName,
     this.dateFormat = 'd MMM · HH:mm',
     super.key,
   });
 
   final Transaction tx;
   final String? accountName;
+  final String? categoryName;
   final String dateFormat;
 
   @override
@@ -127,6 +129,7 @@ class TransactionText extends StatelessWidget {
           [
             date,
             ?loanLabel(tx),
+            ?categoryName,
             ?accountName,
           ].join(' · '),
           maxLines: 1,

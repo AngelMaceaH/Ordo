@@ -469,7 +469,9 @@
   // authenticate with their own shared secret instead of a Supabase JWT.
   "functions": {
     "ingest-email": { "verify_jwt": false },
-    "gmail-push": { "verify_jwt": false }
+    "gmail-push": { "verify_jwt": false },
+    // Called by the app; it checks the user's JWT itself.
+    "ingest-notifications": { "verify_jwt": false }
   },
 
   "analytics": {
