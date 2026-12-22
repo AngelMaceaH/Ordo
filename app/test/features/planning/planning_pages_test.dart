@@ -19,6 +19,7 @@ import 'package:ordo/features/planning/presentation/recurring_page.dart';
 
 final class _FakeRepo implements PlanningRepository {
   final claims = <String>[];
+  final budgets = <String, int?>{};
 
   @override
   Stream<List<Category>> watchCategories() => Stream.value(const []);
@@ -33,7 +34,10 @@ final class _FakeRepo implements PlanningRepository {
   @override
   Future<void> remove(String table, String id) async {}
   @override
-  Future<void> setBudget(String c, String cur, int? amount) async {}
+  Future<void> setBudget(String c, String cur, int? amount) async {
+    budgets[c] = amount;
+  }
+
   @override
   Future<int> claimGoal(String goalId) async {
     claims.add('goal:$goalId');
@@ -209,6 +213,40 @@ void main() {
       });
     }
   }
+
+  testWidgets('suggests budgets from the income and saves them', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _FakeRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(repo),
+        child: const MaterialApp(home: BudgetPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('budget.suggest')));
+    await tester.pumpAndSettle();
+    // No fixed income yet: it has to be typed.
+    expect(find.textContaining('Escribe tu ingreso'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('budget.income')), '34000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('para ahorrar'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('budget.suggested.Entretenimiento')),
+      '700',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('budget.applySuggested')));
+    await tester.pumpAndSettle();
+    // The share of a category without a guide, and the amount typed over.
+    expect(repo.budgets, {'food': 65000, 'fun': 70000});
+    expect(find.byKey(const Key('budget.suggestions')), findsNothing);
+  });
 
   testWidgets('budget page shows spend against the budget', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);

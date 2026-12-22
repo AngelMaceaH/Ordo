@@ -7,6 +7,7 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/planning/domain/budget_suggestion.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 
@@ -111,9 +112,81 @@ final budgetLimitsProvider = Provider<Map<String, int>>(
   },
 );
 
+/// Monthly income from the active fixed payments, in HNL; 0 without any.
+final fixedIncomeProvider = Provider<int>(
+  (ref) => [
+    for (final r
+        in ref.watch(recurringProvider).value ?? const <RecurringPayment>[])
+      if (r.active &&
+          r.direction == TransactionDirection.income &&
+          r.amount.currency == Currency.hnl)
+        r.amount.minorUnits,
+  ].fold(0, (a, b) => a + b),
+);
+
+/// What is spent in a month per category (HNL): the higher of this month and
+/// the last one, so a month that just started doesn't look cheap.
+final typicalSpendProvider = Provider<Map<String, int>>((ref) {
+  final result = <String, int>{};
+  for (final txs in [
+    ref.watch(thisMonthMovementsProvider).value,
+    ref.watch(lastMonthMovementsProvider).value,
+  ]) {
+    final month = spendByCategory(txs ?? const [], Currency.hnl);
+    for (final MapEntry(key: id, value: spent) in month.entries) {
+      if (id != null && spent > (result[id] ?? 0)) result[id] = spent;
+    }
+  }
+  return result;
+});
+
+/// Suggested budget per category id for a monthly income, in HNL.
+// The family type is long and says nothing new.
+// ignore: specify_nonobvious_property_types
+final suggestedBudgetsProvider = Provider.family<Map<String, int>, int>((
+  ref,
+  income,
+) {
+  final categories =
+      (ref.watch(categoriesProvider).value ?? const <Category>[]).assignable;
+  final fixed = <String, int>{};
+  void add(String? id, Money amount) {
+    if (id == null || amount.currency != Currency.hnl) return;
+    fixed[id] = (fixed[id] ?? 0) + amount.minorUnits;
+  }
+
+  for (final r
+      in ref.watch(recurringProvider).value ?? const <RecurringPayment>[]) {
+    if (r.active && r.direction == TransactionDirection.expense) {
+      add(r.categoryId, r.amount);
+    }
+  }
+  final loans = [
+    for (final c in categories)
+      if (c.name.toLowerCase() == loansCategory) c.id,
+  ].firstOrNull;
+  final balances = ref.watch(accountBalancesProvider);
+  for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) {
+    final installment = a.loanInstallment;
+    // A loan already paid has nothing due.
+    if (a.kind == AccountKind.loan &&
+        installment != null &&
+        (balances[a.id]?.minorUnits ?? -1) < 0) {
+      add(loans, installment);
+    }
+  }
+  return suggestBudgets(
+    income: income,
+    categories: {for (final c in categories) c.id: c.name},
+    typical: ref.watch(typicalSpendProvider),
+    fixed: fixed,
+  );
+});
+
 IconData categoryIcon(String key) => switch (key) {
   'restaurant' => Icons.restaurant,
   'dining' => Icons.dinner_dining_outlined,
+  'fastfood' => Icons.fastfood_outlined,
   'shopping_cart' => Icons.shopping_cart_outlined,
   'directions_car' => Icons.directions_car_outlined,
   'medical' => Icons.medical_services_outlined,
@@ -131,6 +204,9 @@ IconData categoryIcon(String key) => switch (key) {
   'shield' => Icons.shield_outlined,
   'devices' => Icons.devices_other,
   'celebration' => Icons.celebration_outlined,
+  'loan' => Icons.request_quote_outlined,
+  'percent' => Icons.percent,
+  'emergency' => Icons.emergency_outlined,
   _ => Icons.sell_outlined,
 };
 
@@ -139,6 +215,7 @@ const pickableIcons = [
   'tag',
   'restaurant',
   'dining',
+  'fastfood',
   'shopping_cart',
   'directions_car',
   'medical',
@@ -156,4 +233,7 @@ const pickableIcons = [
   'shield',
   'devices',
   'celebration',
+  'loan',
+  'percent',
+  'emergency',
 ];

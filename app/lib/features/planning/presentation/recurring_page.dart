@@ -247,7 +247,8 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
         if (a.kind != AccountKind.loan) a,
     ];
-    final categories = ref.watch(categoriesProvider).value ?? const [];
+    final categories =
+        (ref.watch(categoriesProvider).value ?? const <Category>[]).assignable;
     return AlertDialog(
       title: Text(
         widget.existing == null ? 'Nuevo pago fijo' : 'Editar pago fijo',

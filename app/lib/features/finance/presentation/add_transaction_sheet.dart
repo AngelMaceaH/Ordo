@@ -244,7 +244,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
   List<Widget> _categoryFields(ThemeData theme) {
     final categories =
-        ref.watch(categoriesProvider).value ?? const <Category>[];
+        (ref.watch(categoriesProvider).value ?? const <Category>[]).assignable;
     if (categories.isEmpty) return const [];
     ref.watch(merchantCategoryProvider);
     final current = _category(_merchant.text);

@@ -62,17 +62,21 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
     final theme = Theme.of(context);
     final month = _month;
     final txs = ref.watch(lastMonthMovementsProvider).value ?? const [];
-    final categories = {
-      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-        c.id: c,
-    };
+    // Parts count in their whole.
+    final categories =
+        (ref.watch(categoriesProvider).value ?? const <Category>[]).wholes;
     final totals =
         summarize(txs)[Currency.hnl] ?? CurrencyTotals.zero(Currency.hnl);
     final income = totals.income.minorUnits;
     final expense = totals.expense.minorUnits;
     final saved = income - expense;
     final rate = income <= 0 ? null : saved * 100 ~/ income;
-    final byCategory = spendByCategory(txs, Currency.hnl).entries.toList()
+    final spend = <String?, int>{};
+    for (final e in spendByCategory(txs, Currency.hnl).entries) {
+      final id = categories[e.key]?.id ?? e.key;
+      spend[id] = (spend[id] ?? 0) + e.value;
+    }
+    final byCategory = spend.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final biggest = [
       for (final t in txs)

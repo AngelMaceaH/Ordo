@@ -20,6 +20,7 @@ import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/budget_suggestions_dialog.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 String _money(Money m) => m.format(locale: 'es_419');
@@ -49,6 +50,23 @@ const List<(String, String)> planTabs = [
   (AppRoutes.goals, 'Metas'),
 ];
 
+/// A category with its spending and limit, in minor units; with [parts], both
+/// are the sum of theirs.
+@immutable
+class _Row {
+  const _Row({
+    required this.category,
+    required this.spent,
+    required this.limit,
+    required this.parts,
+  });
+
+  final Category category;
+  final int spent;
+  final int? limit;
+  final List<_Row> parts;
+}
+
 /// This month's spending by category against each budget.
 class BudgetPage extends ConsumerWidget {
   const BudgetPage({super.key});
@@ -63,14 +81,33 @@ class BudgetPage extends ConsumerWidget {
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
 
-    final rows =
-        [
-          for (final c in categories) (c, spend[c.id] ?? 0, limits[c.id]),
-        ]..sort((a, b) {
-          // Budgeted first, then by what was spent.
-          final byBudget = (b.$3 == null ? 0 : 1) - (a.$3 == null ? 0 : 1);
-          return byBudget != 0 ? byBudget : b.$2.compareTo(a.$2);
-        });
+    List<_Row> sorted(Iterable<_Row> rows) => [...rows]
+      ..sort((a, b) {
+        // Budgeted first, then by what was spent.
+        final byBudget = (b.limit == null ? 0 : 1) - (a.limit == null ? 0 : 1);
+        return byBudget != 0 ? byBudget : b.spent.compareTo(a.spent);
+      });
+    // A category with parts adds them up and lists them below.
+    final wholes = categories.wholes;
+    _Row row(Category c) {
+      final parts = sorted(categories.partsOf(c).map(row));
+      final partLimits = [for (final p in parts) ?p.limit];
+      return _Row(
+        category: c,
+        spent: parts.fold(spend[c.id] ?? 0, (sum, p) => sum + p.spent),
+        limit: parts.isEmpty
+            ? limits[c.id]
+            : partLimits.isEmpty
+            ? null
+            : partLimits.fold<int>(0, (sum, l) => sum + l),
+        parts: parts,
+      );
+    }
+
+    final rows = sorted([
+      for (final c in categories)
+        if (wholes[c.id]!.id == c.id) row(c),
+    ]);
     final uncategorized = [
       for (final t in txs)
         if (isCountedSpend(t) &&
@@ -112,18 +149,28 @@ class BudgetPage extends ConsumerWidget {
           if (uncategorized.isNotEmpty) _UncategorizedRow(items: uncategorized),
           CardHeader(
             'Gasto de ${DateFormat.MMMM('es').format(now)} por categoría',
+            trailing: TextButton.icon(
+              key: const Key('budget.suggest'),
+              onPressed: () => unawaited(showBudgetSuggestions(context)),
+              icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+              label: const Text('Sugerir topes'),
+            ),
           ),
           const SizedBox(height: 8),
           RowGroup(
             key: const Key('budget.categories'),
             children: [
-              for (final (c, spent, limit) in rows)
-                _CategoryRow(
-                  category: c,
-                  spent: spent,
-                  limit: limit,
-                  monthShare: now.day / daysInMonth,
-                ),
+              for (final r in rows) ...[
+                _CategoryRow(row: r, monthShare: now.day / daysInMonth),
+                for (final p in r.parts)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 30),
+                    child: _CategoryRow(
+                      row: p,
+                      monthShare: now.day / daysInMonth,
+                    ),
+                  ),
+              ],
             ],
           ),
         ],
@@ -157,9 +204,9 @@ class _Overview extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Toca una categoría para ver sus gastos, o "Tope" para ponerle '
-                'un límite mensual. Al cerrar '
-                'el mes dentro del presupuesto ganas 150 XP.',
+                'Toca "Sugerir topes" y Ordo propone un límite mensual para '
+                'cada categoría según tu ingreso. Al cerrar el mes dentro del '
+                'presupuesto ganas 150 XP.',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -276,22 +323,15 @@ class _Bar extends StatelessWidget {
 }
 
 class _CategoryRow extends ConsumerWidget {
-  const _CategoryRow({
-    required this.category,
-    required this.spent,
-    required this.limit,
-    required this.monthShare,
-  });
+  const _CategoryRow({required this.row, required this.monthShare});
 
-  final Category category;
-  final int spent;
-  final int? limit;
+  final _Row row;
   final double monthShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final limit = this.limit;
+    final _Row(:category, :spent, :limit, :parts) = row;
     final pace = limit == null ? 0.0 : spent / limit;
     final color = limit == null
         ? OrdoColors.accent
@@ -342,13 +382,16 @@ class _CategoryRow extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                _LimitButton(
-                  key: Key('budget.limit.${category.name}'),
-                  hasLimit: limit != null,
-                  onPressed: () =>
-                      unawaited(_setBudget(context, ref, category, limit)),
-                ),
+                // The limit of a whole is the sum of its parts'.
+                if (parts.isEmpty) ...[
+                  const SizedBox(width: 8),
+                  _LimitButton(
+                    key: Key('budget.limit.${category.name}'),
+                    hasLimit: limit != null,
+                    onPressed: () =>
+                        unawaited(_setBudget(context, ref, category, limit)),
+                  ),
+                ],
               ],
             ),
             if (limit != null) ...[
@@ -417,6 +460,12 @@ class _CategoryMovementsDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final category = this.category;
+    final parts = category == null
+        ? const <Category>[]
+        : (ref.watch(categoriesProvider).value ?? const <Category>[]).partsOf(
+            category,
+          );
+    final ids = {category?.id, for (final p in parts) p.id};
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final names = {for (final a in accounts) a.id: a.name};
     final items = [
@@ -425,7 +474,7 @@ class _CategoryMovementsDialog extends ConsumerWidget {
               const <Transaction>[])
         if (isCountedSpend(t) &&
             t.amount.currency == Currency.hnl &&
-            t.categoryId == category?.id &&
+            ids.contains(t.categoryId) &&
             // Installment parts can't be edited one by one.
             (category != null || !t.id.contains('#')))
           t,
@@ -500,7 +549,7 @@ class _CategoryMovementsDialog extends ConsumerWidget {
               ),
       ),
       actions: [
-        if (category != null)
+        if (category != null && parts.isEmpty)
           OutlinedButton.icon(
             onPressed: () =>
                 unawaited(_setBudget(context, ref, category, limit)),

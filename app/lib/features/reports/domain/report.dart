@@ -541,13 +541,14 @@ Report buildReport({
     ]..sort((a, b) => b.total.compareTo(a.total));
   }
 
-  final categoryNames = {for (final c in categories) c.id: c.name};
+  // Parts count in their whole.
+  final wholes = categories.wholes;
   final accountNames = {for (final a in accounts) a.id: a.name};
   (String, String) byName(_Entry e) =>
       e.name == null ? ('', 'Sin nombre') : (foldForSearch(e.name!), e.name!);
   (String, String) byCategory(_Entry e) {
-    final name = categoryNames[e.tx.categoryId];
-    return name == null ? ('', 'Sin categoría') : (e.tx.categoryId!, name);
+    final c = wholes[e.tx.categoryId];
+    return c == null ? ('', 'Sin categoría') : (c.id, c.name);
   }
 
   final spentToDate = spent.where(happened).toList();
@@ -689,7 +690,7 @@ Report buildReport({
         amount: sizes.first.total,
       ),
     ?_fewLarge(largest, sum(spentToDate)),
-    ?_uncategorized(spent, categoryNames, expense),
+    ?_uncategorized(spent, wholes, expense),
   ];
 
   return Report(
@@ -950,10 +951,10 @@ Finding? _fewLarge(List<_Entry> largest, int total) {
 
 Finding? _uncategorized(
   List<_Entry> spent,
-  Map<String, String> names,
+  Map<String, Category> known,
   int expense,
 ) {
-  final without = spent.where((e) => !names.containsKey(e.tx.categoryId));
+  final without = spent.where((e) => !known.containsKey(e.tx.categoryId));
   final pct = percentOf(without.fold(0, (s, e) => s + e.minor), expense) ?? 0;
   return pct < 10
       ? null
