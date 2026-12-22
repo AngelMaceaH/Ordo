@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 
@@ -15,6 +16,7 @@ Transaction _tx(
   String? to,
   String? category,
   int? installments,
+  String? merchant,
 }) => Transaction(
   id: 't${_n++}',
   userId: 'u',
@@ -27,6 +29,7 @@ Transaction _tx(
   toAccountId: to,
   categoryId: category,
   installments: installments,
+  merchant: merchant,
 );
 
 Account _card({int? pay = 24, int? close = 5}) => Account(
@@ -109,9 +112,19 @@ void main() {
     final today = DateTime(2026, 12, 20);
 
     test('periods', () {
-      expect(Challenge.noCardWeek.periodOf(today), DateTime(2026, 12, 14));
-      expect(Challenge.noCardWeek.lastFinished(today), DateTime(2026, 12, 7));
-      expect(Challenge.save10.lastFinished(today), DateTime(2026, 11));
+      final calendar = MoneyMonths.calendar(today);
+      expect(
+        Challenge.noCardWeek.lastFinished(calendar),
+        DateTime(2026, 12, 7),
+      );
+      expect(Challenge.save10.lastFinished(calendar), DateTime(2026, 11));
+
+      // The salary of Dec 30 closed December.
+      final payday = DateTime(2026, 12, 30);
+      final paid = MoneyMonths.of([
+        _tx(TransactionDirection.income, 1, payday, merchant: 'Salario'),
+      ], payday);
+      expect(Challenge.save10.lastFinished(paid), DateTime(2026, 12));
     });
 
     ChallengeProgress run(
@@ -120,7 +133,6 @@ void main() {
       Map<String, int> budgets = const {},
     }) => challengeProgress(
       c,
-      start: c.periodOf(today),
       today: today,
       periodTxs: txs,
       creditIds: {'c'},

@@ -11,6 +11,7 @@ final class Category {
     required this.name,
     required this.icon,
     required this.isDefault,
+    this.parentId,
   });
 
   factory Category.fromRow(Map<String, dynamic> r) => Category(
@@ -18,6 +19,7 @@ final class Category {
     name: r['name'] as String,
     icon: (r['icon'] as String?) ?? 'tag',
     isDefault: r['user_id'] == null,
+    parentId: r['parent_id'] as String?,
   );
 
   final String id;
@@ -26,6 +28,50 @@ final class Category {
   /// Icon key, see `categoryIcon` in the presentation layer.
   final String icon;
   final bool isDefault;
+
+  /// The main category this one is a subcategory of.
+  final String? parentId;
+}
+
+/// Categories with what they are a part of.
+extension CategoryTree on Iterable<Category> {
+  /// Those that are not inside another one.
+  List<Category> get main {
+    final all = wholes;
+    return [
+      for (final c in this)
+        if (all[c.id]!.id == c.id) c,
+    ];
+  }
+
+  /// Each main category followed by its subcategories.
+  List<Category> get nested => [
+    for (final c in main) ...[c, ...partsOf(c)],
+  ];
+
+  /// Those a limit is suggested for: the subcategories, or the main category
+  /// when it has none or already has its own limit in [limits].
+  List<Category> budgetable(Map<String, int> limits) => [
+    for (final c in main)
+      if (partsOf(c) case final parts
+          when parts.isNotEmpty && !limits.containsKey(c.id))
+        ...parts
+      else
+        c,
+  ];
+
+  /// The parts of [whole], or none.
+  List<Category> partsOf(Category whole) => [
+    for (final c in this)
+      if (c.parentId == whole.id) c,
+  ];
+
+  /// Each category id with the whole it counts in (itself when it is not a
+  /// part, or its whole is gone).
+  Map<String, Category> get wholes {
+    final byId = {for (final c in this) c.id: c};
+    return {for (final c in this) c.id: byId[c.parentId] ?? c};
+  }
 }
 
 /// How much the user wants to spend at most in a category each month.

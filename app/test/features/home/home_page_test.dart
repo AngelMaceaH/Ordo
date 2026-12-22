@@ -29,8 +29,8 @@ void main() {
     ) async {
       await pump(tester, width: width);
       expect(find.textContaining('Angel'), findsWidgets);
-      // 45,230.75 + 12,000 + 850 - 12,587.73
-      expect(find.text('L45,493.02'), findsOneWidget);
+      // 45,230.75 + 850 - 12,587.73; the contributions are locked.
+      expect(find.text('L33,493.02'), findsOneWidget);
       expect(find.text('Movimientos por revisar'), findsOneWidget);
       expect(find.text('Tarjeta Visa Clásica'), findsOneWidget);
       expect(find.text('Supermercado La Colonia'), findsWidgets);
@@ -54,6 +54,16 @@ void main() {
     await pump(tester);
     expect(find.byKey(const Key('home.overview')), findsNothing);
   });
+
+  for (final width in [375.0, 1280.0, 2560.0]) {
+    testWidgets('shows the room left on the card at $width px', (tester) async {
+      await pump(tester, width: width);
+      expect(find.byKey(const Key('home.cardRoom')), findsOneWidget);
+      expect(find.textContaining('Debes L12,587.73 de L'), findsOneWidget);
+      await pump(tester, width: width, empty: true);
+      expect(find.byKey(const Key('home.cardRoom')), findsNothing);
+    });
+  }
 
   testWidgets('the arrows change the month', (tester) async {
     await pump(tester);

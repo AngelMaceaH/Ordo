@@ -1,3 +1,4 @@
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 
 /// Why a planning change was not saved.
@@ -27,6 +28,11 @@ abstract interface class PlanningRepository {
   Stream<List<RecurringPayment>> watchRecurring();
   Stream<List<SavingsGoal>> watchGoals();
 
+  /// Months whose close was already shown, on any device. Recording works
+  /// offline too.
+  Stream<List<CloseRecord>> watchCloses();
+  Future<void> recordClose(CloseRecord record);
+
   /// Inserts or updates by `id`. Throws [PlanningFailure].
   Future<void> save(String table, Map<String, Object?> row);
 
@@ -45,7 +51,8 @@ abstract interface class PlanningRepository {
   /// the target held now (0-100). Throws [PlanningFailure].
   Future<int> claimGoal(String goalId);
 
-  /// Awards a finished challenge if it was met; returns whether it was.
+  /// Awards a finished challenge if it was met; returns whether it was. A
+  /// monthly [period] is day 1 of the month the user's month is named after.
   /// Throws [PlanningFailure].
   Future<bool> claimChallenge(String code, DateTime period);
 

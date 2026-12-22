@@ -11,6 +11,7 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 640;
@@ -21,15 +22,27 @@ const double fullSideBar = 1100;
 /// Widest the page content grows on big screens; it stays centered.
 const double maxContentWidth = 1840;
 
+/// The same for the reports, whose many cards fill a whole big screen.
+const double maxReportWidth = 2480;
+
 /// A section of the app; it may hold several pages (its tabs).
 class _Dest {
-  const _Dest(this.paths, this.label, this.icon, this.selectedIcon);
+  const _Dest(
+    this.paths,
+    this.label,
+    this.icon,
+    this.selectedIcon, {
+    this.parent,
+  });
 
   /// The first one opens when the section is chosen.
   final List<String> paths;
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// Section it is reached from on phones, whose bar has no room for it.
+  final String? parent;
 }
 
 const _destinations = [
@@ -40,7 +53,7 @@ const _destinations = [
     Icons.home_rounded,
   ),
   _Dest(
-    [AppRoutes.movements, AppRoutes.analysis],
+    [AppRoutes.movements],
     'Movimientos',
     Icons.receipt_long_outlined,
     Icons.receipt_long,
@@ -50,6 +63,13 @@ const _destinations = [
     'Cuentas',
     Icons.account_balance_outlined,
     Icons.account_balance,
+  ),
+  _Dest(
+    [AppRoutes.reports],
+    'Reportes',
+    Icons.insights_outlined,
+    Icons.insights,
+    parent: AppRoutes.movements,
   ),
   _Dest(
     [
@@ -62,6 +82,19 @@ const _destinations = [
     Icons.track_changes_outlined,
     Icons.track_changes,
   ),
+  _Dest(
+    [AppRoutes.advisor],
+    'Chat',
+    Icons.chat_bubble_outline,
+    Icons.chat_bubble,
+    parent: AppRoutes.home,
+  ),
+];
+
+/// The sections of the phone's bar.
+final List<_Dest> _phoneDestinations = [
+  for (final d in _destinations)
+    if (d.parent == null) d,
 ];
 
 /// Navigation frame around the signed-in screens.
@@ -75,43 +108,54 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     // -1 on the settings, which open from the profile.
-    final index = _destinations.indexWhere((d) => d.paths.contains(location));
+    final wide = width >= wideLayout;
+    var index = _destinations.indexWhere((d) => d.paths.contains(location));
+    if (!wide && index >= 0) {
+      final path = _destinations[index].parent ?? location;
+      index = _phoneDestinations.indexWhere((d) => d.paths.contains(path));
+    }
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
-      child: width >= wideLayout
-          ? Row(
-              children: [
-                _SideBar(
-                  index: index,
-                  full: width >= fullSideBar,
-                  inSettings: location == AppRoutes.settings,
-                ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: maxContentWidth,
+      child: MonthCloseWatcher(
+        child: wide
+            ? Row(
+                children: [
+                  _SideBar(
+                    index: index,
+                    full: width >= fullSideBar,
+                    inSettings: location == AppRoutes.settings,
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: location == AppRoutes.reports
+                              ? maxReportWidth
+                              : maxContentWidth,
+                        ),
+                        child: child,
                       ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
                       child: child,
                     ),
                   ),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeBottom: true,
-                    child: child,
-                  ),
-                ),
-                _BottomBar(index: index),
-              ],
-            ),
+                  // Its place is for the page while writing.
+                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                    _BottomBar(index: index),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -310,7 +354,7 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tab(int i) {
-      final d = _destinations[i];
+      final d = _phoneDestinations[i];
       return Expanded(
         child: _BarItem(
           label: d.label,

@@ -216,22 +216,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: wide ? 1040 : 440),
-            child: wide
-                ? Row(
-                    children: [
-                      Expanded(child: hero),
-                      const SizedBox(width: 56),
-                      SizedBox(width: 420, child: form),
-                    ],
-                  )
-                : Column(
-                    children: [hero, const SizedBox(height: 32), form],
-                  ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: wide ? 1040 : 440),
+              child: wide
+                  ? Row(
+                      children: [
+                        Expanded(child: hero),
+                        const SizedBox(width: 56),
+                        SizedBox(width: 420, child: form),
+                      ],
+                    )
+                  : Column(
+                      children: [hero, const SizedBox(height: 32), form],
+                    ),
+            ),
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 
 @immutable
 final class CurrencyTotals {
@@ -56,12 +57,17 @@ const int installmentLookbackMonths = 60;
 /// that month. Shares start the month after the purchase; the first one
 /// takes the cents that don't divide evenly. A share keeps the purchase's
 /// day (capped at the month's last day) and is named "… (cuota 2/6)".
+///
+/// With [period], the month runs between its salaries instead of the
+/// calendar's days; it still gets one share of each purchase.
 List<Transaction> spreadInstallments(
   Iterable<Transaction> transactions,
-  DateTime month,
-) {
-  final range = monthRange(month);
-  final lastDay = range.to.subtract(const Duration(days: 1)).day;
+  DateTime month, {
+  MoneyMonth? period,
+}) {
+  final named = monthRange(month).from;
+  final range = period ?? MoneyMonth.calendar(month);
+  final lastDay = DateTime(named.year, named.month + 1, 0).day;
   final result = <Transaction>[];
   for (final t in transactions) {
     final n = t.installments;
@@ -71,12 +77,19 @@ List<Transaction> spreadInstallments(
       continue;
     }
     // Index of [month] among the installments, 1-based.
-    final k = (range.from.year - at.year) * 12 + range.from.month - at.month;
+    final k = (named.year - at.year) * 12 + named.month - at.month;
     if (k < 1 || k > n) continue;
     final minor = t.amount.minorUnits;
     final share = minor ~/ n + (k == 1 ? minor % n : 0);
     if (share <= 0) continue;
     final name = t.merchant ?? 'Compra a cuotas';
+    var day = DateTime(
+      named.year,
+      named.month,
+      at.day > lastDay ? lastDay : at.day,
+    );
+    if (day.isBefore(range.from)) day = range.from;
+    if (!day.isBefore(range.to)) day = range.lastDay;
     result.add(
       Transaction(
         id: '${t.id}#$k',
@@ -84,9 +97,9 @@ List<Transaction> spreadInstallments(
         direction: t.direction,
         amount: Money(share, t.amount.currency),
         occurredAt: DateTime(
-          range.from.year,
-          range.from.month,
-          at.day > lastDay ? lastDay : at.day,
+          day.year,
+          day.month,
+          day.day,
           at.hour,
           at.minute,
         ),

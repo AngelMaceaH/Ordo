@@ -61,7 +61,16 @@ class ShellPage extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(title, style: theme.textTheme.headlineMedium),
+                // Next to a button, smaller rather than cut in two.
+                child: action == null
+                    ? Text(title, style: theme.textTheme.headlineMedium)
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          title,
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                      ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 6),
@@ -135,6 +144,7 @@ class ResponsiveColumns extends StatelessWidget {
     required this.items,
     this.weights,
     this.minWidth = 340,
+    this.maxColumns = 3,
     this.gap = 16,
     super.key,
   }) : assert(
@@ -145,6 +155,7 @@ class ResponsiveColumns extends StatelessWidget {
   final List<Widget> items;
   final List<double>? weights;
   final double minWidth;
+  final int maxColumns;
   final double gap;
 
   @override
@@ -152,7 +163,7 @@ class ResponsiveColumns extends StatelessWidget {
     builder: (_, c) {
       // Two cards fill the width instead of leaving a third column empty; one
       // alone keeps the size of a column.
-      final most = items.length == 2 ? 2 : 3;
+      final most = items.length == 2 ? 2 : maxColumns;
       final n = (c.maxWidth / minWidth).floor().clamp(1, most);
       final columns = List.generate(n, (_) => <Widget>[]);
       final heights = List<double>.filled(n, 0);

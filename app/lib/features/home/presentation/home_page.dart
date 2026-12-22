@@ -13,6 +13,7 @@ import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/account_portfolio.dart';
@@ -25,9 +26,12 @@ import 'package:ordo/features/finance/presentation/month_switcher.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/home/presentation/card_room_card.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
+import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/reports/presentation/reports_page.dart';
 
 const String _locale = 'es_419';
 
@@ -138,6 +142,7 @@ class _TwoColumns extends StatelessWidget {
                 1,
                 child: _MonthCard(bars: true, barHeight: big ? 200 : 120),
               ),
+              const CardRoomCard(),
               if (big) ...[const SizedBox(height: OrdoSpace.sm), overview],
             ],
           ),
@@ -181,6 +186,7 @@ class _OneColumn extends StatelessWidget {
       _NetWorth(large: pairs),
       const SizedBox(height: OrdoSpace.md),
       FadeSlideIn.nth(1, child: _MonthCard(bars: pairs)),
+      const CardRoomCard(),
       const SizedBox(height: OrdoSpace.md),
       if (pairs)
         const Row(
@@ -227,6 +233,13 @@ class _Header extends ConsumerWidget {
         hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
       ),
       onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
+    );
+    // Bigger screens have it in the side bar.
+    final chat = IconButton(
+      key: const Key('home.advisor'),
+      tooltip: 'Chat',
+      icon: const Icon(Icons.chat_bubble_outline),
+      onPressed: () => context.go(AppRoutes.advisor),
     );
     if (wide) {
       return Row(
@@ -288,6 +301,7 @@ class _Header extends ConsumerWidget {
           ),
         ),
         const SyncNotice(compact: true),
+        chat,
         eye,
       ],
     );
@@ -419,7 +433,7 @@ class _MonthCard extends ConsumerWidget {
       return GlassCard(
         child: StateView.error(
           title: 'No se pudo cargar el mes',
-          onRetry: () => ref.invalidate(activeMonthsProvider),
+          onRetry: () => ref.invalidate(allMovementsProvider),
         ),
       );
     }
@@ -480,7 +494,10 @@ class _MonthCard extends ConsumerWidget {
           if (bars && insights != null)
             DailyBars(
               insights: insights,
-              month: ref.watch(shownMonthProvider),
+              from: ref
+                  .watch(moneyMonthsProvider)
+                  .named(ref.watch(shownMonthProvider))
+                  .from,
               hidden: hidden,
               height: barHeight,
             )
@@ -501,8 +518,8 @@ class _MonthCard extends ConsumerWidget {
               ),
               TextButton(
                 key: const Key('home.analysis'),
-                onPressed: () => context.go(AppRoutes.analysis),
-                child: const Text('Análisis'),
+                onPressed: () => openMonthReport(context, ref),
+                child: const Text('Ver reporte'),
               ),
             ],
           ),
@@ -609,8 +626,12 @@ class _Pending extends ConsumerWidget {
     final count = ref.watch(pendingReviewProvider).value?.length ?? 0;
     final due = ref.watch(dueSoonProvider);
     final now = DateTime.now();
-    final closed = ref.watch(lastMonthMovementsProvider).value ?? const [];
-    final lastMonth = DateTime(now.year, now.month - 1);
+    final months = ref.watch(moneyMonthsProvider);
+    final current = months.current;
+    final closed = ref
+        .watch(monthClosesProvider)
+        .where((c) => c.period == months.previous(current))
+        .firstOrNull;
     final urgent = due.where((d) => d.daysLeft(now) <= dueWarningDays).length;
     final rows = [
       if (count > 0)
@@ -639,14 +660,19 @@ class _Pending extends ConsumerWidget {
           trailing: Icon(Icons.chevron_right, color: OrdoColors.textMuted),
           onTap: () => context.go(AppRoutes.pending),
         ),
-      // During the first week, last month's close.
-      if (now.day <= 7 && closed.isNotEmpty)
+      // During the first week of a month, the close of the last one.
+      if (closed != null && daysBetween(current.from, months.today) < 7)
         ListRow(
           key: const Key('home.monthClose'),
-          title: 'Cierre de ${DateFormat.MMMM('es').format(lastMonth)}',
-          subtitle: 'Mira cómo te fue',
+          title: 'Cierre de ${closeMonthName(closed.period.month)}',
+          subtitle: closed.stars == null
+              ? 'Mira cómo te fue'
+              : '${closed.stars} de 5 estrellas',
           trailing: Icon(Icons.chevron_right, color: OrdoColors.textMuted),
-          onTap: () => context.go(AppRoutes.monthClose),
+          onTap: () {
+            ref.read(shownCloseProvider.notifier).show(closed.period.month);
+            context.go(AppRoutes.monthClose);
+          },
         ),
       // Everything urgent, or else the next ones.
       for (final d in due.take(urgent > upcoming ? urgent : upcoming))

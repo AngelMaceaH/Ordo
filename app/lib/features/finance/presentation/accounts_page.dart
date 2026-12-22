@@ -110,7 +110,13 @@ class AccountsPage extends ConsumerWidget {
             final p = portfolio(list, balances, main);
             final groups = groupByInstitution(list);
             return [
-              _NetWorthStrip(balances: balances, portfolio: p),
+              _NetWorthStrip(
+                balances: {
+                  for (final a in list)
+                    if (!_locked(a)) a.id: ?balances[a.id],
+                },
+                portfolio: p,
+              ),
               const SizedBox(height: 16),
               ResponsiveColumns(
                 minWidth: 420,
@@ -198,7 +204,7 @@ class _InstitutionCard extends StatelessWidget {
               for (final a in accounts)
                 _AccountTile(
                   account: a,
-                  subtitle: _subtitle(a, byId),
+                  subtitle: _subtitle(a, byId, balances[a.id]),
                   balance: balances[a.id],
                 ),
             ],
@@ -234,7 +240,11 @@ class _AccountTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Row(
             children: [
-              IconTile(accountKindIcon(account.kind)),
+              IconTile(
+                _locked(account)
+                    ? Icons.lock_outline
+                    : accountKindIcon(account.kind),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -242,14 +252,14 @@ class _AccountTile extends StatelessWidget {
                   children: [
                     Text(
                       account.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: sora(14, FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: small,
                     ),
@@ -285,6 +295,8 @@ class _AccountTile extends StatelessWidget {
                     Text(
                       account.kind == AccountKind.loan
                           ? 'pendiente'
+                          : _locked(account)
+                          ? 'bloqueado'
                           : account.isDebt
                           ? 'por pagar'
                           : 'disponible',
@@ -305,10 +317,16 @@ String _signed(Money m) => m.minorUnits < 0
     ? '-${Money(-m.minorUnits, m.currency).format(locale: _moneyLocale)}'
     : m.format(locale: _moneyLocale);
 
-/// Net of the bank's balances in its most common currency; null when none
-/// of its accounts has a balance.
+/// Money the user owns but can't use.
+bool _locked(Account a) => Holding.of(a.kind).isLocked;
+
+/// Net of the bank's balances, without what is locked, in its most common
+/// currency; null when none of its accounts has a balance.
 Money? _bankTotal(List<Account> accounts, Map<String, Money> balances) {
-  final known = [for (final a in accounts) ?balances[a.id]];
+  final known = [
+    for (final a in accounts)
+      if (!_locked(a)) ?balances[a.id],
+  ];
   if (known.isEmpty) return null;
   final c = known.first.currency;
   return Money(
@@ -403,7 +421,7 @@ class _CushionTile extends ConsumerWidget {
   }
 }
 
-String _subtitle(Account a, Map<String, Account> byId) {
+String _subtitle(Account a, Map<String, Account> byId, Money? balance) {
   final parts = <String>[accountKindLabel(a.kind), a.currency.code];
   if (a.matchLast4.isNotEmpty) {
     parts.add(a.matchLast4.map((d) => '••$d').join(', '));
@@ -414,6 +432,12 @@ String _subtitle(Account a, Map<String, Account> byId) {
     parts.add(
       'Cuota ${installment.format(locale: _moneyLocale)} el día ${a.paymentDay}'
       '${from == null ? '' : ' desde $from'}',
+    );
+  }
+  if (_locked(a) && balance != null && balance.minorUnits > 0) {
+    parts.add(
+      'Te prestan hasta ${loanAgainst(balance).format(locale: _moneyLocale)} '
+      '($contributionLoanPercent%)',
     );
   }
   return parts.join(' · ');

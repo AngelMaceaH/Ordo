@@ -15,7 +15,20 @@ Future<T?> showOrdoSheet<T>(
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: builder,
+      builder: (context) => Padding(
+        // Over the keyboard, or over the system's buttons without it.
+        padding: EdgeInsets.only(
+          bottom:
+              MediaQuery.viewInsetsOf(context).bottom +
+              MediaQuery.paddingOf(context).bottom,
+        ),
+        child: MediaQuery(
+          data: MediaQuery.of(context)
+              .removePadding(removeBottom: true)
+              .removeViewInsets(removeBottom: true),
+          child: Builder(builder: builder),
+        ),
+      ),
     );
   }
   return showDialog<T>(
@@ -43,5 +56,36 @@ Future<T?> showOrdoSheet<T>(
         ),
       ),
     ),
+  );
+}
+
+/// The inside of a sheet: its [children] scroll and [action] stays in sight
+/// below them, however long the form is and with the keyboard open.
+class SheetBody extends StatelessWidget {
+  const SheetBody({required this.action, required this.children, super.key});
+
+  final Widget action;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        child: action,
+      ),
+    ],
   );
 }

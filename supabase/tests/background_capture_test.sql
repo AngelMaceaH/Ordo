@@ -27,19 +27,19 @@ $$;
 do $$
 declare v uuid;
 begin
-  assert pg_temp.category(pg_temp.cap('a', 'FARMACIA SOL')) is null, 'nothing to go by';
-  perform pg_temp.past('Farmacia Sol', 'Salud', 9);
-  perform pg_temp.past('FARMACIA SOL', 'Salud', 8);
-  perform pg_temp.past('FARMACIA SOL', 'Regalos', 2);
-  assert pg_temp.category(pg_temp.cap('b', 'Farmacia Sol')) = 'Salud', 'most used wins over a one-off';
-  assert pg_temp.category(pg_temp.cap('c', 'FARMACIA LUNA')) is null, 'another merchant';
-  assert pg_temp.category(pg_temp.cap('d', 'FARMACIA SOL', 'c2')) is null, 'another user';
+  assert pg_temp.category(pg_temp.cap('a', 'TIENDA SOL')) is null, 'nothing to go by';
+  perform pg_temp.past('Tienda Sol', 'Salud', 9);
+  perform pg_temp.past('TIENDA SOL', 'Salud', 8);
+  perform pg_temp.past('TIENDA SOL', 'Regalos', 2);
+  assert pg_temp.category(pg_temp.cap('b', 'Tienda Sol')) = 'Salud', 'most used wins over a one-off';
+  assert pg_temp.category(pg_temp.cap('c', 'TIENDA LUNA')) is null, 'another merchant';
+  assert pg_temp.category(pg_temp.cap('d', 'TIENDA SOL', 'c2')) is null, 'another user';
 
   -- The email names the merchant the notification did not.
   delete from public.raw_captures where provider_message_id like 'test:%';
   v := pg_temp.cap('e', null);
   assert pg_temp.category(v) is null;
-  assert pg_temp.cap('f', 'FARMACIA SOL', 'c1', 'email') = v, 'paired';
+  assert pg_temp.cap('f', 'TIENDA SOL', 'c1', 'email') = v, 'paired';
   assert pg_temp.category(v) = 'Salud', 'suggested once the merchant is known';
 end $$;
 
@@ -49,8 +49,8 @@ set local role authenticated;
 do $$
 declare v_first text; v_last text;
 begin
-  update public.transactions set category_id = null, merchant = 'Farmacia Sol' where merchant = 'FARMACIA SOL' and status = 'pending_review';
-  assert not exists (select 1 from public.transactions where merchant = 'Farmacia Sol' and status = 'pending_review'
+  update public.transactions set category_id = null, merchant = 'Tienda Sol' where merchant = 'TIENDA SOL' and status = 'pending_review';
+  assert not exists (select 1 from public.transactions where merchant = 'Tienda Sol' and status = 'pending_review'
     and category_id is not null and external_ref in ('test:e')), 'user choice kept';
   v_first := public.create_capture_device();
   for i in 1..5 loop v_last := public.create_capture_device(); end loop;

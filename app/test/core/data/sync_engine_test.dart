@@ -8,6 +8,9 @@ import 'package:ordo/core/data/sync/sync_remote.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/planning/data/planning_store.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 
 const _user = 'u1';
 
@@ -29,6 +32,26 @@ final class FakeRemote implements SyncRemote {
       throw const SyncRejected('23514: check violation');
     }
     upserts.add(rows);
+  }
+
+  /// What the server keeps of each month; the first close wins.
+  final Map<String, Map<String, dynamic>> closes = {};
+
+  @override
+  Future<Map<String, dynamic>> recordMonthClose({
+    required String month,
+    required String closedOn,
+    required Map<String, dynamic> limits,
+  }) async {
+    if (offline) throw Exception('offline');
+    if (rejectIds.contains(month)) throw const SyncRejected('22023: invalid');
+    return closes[month] ??= {
+      'id': '00000000-0000-0000-0000-00000000c105',
+      'month': month,
+      'closed_on': closedOn,
+      'limits': limits,
+      'updated_at': '2026-12-30T00:00:00Z',
+    };
   }
 
   @override
@@ -195,6 +218,78 @@ void main() {
       remote.offline = false;
       await engine.sync();
       expect((await local('t1')).dirty, isFalse);
+    });
+  });
+
+  group('month closes', () {
+    final december = CloseRecord(
+      month: DateTime(2026, 12),
+      closedOn: DateTime(2026, 12, 30),
+      limits: const {'food': 500},
+    );
+    late PlanningStore store;
+
+    setUp(() {
+      // No request leaves: only the local side of the store is used.
+      final client = SupabaseClient('http://localhost', 'key');
+      addTearDown(client.dispose);
+      store = PlanningStore(db, client, refresh: () async {});
+    });
+
+    Future<List<DocRow>> docs() => (db.select(
+      db.localDocs,
+    )..where((d) => d.kind.equals('month_closes'))).get();
+
+    test('one made offline is kept and pushed later, once', () async {
+      remote.offline = true;
+      await store.recordClose(december);
+      await engine.sync();
+      expect((await store.watchCloses().first).single.limits, {'food': 500});
+
+      remote.offline = false;
+      await engine.sync();
+      final pushed = remote.closes['2026-12-01']!;
+      expect(pushed['closed_on'], '2026-12-30');
+      expect((await docs()).single.id, pushed['id']);
+      final record = (await store.watchCloses().first).single;
+      expect(record.limits, {'food': 500});
+      expect(record.month, december.month);
+      expect(record.closedOn, december.closedOn);
+    });
+
+    test('the one another device made first stays', () async {
+      remote.closes['2026-12-01'] = {
+        'id': 'other',
+        'month': '2026-12-01',
+        'closed_on': '2026-12-30',
+        'limits': {'food': 900},
+        'updated_at': '2026-12-30T00:00:00Z',
+      };
+      await store.recordClose(december);
+      await engine.sync();
+      expect((await store.watchCloses().first).single.limits, {'food': 900});
+    });
+
+    test('a device without it receives it', () async {
+      remote.serverDocs['month_closes'] = [
+        {
+          'id': 'other',
+          'month': '2026-12-01',
+          'closed_on': '2026-12-30',
+          'limits': {'food': 900},
+          'updated_at': '2026-12-30T00:00:00Z',
+        },
+      ];
+      await engine.sync();
+      expect((await store.watchCloses().first).single.limits, {'food': 900});
+    });
+
+    test('a rejected one stays here and does not stop the sync', () async {
+      remote.rejectIds = {'2026-12-01'};
+      await store.recordClose(december);
+      await engine.sync();
+      expect(engine.phase, SyncPhase.idle);
+      expect(await store.watchCloses().first, hasLength(1));
     });
   });
 

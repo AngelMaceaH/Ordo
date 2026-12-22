@@ -70,14 +70,19 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
   /// (it awards the XP once). Offline it just shows nothing.
   Future<void> _claimChallenges() async {
     final repo = ref.read(planningRepositoryProvider);
-    final today = DateTime.now();
-    for (final c in Challenge.values) {
-      try {
-        final met = await repo.claimChallenge(c.code, c.lastFinished(today));
+    try {
+      // The salaries tell which month was the last one. Listening keeps them
+      // loading.
+      ref.listenManual(allMovementsProvider, (_, _) {});
+      await ref.read(allMovementsProvider.future);
+      if (!mounted) return;
+      final months = ref.read(moneyMonthsProvider);
+      for (final c in Challenge.values) {
+        final met = await repo.claimChallenge(c.code, c.lastFinished(months));
         if (mounted) setState(() => _lastResults[c] = met);
-      } on Exception {
-        return;
       }
+    } on Exception {
+      return;
     }
   }
 
@@ -168,7 +173,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           trailing: TextButton(
             key: const Key('goals.monthClose'),
             onPressed: () => context.go(AppRoutes.monthClose),
-            child: const Text('Cierre del mes pasado'),
+            child: const Text('Cierre de mes'),
           ),
         ),
         const SizedBox(height: 12),
@@ -335,18 +340,24 @@ class _Challenges extends ConsumerWidget {
             challenge: c,
             progress: challengeProgress(
               c,
-              start: c.periodOf(now),
               today: now,
               periodTxs: c.weekly
                   ? [
                       for (final t in recent)
-                        if (!t.occurredAt.toLocal().isBefore(c.periodOf(now)))
-                          t,
+                        if (!t.occurredAt.toLocal().isBefore(weekStart(now))) t,
                     ]
                   : month,
               creditIds: creditIds,
               savingsIds: savingsIds,
               budgets: budgets,
+              wholeOf: {
+                for (final e
+                    in (ref.watch(categoriesProvider).value ??
+                            const <Category>[])
+                        .wholes
+                        .entries)
+                  e.key: e.value.id,
+              },
             ),
             last: lastResults[c],
           ),
@@ -647,16 +658,18 @@ class _GoalDialogState extends ConsumerState<_GoalDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
+              if (widget.existing != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  child: const Text('Borrar meta'),
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
-        if (widget.existing != null)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            child: const Text('Borrar'),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),

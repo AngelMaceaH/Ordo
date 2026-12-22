@@ -218,10 +218,12 @@ class _AppPickerState extends ConsumerState<_AppPicker> {
       content: SizedBox(
         width: 420,
         height: 420,
-        child: Column(
+        // All of it scrolls: the keyboard leaves little room.
+        child: ListView(
           children: [
-            TextField(
+            TextFormField(
               key: const Key('notifications.search'),
+              initialValue: _query,
               decoration: const InputDecoration(
                 hintText: 'Buscar',
                 prefixIcon: Icon(Icons.search),
@@ -229,31 +231,29 @@ class _AppPickerState extends ConsumerState<_AppPicker> {
               onChanged: (v) => setState(() => _query = v),
             ),
             const SizedBox(height: 8),
-            Expanded(
-              child: switch (apps) {
-                AsyncData(:final value) => ListView(
-                  children: [
-                    for (final a in value)
-                      if (a.label.toLowerCase().contains(q))
-                        ListTile(
-                          title: Text(a.label),
-                          subtitle: Text(
-                            a.id,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          selected: a.id == widget.current,
-                          onTap: () =>
-                              Navigator.of(context).pop(_AppChoice(a.id)),
-                        ),
-                  ],
+            ...switch (apps) {
+              AsyncData(:final value) => [
+                for (final a in value)
+                  if (a.label.toLowerCase().contains(q))
+                    ListTile(
+                      title: Text(a.label),
+                      subtitle: Text(
+                        a.id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      selected: a.id == widget.current,
+                      onTap: () => Navigator.of(context).pop(_AppChoice(a.id)),
+                    ),
+              ],
+              AsyncError() => const [
+                Text(
+                  'No pudimos leer tus apps.',
+                  textAlign: TextAlign.center,
                 ),
-                AsyncError() => const Center(
-                  child: Text('No pudimos leer tus apps.'),
-                ),
-                _ => const SkeletonList(rows: 2),
-              },
-            ),
+              ],
+              _ => const [SkeletonList(rows: 2)],
+            },
           ],
         ),
       ),

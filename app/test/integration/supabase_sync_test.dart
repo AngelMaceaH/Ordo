@@ -14,6 +14,8 @@ import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/planning/data/planning_store.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthClientOptions, AuthFlowType, SupabaseClient;
 
@@ -63,13 +65,13 @@ void main() {
       final tx = Transaction(
         id: uuidV4(),
         userId: userId,
-        direction: TransactionDirection.expense,
+        direction: TransactionDirection.income,
         amount: Money.parse('150.50', Currency.hnl),
         occurredAt: DateTime.now(),
         source: TransactionSource.manual,
         status: TransactionStatus.confirmed,
         accountId: account.id,
-        merchant: 'Café',
+        merchant: 'Venta',
       );
       await repo.save(tx);
       await engine.sync();
@@ -91,7 +93,28 @@ void main() {
         onLocalChange: () {},
       ).watchRecent().first;
       expect(pulled.single.amount, Money.parse('150.50', Currency.hnl));
-      expect(pulled.single.merchant, 'Café');
+      expect(pulled.single.merchant, 'Venta');
+
+      // A month closed on one device keeps its budgets on the other, which
+      // closed it later with others.
+      PlanningStore planning(AppDatabase on) =>
+          PlanningStore(on, client, refresh: () async {});
+      final food = uuidV4();
+      CloseRecord december(int limit) => CloseRecord(
+        month: DateTime(2026, 12),
+        closedOn: DateTime(2026, 12, 30),
+        limits: {food: limit},
+      );
+      await planning(db).recordClose(december(500));
+      await engine.sync();
+      await planning(db2).recordClose(december(900));
+      await engine2.sync();
+      expect(engine2.phase, SyncPhase.idle);
+      for (final on in [db, db2]) {
+        final record = (await planning(on).watchCloses().first).single;
+        expect(record.limits, {food: 500});
+        expect(record.closedOn, DateTime(2026, 12, 30));
+      }
 
       await engine.dispose();
       await engine2.dispose();

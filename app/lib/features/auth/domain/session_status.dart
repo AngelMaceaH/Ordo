@@ -8,9 +8,12 @@ abstract final class AppRoutes {
 
   /// What needs the user: movements to review and payments coming up.
   static const String pending = '/pending';
+
+  /// Asking whether a purchase is a good idea.
+  static const String advisor = '/advisor';
   static const String accounts = '/accounts';
   static const String movements = '/movements';
-  static const String analysis = '/analysis';
+  static const String reports = '/reports';
   static const String loans = '/loans';
   static const String budget = '/budget';
   static const String recurring = '/recurring';

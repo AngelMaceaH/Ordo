@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,8 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/advisor/domain/advice.dart';
+import 'package:ordo/features/advisor/presentation/advisor_providers.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/capture_settings.dart';
@@ -18,8 +22,10 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
 
 /// Sets up dates in Spanish and the app's font: without it tests measure text
@@ -35,8 +41,9 @@ Future<void> loadSampleApp() async {
 const List<String> sampleRoutes = [
   AppRoutes.home,
   AppRoutes.pending,
+  AppRoutes.advisor,
   AppRoutes.movements,
-  AppRoutes.analysis,
+  AppRoutes.reports,
   AppRoutes.accounts,
   AppRoutes.loans,
   AppRoutes.budget,
@@ -138,6 +145,7 @@ final class FakeTransactions implements TransactionRepository {
   FakeTransactions(this.all);
 
   final List<Transaction> all;
+  final _saved = StreamController<void>.broadcast();
 
   List<Transaction> get _confirmed => [
     for (final t in all)
@@ -166,13 +174,21 @@ final class FakeTransactions implements TransactionRepository {
   Stream<List<Transaction>> watchRange({
     required DateTime from,
     required DateTime to,
-  }) => Stream.value([
-    for (final t in all)
-      if (!t.occurredAt.isBefore(from) && t.occurredAt.isBefore(to)) t,
-  ]);
+  }) async* {
+    List<Transaction> now() => [
+      for (final t in all)
+        if (!t.occurredAt.isBefore(from) && t.occurredAt.isBefore(to)) t,
+    ];
+    yield now();
+    yield* _saved.stream.map((_) => now());
+  }
 
   @override
-  Future<void> save(Transaction transaction) async {}
+  Future<void> save(Transaction transaction) async {
+    all.add(transaction);
+    _saved.add(null);
+  }
+
   @override
   Future<void> confirm(String transactionId) async {}
   @override
@@ -227,6 +243,21 @@ final class _Planning implements PlanningRepository {
         targetDate: DateTime(DateTime.now().year + 1, 6),
       ),
   ]);
+  final _records = <CloseRecord>[];
+  final _recorded = StreamController<List<CloseRecord>>.broadcast();
+
+  @override
+  Stream<List<CloseRecord>> watchCloses() async* {
+    yield [..._records];
+    yield* _recorded.stream;
+  }
+
+  @override
+  Future<void> recordClose(CloseRecord record) async {
+    _records.add(record);
+    _recorded.add([..._records]);
+  }
+
   @override
   Future<void> save(String table, Map<String, Object?> row) async {}
   @override
@@ -244,12 +275,31 @@ final class _Planning implements PlanningRepository {
   };
 }
 
+/// The AI out of reach.
+final class NoAdvice implements AdviceService {
+  const NoAdvice();
+
+  @override
+  Future<String> explain({
+    required String question,
+    required List<String> facts,
+    required List<PastQuestion> history,
+  }) => Future.error(Exception('offline'));
+}
+
 /// The signed-in app over made-up data, with its real router and theme.
-/// With [empty] it is a new user's.
-ProviderContainer sampleContainer({bool empty = false}) => ProviderContainer(
+/// With [empty] it is a new user's; [movements] replaces the usual ones.
+/// Unless [celebrate], the close of the last month was already seen.
+ProviderContainer sampleContainer({
+  bool empty = false,
+  List<Transaction>? movements,
+  AdviceService advice = const NoAdvice(),
+  bool celebrate = false,
+}) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
     authUserProvider.overrideWith((_) => Stream.value(null)),
+    currentUserIdProvider.overrideWithValue('u'),
     profileProvider.overrideWith(
       (_) async => const Profile(
         id: 'u',
@@ -261,12 +311,14 @@ ProviderContainer sampleContainer({bool empty = false}) => ProviderContainer(
     clockProvider.overrideWith((_) => Stream.value(DateTime.now())),
     syncPhaseProvider.overrideWith((_) => Stream.value(SyncPhase.idle)),
     deviceNotificationsProvider.overrideWithValue(null),
+    adviceServiceProvider.overrideWithValue(advice),
     captureAliasProvider.overrideWith((_) async => null),
     kashHandlesProvider.overrideWith((_) async => const []),
     transactionRepositoryProvider.overrideWithValue(
-      FakeTransactions(empty ? const [] : sampleMovements()),
+      FakeTransactions(movements ?? (empty ? const [] : sampleMovements())),
     ),
     planningRepositoryProvider.overrideWithValue(_Planning(empty: empty)),
+    if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
     ),
@@ -308,4 +360,71 @@ class SampleApp extends StatelessWidget {
       builder: (_, child) => ColoredBox(color: OrdoColors.night, child: child),
     ),
   );
+}
+
+/// Over a year of made-up movements, for the reports.
+List<Transaction> sampleHistory() {
+  final now = DateTime.now();
+  final result = <Transaction>[];
+  void add(
+    DateTime at,
+    String merchant,
+    int minor, {
+    TransactionDirection direction = TransactionDirection.expense,
+    String account = 'cash',
+    String? to,
+    String? category,
+    int? installments,
+  }) {
+    if (at.isAfter(now)) return;
+    result.add(
+      Transaction(
+        id: 'h${result.length}',
+        userId: 'u',
+        direction: direction,
+        amount: _l(minor),
+        occurredAt: at,
+        source: TransactionSource.manual,
+        status: TransactionStatus.confirmed,
+        merchant: merchant,
+        accountId: account,
+        toAccountId: to,
+        categoryId: category,
+        installments: installments,
+      ),
+    );
+  }
+
+  for (var m = 14; m >= 0; m--) {
+    DateTime on(int day) => DateTime(now.year, now.month - m, day, 12);
+    add(on(1), 'Salario', 2850000, direction: TransactionDirection.income);
+    add(
+      on(3),
+      'Ahorro',
+      300000,
+      direction: TransactionDirection.transfer,
+      to: 'bac',
+    );
+    add(on(4), 'Alquiler del apartamento', 850000, category: 'fun');
+    add(on(15), 'Netflix', 35000, category: 'fun', account: 'visa');
+    for (var d = 2; d <= 28; d += 2) {
+      final at = on(d);
+      final saturday = at.weekday == DateTime.saturday;
+      add(
+        at,
+        saturday ? 'PIZZA HUT' : 'SUPERMERCADO LA COLONIA',
+        (saturday ? 90000 : 18000) + (m * 37 + d * 911) % 23000,
+        category: saturday ? 'food' : (d % 6 == 0 ? null : 'food'),
+        account: d.isEven ? 'visa' : 'cash',
+      );
+    }
+  }
+  add(
+    DateTime(now.year, now.month - 3, 9, 12),
+    'Diunsa',
+    1249900,
+    installments: 6,
+    account: 'visa',
+  );
+  return result;
 }

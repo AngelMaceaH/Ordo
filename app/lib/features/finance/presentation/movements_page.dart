@@ -16,12 +16,19 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/movement_filter.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
-import 'package:ordo/features/finance/presentation/analysis_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+
+/// Views of the section on phones; bigger screens have Reportes in the side
+/// bar.
+const List<(String, String)> movementTabs = [
+  (AppRoutes.movements, 'Lista'),
+  (AppRoutes.reports, 'Reportes'),
+];
 
 const String _moneyLocale = 'es_419';
 
@@ -44,19 +51,24 @@ enum RangePreset {
 final class MovementRange {
   const MovementRange(this.preset, this.from, this.to);
 
-  factory MovementRange.of(RangePreset preset, DateTime now) {
+  factory MovementRange.of(
+    RangePreset preset,
+    DateTime now,
+    MoneyMonths months,
+  ) {
+    final month = months.current;
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     return switch (preset) {
       RangePreset.thisMonth || RangePreset.custom => MovementRange(
         RangePreset.thisMonth,
-        DateTime(now.year, now.month),
-        DateTime(now.year, now.month + 1),
+        month.from,
+        month.to,
       ),
       RangePreset.lastMonth => MovementRange(
         preset,
-        DateTime(now.year, now.month - 1),
-        DateTime(now.year, now.month),
+        months.previous(month).from,
+        month.from,
       ),
       RangePreset.last90 => MovementRange(
         preset,
@@ -90,10 +102,17 @@ final class MovementRange {
 
 final class MovementRangeNotifier extends Notifier<MovementRange> {
   @override
-  MovementRange build() =>
-      MovementRange.of(RangePreset.thisMonth, DateTime.now());
+  MovementRange build() => MovementRange.of(
+    RangePreset.thisMonth,
+    DateTime.now(),
+    ref.watch(moneyMonthsProvider),
+  );
 
-  void preset(RangePreset p) => state = MovementRange.of(p, DateTime.now());
+  void preset(RangePreset p) => state = MovementRange.of(
+    p,
+    DateTime.now(),
+    ref.read(moneyMonthsProvider),
+  );
 
   /// Both days included.
   void custom(DateTimeRange r) => state = MovementRange(
@@ -157,7 +176,7 @@ class MovementsPage extends ConsumerWidget {
     final range = ref.watch(movementRangeProvider);
     return ShellPage(
       title: 'Movimientos',
-      tabs: movementTabs,
+      tabs: MediaQuery.sizeOf(context).width < wideLayout ? movementTabs : null,
       current: AppRoutes.movements,
       action: PageAction(
         key: const Key('movements.add'),
@@ -363,33 +382,23 @@ class _FilterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, menu) in const [
-              ('Fechas', _RangeMenu()),
-              ('Cuenta', _AccountMenu()),
-              ('Orden', _SortMenu()),
-            ]) ...[
-              Text(label, style: small),
-              const SizedBox(height: 6),
-              menu,
-              const SizedBox(height: 16),
-            ],
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Listo'),
-              ),
-            ),
-          ],
-        ),
+    return SheetBody(
+      action: FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Listo'),
       ),
+      children: [
+        for (final (label, menu) in const [
+          ('Fechas', _RangeMenu()),
+          ('Cuenta', _AccountMenu()),
+          ('Orden', _SortMenu()),
+        ]) ...[
+          Text(label, style: small),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerLeft, child: menu),
+          const SizedBox(height: 16),
+        ],
+      ],
     );
   }
 }

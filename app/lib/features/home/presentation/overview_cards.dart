@@ -13,10 +13,12 @@ import 'package:ordo/features/finance/presentation/account_labels.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/spend_row.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:ordo/features/planning/domain/category_budget.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/goals_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/reports/presentation/reports_page.dart';
 
 /// Most rows in each card; the rest is in its section.
 const _maxRows = 5;
@@ -54,13 +56,17 @@ class OverviewCards extends ConsumerWidget {
 class _Card extends StatelessWidget {
   const _Card({
     required this.title,
-    required this.route,
     required this.child,
+    this.route,
+    this.onMore,
     super.key,
   });
 
   final String title;
-  final String route;
+  final String? route;
+
+  /// Instead of just opening [route].
+  final VoidCallback? onMore;
   final Widget child;
 
   @override
@@ -72,7 +78,7 @@ class _Card extends StatelessWidget {
         CardHeader(
           title,
           trailing: TextButton(
-            onPressed: () => context.go(route),
+            onPressed: onMore ?? () => context.go(route!),
             child: const Text('Ver más'),
           ),
         ),
@@ -130,7 +136,7 @@ class _Spending extends ConsumerWidget {
     return _Card(
       key: const Key('home.spending'),
       title: 'Dónde gastas más',
-      route: AppRoutes.analysis,
+      onMore: () => openMonthReport(context, ref),
       child: Column(
         children: [
           for (final b in buckets.take(_maxRows))
@@ -158,10 +164,14 @@ class _Budgets extends ConsumerWidget {
       ref.watch(thisMonthMovementsProvider).value ?? const [],
       Currency.hnl,
     );
-    double used(Category c) => (spend[c.id] ?? 0) / limits[c.id]!;
+    double used(CategoryBudget b) => b.spent / b.limit!;
     final budgeted = [
-      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-        if ((limits[c.id] ?? 0) > 0) c,
+      for (final b in categoryBudgets(
+        categories: ref.watch(categoriesProvider).value ?? const <Category>[],
+        limits: limits,
+        spend: spend,
+      ))
+        if ((b.limit ?? 0) > 0) b,
     ]..sort((a, b) => used(b).compareTo(used(a)));
     return _Card(
       key: const Key('home.budgets'),
@@ -179,15 +189,15 @@ class _Budgets extends ConsumerWidget {
               children: [
                 for (final c in budgeted.take(_maxRows))
                   SpendRow(
-                    label: c.name,
+                    label: c.category.name,
                     amount: _money(
-                      Money(spend[c.id] ?? 0, Currency.hnl),
+                      Money(c.spent, Currency.hnl),
                       hidden: hidden,
                     ),
                     detail:
                         'de '
                         '${_money(
-                          Money(limits[c.id]!, Currency.hnl),
+                          Money(c.limit!, Currency.hnl),
                           hidden: hidden,
                         )}',
                     detailLast: true,

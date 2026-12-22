@@ -247,7 +247,8 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
         if (a.kind != AccountKind.loan) a,
     ];
-    final categories = ref.watch(categoriesProvider).value ?? const [];
+    final categories =
+        (ref.watch(categoriesProvider).value ?? const <Category>[]).nested;
     return AlertDialog(
       title: Text(
         widget.existing == null ? 'Nuevo pago fijo' : 'Editar pago fijo',
@@ -332,7 +333,15 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
                   items: [
                     const DropdownMenuItem(child: Text('Sin categoría')),
                     for (final c in categories)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      DropdownMenuItem(
+                        value: c.id,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: c.parentId == null ? 0 : 16,
+                          ),
+                          child: Text(c.name),
+                        ),
+                      ),
                   ],
                   onChanged: (v) => setState(() => _categoryId = v),
                 ),
@@ -351,16 +360,18 @@ class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
+              if (widget.existing != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  child: const Text('Borrar pago fijo'),
+                ),
+              ],
             ],
           ),
         ),
       ),
       actions: [
-        if (widget.existing != null)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            child: const Text('Borrar'),
-          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),

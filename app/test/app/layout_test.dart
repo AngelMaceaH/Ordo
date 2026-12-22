@@ -72,6 +72,31 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the chat is in the side bar, and in Inicio on phones', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = sampleContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(SampleApp(container: container));
+    await tester.pumpAndSettle();
+    final router = container.read(routerProvider);
+    String at() => router.routerDelegate.currentConfiguration.uri.path;
+    expect(find.byKey(const Key('home.advisor')), findsNothing);
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    expect(at(), AppRoutes.advisor);
+
+    router.go(AppRoutes.home);
+    tester.view.physicalSize = const Size(375, 812);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home.advisor')));
+    await tester.pumpAndSettle();
+    expect(at(), AppRoutes.advisor);
+  });
+
   testWidgets('phones have four sections and the add button', (tester) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;

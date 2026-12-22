@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:ordo/app/appearance.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
@@ -19,6 +21,8 @@ import 'package:ordo/features/planning/presentation/recurring_page.dart';
 
 final class _FakeRepo implements PlanningRepository {
   final claims = <String>[];
+  final periods = <String, DateTime>{};
+  final budgets = <String, int?>{};
 
   @override
   Stream<List<Category>> watchCategories() => Stream.value(const []);
@@ -29,11 +33,18 @@ final class _FakeRepo implements PlanningRepository {
   @override
   Stream<List<SavingsGoal>> watchGoals() => Stream.value(const []);
   @override
+  Stream<List<CloseRecord>> watchCloses() => Stream.value(const []);
+  @override
+  Future<void> recordClose(CloseRecord record) async {}
+  @override
   Future<void> save(String table, Map<String, Object?> row) async {}
   @override
   Future<void> remove(String table, String id) async {}
   @override
-  Future<void> setBudget(String c, String cur, int? amount) async {}
+  Future<void> setBudget(String c, String cur, int? amount) async {
+    budgets[c] = amount;
+  }
+
   @override
   Future<int> claimGoal(String goalId) async {
     claims.add('goal:$goalId');
@@ -42,6 +53,7 @@ final class _FakeRepo implements PlanningRepository {
 
   @override
   Future<bool> claimChallenge(String code, DateTime period) async {
+    periods[code] = period;
     claims.add(code);
     return code == 'save_10';
   }
@@ -122,7 +134,7 @@ final List<Transaction> _lastMonth = [
   _tx(TransactionDirection.expense, 400000, category: 'food', monthsAgo: 1),
 ];
 
-List<Override> _overrides(_FakeRepo repo) => [
+List<Override> _overrides(_FakeRepo repo, {List<Transaction>? all}) => [
   planningRepositoryProvider.overrideWithValue(repo),
   accountsProvider.overrideWith((_) => Stream.value(_accounts)),
   accountBalancesProvider.overrideWithValue({
@@ -166,6 +178,9 @@ List<Override> _overrides(_FakeRepo repo) => [
   ),
   thisMonthMovementsProvider.overrideWith((_) => Stream.value(_thisMonth)),
   lastMonthMovementsProvider.overrideWith((_) => Stream.value(_lastMonth)),
+  allMovementsProvider.overrideWith(
+    (_) => Stream.value(all ?? [..._thisMonth, ..._lastMonth]),
+  ),
   recentMovementsProvider.overrideWith(
     (_) => Stream.value([..._thisMonth, ..._lastMonth]),
   ),
@@ -209,6 +224,40 @@ void main() {
       });
     }
   }
+
+  testWidgets('suggests budgets from the income and saves them', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _FakeRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(repo),
+        child: const MaterialApp(home: BudgetPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('budget.suggest')));
+    await tester.pumpAndSettle();
+    // No fixed income yet: it has to be typed.
+    expect(find.textContaining('Escribe tu ingreso'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('budget.income')), '34000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('para ahorrar'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('budget.suggested.Entretenimiento')),
+      '700',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('budget.applySuggested')));
+    await tester.pumpAndSettle();
+    // The share of a category without a guide, and the amount typed over.
+    expect(repo.budgets, {'food': 65000, 'fun': 70000});
+    expect(find.byKey(const Key('budget.suggestions')), findsNothing);
+  });
 
   testWidgets('budget page shows spend against the budget', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
@@ -268,6 +317,53 @@ void main() {
     expect(find.text('Fondo de emergencia'), findsOneWidget);
     // L8,000 of L30,000 in all savings accounts.
     expect(find.textContaining('L8,000.00 de L30,000.00'), findsOneWidget);
+  });
+
+  testWidgets('a salary closes the month of its challenges', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Transaction at(DateTime day, String name, TransactionDirection d) =>
+        Transaction(
+          id: '$name$day',
+          userId: 'u',
+          direction: d,
+          amount: const Money(3400000, Currency.hnl),
+          occurredAt: day,
+          source: TransactionSource.manual,
+          status: TransactionStatus.confirmed,
+          merchant: name,
+        );
+    // Paid on Dec 30, with the calendar's December still running.
+    final all = [
+      at(DateTime(2026, 11, 30, 9), 'Salario', TransactionDirection.income),
+      at(DateTime(2026, 12, 5, 9), 'Tienda', TransactionDirection.expense),
+      at(DateTime(2026, 12, 30, 9), 'Salario', TransactionDirection.income),
+    ];
+    for (final page in const [GoalsPage(), MonthClosePage()]) {
+      final repo = _FakeRepo();
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            ..._overrides(repo, all: all),
+            clockProvider.overrideWith(
+              (_) => Stream.value(DateTime(2026, 12, 30, 10)),
+            ),
+          ],
+          child: MaterialApp(
+            home: Consumer(
+              builder: (_, ref, _) =>
+                  ref.watch(clockProvider).hasValue ? page : const SizedBox(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final code in ['save_10', 'under_budget', 'savings_4']) {
+        expect(repo.periods[code], DateTime(2026, 12), reason: '$page $code');
+      }
+    }
   });
 
   testWidgets('month close sums last month and earned XP', (tester) async {
