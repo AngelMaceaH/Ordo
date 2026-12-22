@@ -642,7 +642,7 @@ class _PendingCard extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Capturados de tus correos. Confírmalos para tener tus cuentas '
+          'Capturados de tus bancos. Confírmalos para tener tus cuentas '
           'al día.',
           style: Theme.of(context).textTheme.bodySmall,
         ),

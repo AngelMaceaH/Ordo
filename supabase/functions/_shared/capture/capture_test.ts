@@ -15,7 +15,7 @@ import {
   processEmail,
 } from "./pipeline.ts";
 import { htmlToText, normalizeText, parseAmountMinor } from "./text.ts";
-import type { EmailParser, InboundEmail, ParseContext } from "./types.ts";
+import type { CaptureSource, EmailParser, InboundEmail, ParseContext } from "./types.ts";
 
 const RECEIVED = new Date("2026-12-20T20:00:00Z");
 
@@ -189,12 +189,12 @@ Deno.test("gmail toInboundEmail decodes multipart bodies and headers", () => {
 class FakeStore implements CaptureStore {
   aliases = new Map([["angel", "user-1"]]);
   captures = new Map<string, { record: CaptureRecord; transactionId: string | null }>();
-  transactions = new Map<string, NewCapturedTransaction & { accountId: string | null }>();
+  transactions = new Map<string, NewCapturedTransaction & { externalRef: string }>();
 
   userIdForAlias(alias: string) {
     return Promise.resolve(this.aliases.get(alias) ?? null);
   }
-  alreadyProcessed(id: string) {
+  alreadyProcessed(_source: CaptureSource, id: string) {
     return Promise.resolve(this.captures.has(id));
   }
   hints: Array<{ last4: string | null; institution: string | null }> = [];
@@ -206,13 +206,15 @@ class FakeStore implements CaptureStore {
     this.hints.push(hint);
     return Promise.resolve(hint.last4 === "4321" ? "acc-visa" : null);
   }
-  insertTransaction(tx: NewCapturedTransaction, accountId: string | null) {
-    const id = `tx-${tx.externalRef}`;
-    if (!this.transactions.has(id)) this.transactions.set(id, { ...tx, accountId });
-    return Promise.resolve(id);
+  recordTransaction(record: CaptureRecord, tx: NewCapturedTransaction) {
+    const externalRef = record.providerMessageId;
+    const transactionId = `tx-${externalRef}`;
+    this.transactions.set(transactionId, { ...tx, externalRef });
+    this.captures.set(externalRef, { record, transactionId });
+    return Promise.resolve({ transactionId, merged: false });
   }
-  saveCapture(record: CaptureRecord, transactionId: string | null) {
-    this.captures.set(record.providerMessageId, { record, transactionId });
+  saveCapture(record: CaptureRecord) {
+    this.captures.set(record.providerMessageId, { record, transactionId: null });
     return Promise.resolve();
   }
 }
@@ -235,9 +237,9 @@ Deno.test("pipeline creates a pending transaction linked to the card's account",
   const store = new FakeStore();
   const result = await processEmail(email(), store, CONFIG);
 
-  assertEquals(result, { status: "parsed", transactionId: "tx-m1" });
+  assertEquals(result, { status: "parsed", transactionId: "tx-m1", merged: false });
   const tx = store.transactions.get("tx-m1")!;
-  assertEquals(tx.userId, "user-1");
+  assertEquals(store.captures.get("m1")?.record.userId, "user-1");
   assertEquals(tx.amountMinor, 9990);
   assertEquals(tx.accountId, "acc-visa");
   assertEquals(tx.externalRef, "m1");

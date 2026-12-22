@@ -6,59 +6,94 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/features/alerts/presentation/alert_providers.dart';
+import 'package:ordo/features/alerts/presentation/alert_settings.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/capture_settings.dart';
 import 'package:ordo/features/capture/presentation/kash_settings.dart';
+import 'package:ordo/features/capture/presentation/notification_providers.dart';
+import 'package:ordo/features/capture/presentation/notification_settings.dart';
 
 /// The app's settings in one place: profile, automatic capture, Kash users
 /// and sync.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => ShellPage(
-    title: 'Configuración',
-    subtitle: 'Tu cuenta y cómo funciona Ordo, en un solo lugar.',
-    children: [
-      ResponsiveColumns(
-        minWidth: 480,
-        weights: const [2.2, 1.6, 6, 1.6, 1.6],
-        items: const [
-          _Section(
-            title: 'Perfil',
-            icon: Icons.person_outline,
-            child: _ProfileCard(),
-          ),
-          _Section(
-            title: 'Apariencia',
-            icon: Icons.contrast,
-            description:
-                'En automático, Ordo usa el modo claro de 6:00 a. m. a '
-                '6:00 p. m. y el oscuro el resto del día.',
-            child: _AppearanceCard(),
-          ),
-          _Section(
-            title: 'Captura automática',
-            icon: Icons.forward_to_inbox_outlined,
-            description:
-                'Reenvía los correos de tu banco y tus gastos aparecen solos '
-                'en "Por revisar".',
-            child: CaptureSettings(),
-          ),
-          _Section(
-            title: 'Kash',
-            icon: Icons.swap_horiz,
-            child: KashSettings(),
-          ),
-          _Section(
-            title: 'Sincronización',
-            icon: Icons.cloud_sync_outlined,
-            child: _SyncCard(),
-          ),
-        ],
-      ),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Only Android lets an app read other apps' notifications.
+    final notifications = ref.watch(deviceNotificationsProvider) != null;
+    final alerts = ref.watch(systemAlertsProvider) != null;
+    return ShellPage(
+      title: 'Configuración',
+      subtitle: 'Tu cuenta y cómo funciona Ordo, en un solo lugar.',
+      children: [
+        ResponsiveColumns(
+          minWidth: 480,
+          weights: [
+            2.2,
+            1.6,
+            if (alerts) 2,
+            if (notifications) 5,
+            6,
+            1.6,
+            1.6,
+          ],
+          items: [
+            const _Section(
+              title: 'Perfil',
+              icon: Icons.person_outline,
+              child: _ProfileCard(),
+            ),
+            const _Section(
+              title: 'Apariencia',
+              icon: Icons.contrast,
+              description:
+                  'En automático, Ordo usa el modo claro de 6:00 a. m. a '
+                  '6:00 p. m. y el oscuro el resto del día.',
+              child: _AppearanceCard(),
+            ),
+            if (alerts)
+              const _Section(
+                title: 'Avisos en Windows',
+                icon: Icons.notifications_outlined,
+                description:
+                    'Ordo te avisa cuando entra un movimiento por revisar. '
+                    'Tiene que estar abierto; puede estar minimizado.',
+                child: AlertSettings(),
+              ),
+            if (notifications)
+              const _Section(
+                title: 'Notificaciones del banco',
+                icon: Icons.notifications_active_outlined,
+                description:
+                    'Ordo lee solo las apps que elijas aquí. Lo demás que '
+                    'llega a tu teléfono se ignora sin guardarlo ni enviarlo.',
+                child: NotificationSettings(),
+              ),
+            const _Section(
+              title: 'Captura por correo',
+              icon: Icons.forward_to_inbox_outlined,
+              description:
+                  'Reenvía los correos de tu banco y tus gastos aparecen solos '
+                  'en "Por revisar".',
+              child: CaptureSettings(),
+            ),
+            const _Section(
+              title: 'Kash',
+              icon: Icons.swap_horiz,
+              child: KashSettings(),
+            ),
+            const _Section(
+              title: 'Sincronización',
+              icon: Icons.cloud_sync_outlined,
+              child: _SyncCard(),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _Section extends StatelessWidget {

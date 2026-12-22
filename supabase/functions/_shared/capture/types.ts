@@ -12,6 +12,21 @@ export interface InboundEmail {
   receivedAt: Date;
 }
 
+/** A bank app's notification, as read on the user's phone. */
+export interface CapturedNotification {
+  /** Stable id computed on the phone. Idempotency key within the user. */
+  id: string;
+  /** Android package of the app that posted it. */
+  app: string;
+  /** Bank the user assigned to that app. */
+  institution: string;
+  title: string;
+  text: string;
+  postedAt: Date;
+}
+
+export type CaptureSource = "email" | "notification";
+
 export type Currency = "HNL" | "USD";
 /** "transfer": between two of the user's own accounts. */
 export type Direction = "expense" | "income" | "transfer";

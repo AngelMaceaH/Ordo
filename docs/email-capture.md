@@ -1,5 +1,7 @@
 # Captura automática por correo
 
+En Android también se capturan las notificaciones de las apps de banco: ver [notification-capture.md](notification-capture.md).
+
 ## Cómo funciona
 
 ```
@@ -73,7 +75,7 @@ La app necesita `--dart-define=CAPTURE_INBOX_ADDRESS=ordo.aapp@gmail.com` para m
 | Banpaís | `banpais.hn` | Débitos y créditos a cuenta (ACH, etc.), beneficiario como comercio |
 | Cooperativa ELGA | `coopelga.hn` | Comprobantes de compra/transferencia. No traen la tarjeta |
 | Ficohsa | `ficohsa.com` | Transferencias entre cuentas propias se ignoran; lo demás va al parser genérico |
-| Kash | `kashlatam.com` | Se ignora: el banco que paga ya notifica el mismo movimiento |
+| Kash | `kashlatam.com` | El recibo es el registro de la transferencia; se ignora el cargo "KASH" del banco que paga |
 
 Los fixtures (`fixtures/banks.ts`) se reconstruyeron desde capturas de pantalla. Cuando haya correos originales (Gmail ▸ ⋮ ▸ "Mostrar original", anonimizados), reemplázalos para validar el HTML real.
 

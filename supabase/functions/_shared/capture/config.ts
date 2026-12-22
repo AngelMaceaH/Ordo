@@ -5,9 +5,13 @@ import type { PipelineConfig } from "./pipeline.ts";
 export function pipelineConfigFromEnv(): PipelineConfig {
   const inboxAddress = Deno.env.get("CAPTURE_INBOX_ADDRESS");
   if (!inboxAddress) throw new Error("Missing CAPTURE_INBOX_ADDRESS");
+  return { inboxAddress, ...notificationConfigFromEnv() };
+}
+
+/** The settings that do not depend on the email inbox. */
+export function notificationConfigFromEnv(): Omit<PipelineConfig, "inboxAddress"> {
   const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
   return {
-    inboxAddress,
     // Honduras: UTC-6, no daylight saving time.
     utcOffsetMinutes: Number(Deno.env.get("CAPTURE_UTC_OFFSET_MINUTES") ?? "-360"),
     fallback: anthropicKey ? llmParser(anthropicKey) : undefined,
