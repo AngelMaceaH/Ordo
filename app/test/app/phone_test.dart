@@ -8,9 +8,12 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_settings.dart';
+import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/capture/fake_notifications.dart';
+import '../features/lock/fake_device_auth.dart';
 import '../support/sample_app.dart';
 
 /// A phone: its screen, what the keyboard takes and how big its text is.
@@ -264,6 +267,23 @@ void main() {
       await tester.pumpAndSettle();
       _reachable(tester, _key('close.start'), _bottom, 'start');
       _reachable(tester, _key('close.detail'), _bottom, 'detail');
+    });
+
+    testWidgets('the lock screen fits ${_name(phone)}', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      _hold(tester, phone);
+      final container = sampleContainer(
+        deviceAuth: FakeDeviceAuth([AuthOutcome.lockedOut]),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(SampleApp(container: container));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('lock.unlock'), _bottom, 'unlock');
+      _reachable(tester, _key('lock.password'), _bottom, 'password');
+      await tester.tap(_key('lock.password'));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('lock.signOut'), _bottom, 'sign out');
+      _reachable(tester, find.text('Volver'), _bottom, 'back');
     });
 
     testWidgets('a bank app is picked over the keyboard at ${_name(phone)}', (

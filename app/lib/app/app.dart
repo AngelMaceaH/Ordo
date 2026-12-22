@@ -12,6 +12,7 @@ import 'package:ordo/features/alerts/presentation/window_providers.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
+import 'package:ordo/features/lock/presentation/lock_gate.dart';
 
 class OrdoApp extends ConsumerStatefulWidget {
   const OrdoApp({super.key});
@@ -83,7 +84,7 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
       routerConfig: ref.watch(routerProvider),
       builder: (_, child) => ColoredBox(
         color: OrdoColors.night,
-        child: child ?? const SizedBox.shrink(),
+        child: LockGate(child: child ?? const SizedBox.shrink()),
       ),
     );
   }
