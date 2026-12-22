@@ -28,6 +28,7 @@ import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/reports/presentation/reports_page.dart';
 
 const String _locale = 'es_419';
 
@@ -501,8 +502,8 @@ class _MonthCard extends ConsumerWidget {
               ),
               TextButton(
                 key: const Key('home.analysis'),
-                onPressed: () => context.go(AppRoutes.analysis),
-                child: const Text('Análisis'),
+                onPressed: () => openMonthReport(context, ref),
+                child: const Text('Ver reporte'),
               ),
             ],
           ),

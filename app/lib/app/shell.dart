@@ -21,15 +21,27 @@ const double fullSideBar = 1100;
 /// Widest the page content grows on big screens; it stays centered.
 const double maxContentWidth = 1840;
 
+/// The same for the reports, whose many cards fill a whole big screen.
+const double maxReportWidth = 2480;
+
 /// A section of the app; it may hold several pages (its tabs).
 class _Dest {
-  const _Dest(this.paths, this.label, this.icon, this.selectedIcon);
+  const _Dest(
+    this.paths,
+    this.label,
+    this.icon,
+    this.selectedIcon, {
+    this.parent,
+  });
 
   /// The first one opens when the section is chosen.
   final List<String> paths;
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// Section that holds it as a tab on phones, whose bar has no room for it.
+  final String? parent;
 }
 
 const _destinations = [
@@ -40,7 +52,7 @@ const _destinations = [
     Icons.home_rounded,
   ),
   _Dest(
-    [AppRoutes.movements, AppRoutes.analysis],
+    [AppRoutes.movements],
     'Movimientos',
     Icons.receipt_long_outlined,
     Icons.receipt_long,
@@ -50,6 +62,13 @@ const _destinations = [
     'Cuentas',
     Icons.account_balance_outlined,
     Icons.account_balance,
+  ),
+  _Dest(
+    [AppRoutes.reports],
+    'Reportes',
+    Icons.insights_outlined,
+    Icons.insights,
+    parent: AppRoutes.movements,
   ),
   _Dest(
     [
@@ -64,6 +83,12 @@ const _destinations = [
   ),
 ];
 
+/// The sections of the phone's bar.
+final List<_Dest> _phoneDestinations = [
+  for (final d in _destinations)
+    if (d.parent == null) d,
+];
+
 /// Navigation frame around the signed-in screens.
 class AppShell extends StatelessWidget {
   const AppShell({required this.location, required this.child, super.key});
@@ -75,11 +100,16 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     // -1 on the settings, which open from the profile.
-    final index = _destinations.indexWhere((d) => d.paths.contains(location));
+    final wide = width >= wideLayout;
+    var index = _destinations.indexWhere((d) => d.paths.contains(location));
+    if (!wide && index >= 0) {
+      final path = _destinations[index].parent ?? location;
+      index = _phoneDestinations.indexWhere((d) => d.paths.contains(path));
+    }
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
-      child: width >= wideLayout
+      child: wide
           ? Row(
               children: [
                 _SideBar(
@@ -91,8 +121,10 @@ class AppShell extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: maxContentWidth,
+                      constraints: BoxConstraints(
+                        maxWidth: location == AppRoutes.reports
+                            ? maxReportWidth
+                            : maxContentWidth,
                       ),
                       child: child,
                     ),
@@ -310,7 +342,7 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget tab(int i) {
-      final d = _destinations[i];
+      final d = _phoneDestinations[i];
       return Expanded(
         child: _BarItem(
           label: d.label,

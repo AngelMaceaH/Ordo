@@ -19,9 +19,15 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/movement_filter.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
-import 'package:ordo/features/finance/presentation/analysis_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+
+/// Views of the section on phones; bigger screens have Reportes in the side
+/// bar.
+const List<(String, String)> movementTabs = [
+  (AppRoutes.movements, 'Lista'),
+  (AppRoutes.reports, 'Reportes'),
+];
 
 const String _moneyLocale = 'es_419';
 
@@ -157,7 +163,7 @@ class MovementsPage extends ConsumerWidget {
     final range = ref.watch(movementRangeProvider);
     return ShellPage(
       title: 'Movimientos',
-      tabs: movementTabs,
+      tabs: MediaQuery.sizeOf(context).width < wideLayout ? movementTabs : null,
       current: AppRoutes.movements,
       action: PageAction(
         key: const Key('movements.add'),

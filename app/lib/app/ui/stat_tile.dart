@@ -58,10 +58,16 @@ class KpiGrid extends StatelessWidget {
   Widget build(BuildContext context) => GlassCard(
     child: LayoutBuilder(
       builder: (_, c) {
-        final fit = c.maxWidth >= 860 ? 4 : (c.maxWidth >= 560 ? 3 : 2);
+        final fit = c.maxWidth >= 1800 && maxPerRow >= 8
+            ? 8
+            : c.maxWidth >= 860
+            ? 4
+            : (c.maxWidth >= 560 ? 3 : 2);
         // Four figures in rows of three would leave one alone.
         final perRow = fit == 3 && tiles.length == 4
             ? 2
+            : fit == 3 && tiles.length == 8
+            ? 4
             : (fit < maxPerRow ? fit : maxPerRow);
         const gap = OrdoSpace.sm;
         final width = (c.maxWidth - gap * (perRow - 1)) / perRow;

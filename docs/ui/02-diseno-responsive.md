@@ -13,4 +13,4 @@ La app se adapta a móvil, tablet y distintos tamaños de escritorio. No se limi
 - Los cortes son `wideLayout` y `fullSideBar` (`app/lib/app/shell.dart`).
 - Dentro de una página decide con `LayoutBuilder`, según el espacio real.
 - Los montos se reducen (`FittedBox`) antes que cortarse.
-- El contenido crece hasta `maxContentWidth`. Desde tablet, Inicio suma cuentas, gastos, presupuesto y metas; en el teléfono queda corto.
+- El contenido crece hasta `maxContentWidth` (Reportes, que es densa, hasta `maxReportWidth`). Desde tablet, Inicio suma cuentas, gastos, presupuesto y metas; en el teléfono queda corto.

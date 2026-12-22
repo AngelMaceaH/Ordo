@@ -7,7 +7,6 @@ import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/auth/presentation/splash_page.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
-import 'package:ordo/features/finance/presentation/analysis_page.dart';
 import 'package:ordo/features/finance/presentation/loans_page.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
@@ -17,6 +16,7 @@ import 'package:ordo/features/planning/presentation/goals_page.dart';
 import 'package:ordo/features/planning/presentation/month_close_page.dart';
 import 'package:ordo/features/planning/presentation/recurring_page.dart';
 import 'package:ordo/features/profile/presentation/onboarding_page.dart';
+import 'package:ordo/features/reports/presentation/reports_page.dart';
 import 'package:ordo/features/settings/presentation/settings_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -55,8 +55,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _fade(state, const MovementsPage()),
           ),
           GoRoute(
-            path: AppRoutes.analysis,
-            pageBuilder: (_, state) => _fade(state, const AnalysisPage()),
+            path: AppRoutes.reports,
+            pageBuilder: (_, state) => _fade(state, const ReportsPage()),
           ),
           GoRoute(
             path: AppRoutes.loans,

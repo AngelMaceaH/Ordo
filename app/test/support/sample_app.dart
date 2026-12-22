@@ -36,7 +36,7 @@ const List<String> sampleRoutes = [
   AppRoutes.home,
   AppRoutes.pending,
   AppRoutes.movements,
-  AppRoutes.analysis,
+  AppRoutes.reports,
   AppRoutes.accounts,
   AppRoutes.loans,
   AppRoutes.budget,
@@ -245,8 +245,11 @@ final class _Planning implements PlanningRepository {
 }
 
 /// The signed-in app over made-up data, with its real router and theme.
-/// With [empty] it is a new user's.
-ProviderContainer sampleContainer({bool empty = false}) => ProviderContainer(
+/// With [empty] it is a new user's; [movements] replaces the usual ones.
+ProviderContainer sampleContainer({
+  bool empty = false,
+  List<Transaction>? movements,
+}) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
     authUserProvider.overrideWith((_) => Stream.value(null)),
@@ -264,7 +267,7 @@ ProviderContainer sampleContainer({bool empty = false}) => ProviderContainer(
     captureAliasProvider.overrideWith((_) async => null),
     kashHandlesProvider.overrideWith((_) async => const []),
     transactionRepositoryProvider.overrideWithValue(
-      FakeTransactions(empty ? const [] : sampleMovements()),
+      FakeTransactions(movements ?? (empty ? const [] : sampleMovements())),
     ),
     planningRepositoryProvider.overrideWithValue(_Planning(empty: empty)),
     accountsProvider.overrideWith(
@@ -308,4 +311,71 @@ class SampleApp extends StatelessWidget {
       builder: (_, child) => ColoredBox(color: OrdoColors.night, child: child),
     ),
   );
+}
+
+/// Over a year of made-up movements, for the reports.
+List<Transaction> sampleHistory() {
+  final now = DateTime.now();
+  final result = <Transaction>[];
+  void add(
+    DateTime at,
+    String merchant,
+    int minor, {
+    TransactionDirection direction = TransactionDirection.expense,
+    String account = 'cash',
+    String? to,
+    String? category,
+    int? installments,
+  }) {
+    if (at.isAfter(now)) return;
+    result.add(
+      Transaction(
+        id: 'h${result.length}',
+        userId: 'u',
+        direction: direction,
+        amount: _l(minor),
+        occurredAt: at,
+        source: TransactionSource.manual,
+        status: TransactionStatus.confirmed,
+        merchant: merchant,
+        accountId: account,
+        toAccountId: to,
+        categoryId: category,
+        installments: installments,
+      ),
+    );
+  }
+
+  for (var m = 14; m >= 0; m--) {
+    DateTime on(int day) => DateTime(now.year, now.month - m, day, 12);
+    add(on(1), 'Salario', 2850000, direction: TransactionDirection.income);
+    add(
+      on(3),
+      'Ahorro',
+      300000,
+      direction: TransactionDirection.transfer,
+      to: 'bac',
+    );
+    add(on(4), 'Alquiler del apartamento', 850000, category: 'fun');
+    add(on(15), 'Netflix', 35000, category: 'fun', account: 'visa');
+    for (var d = 2; d <= 28; d += 2) {
+      final at = on(d);
+      final saturday = at.weekday == DateTime.saturday;
+      add(
+        at,
+        saturday ? 'PIZZA HUT' : 'SUPERMERCADO LA COLONIA',
+        (saturday ? 90000 : 18000) + (m * 37 + d * 911) % 23000,
+        category: saturday ? 'food' : (d % 6 == 0 ? null : 'food'),
+        account: d.isEven ? 'visa' : 'cash',
+      );
+    }
+  }
+  add(
+    DateTime(now.year, now.month - 3, 9, 12),
+    'Diunsa',
+    1249900,
+    installments: 6,
+    account: 'visa',
+  );
+  return result;
 }

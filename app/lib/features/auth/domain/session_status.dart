@@ -10,7 +10,7 @@ abstract final class AppRoutes {
   static const String pending = '/pending';
   static const String accounts = '/accounts';
   static const String movements = '/movements';
-  static const String analysis = '/analysis';
+  static const String reports = '/reports';
   static const String loans = '/loans';
   static const String budget = '/budget';
   static const String recurring = '/recurring';
