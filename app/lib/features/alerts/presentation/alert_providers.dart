@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/privacy.dart';
+import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/alerts/data/channel_system_alerts.dart';
 import 'package:ordo/features/alerts/domain/pending_alerts.dart';
 import 'package:ordo/features/alerts/domain/system_alerts.dart';
@@ -85,6 +86,22 @@ final pendingAlertsProvider = Provider<void>((ref) {
       );
     }, fireImmediately: true);
 });
+
+/// Does what a notification's button says. The movement may have been
+/// resolved elsewhere since it was shown.
+final alertResolverProvider = Provider<Future<void> Function(AlertClick)>(
+  (ref) => (click) async {
+    final pending = ref.read(pendingReviewProvider).value ?? const [];
+    if (!pending.any((tx) => tx.id == click.movementId)) return;
+    final repo = ref.read(transactionRepositoryProvider);
+    final id = click.movementId!;
+    await switch (click.action) {
+      AlertAction.confirm => repo.confirm(id),
+      AlertAction.discard => repo.delete(id),
+      AlertAction.open => Future<void>.value(),
+    };
+  },
+);
 
 Future<void> _show(SystemAlerts alerts, Alert alert) async {
   try {

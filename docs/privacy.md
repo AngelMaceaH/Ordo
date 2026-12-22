@@ -7,7 +7,7 @@ Ordo es una aplicación personal para organizar finanzas, metas y hábitos. Esta
 ## Qué datos usa Ordo
 
 - **Correos reenviados a la bandeja de Ordo.** Ordo accede en modo de **solo lectura** (permiso `gmail.readonly`) a la bandeja dedicada `ordo.aapp@gmail.com`. Solo procesa los correos que cada usuario reenvía a su dirección de captura, para registrar los movimientos bancarios que describen: monto, comercio, fecha y los últimos 4 dígitos de la tarjeta o cuenta.
-- **Notificaciones de las apps de banco que el usuario elige (solo Android).** Si el usuario da acceso a las notificaciones, Android le entrega a Ordo todas las del teléfono; Ordo descarta por el nombre de la app las que no son de las apps elegidas, sin leer su contenido, guardarlas ni enviarlas. De las elegidas envía el título y el texto para registrar el movimiento. Las que contienen códigos de verificación, claves o contraseñas también se descartan en el teléfono.
+- **Notificaciones de las apps de banco que el usuario elige (solo Android).** Si el usuario da acceso a las notificaciones, Android le entrega a Ordo todas las del teléfono; Ordo descarta por el nombre de la app las que no son de las apps elegidas, sin leer su contenido, guardarlas ni enviarlas. De las elegidas envía el título y el texto para registrar el movimiento, también con Ordo cerrado. Las que contienen códigos de verificación, claves o contraseñas también se descartan en el teléfono.
 - **Datos de la cuenta de Ordo:** nombre, correo, moneda y los movimientos que el usuario registra o confirma.
 
 Ordo no lee el correo personal de ningún usuario. Solo lee lo que el usuario decide reenviar a la bandeja de Ordo.

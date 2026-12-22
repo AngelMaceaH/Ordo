@@ -16,7 +16,19 @@ final class NotificationUploader {
   Future<void> upload() =>
       _running ??= _drain().whenComplete(() => _running = null);
 
+  /// Lets the phone send by itself while the app is closed.
+  Future<void> _enableBackground() async {
+    try {
+      final url = _inbox.uploadUrl;
+      if (!await _device.needsUpload(_userId, url)) return;
+      await _device.setUpload(_userId, url, await _inbox.createUploadKey());
+    } on Object {
+      return; // Tried again on the next sync; the app still sends.
+    }
+  }
+
   Future<void> _drain() async {
+    await _enableBackground();
     try {
       while (true) {
         final batch = await _device.pending(_userId);

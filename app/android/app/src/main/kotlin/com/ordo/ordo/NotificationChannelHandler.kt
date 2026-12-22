@@ -43,6 +43,29 @@ class NotificationChannelHandler(private val activity: Activity) : MethodChannel
                     queue.markSent(call.argument<List<String>>("ids")!!)
                     result.success(null)
                 }
+                // Nothing to set up while no bank app is chosen.
+                "needsUpload" -> {
+                    val userId = call.argument<String>("userId")!!
+                    val upload = queue.upload()
+                    result.success(
+                        queue.apps(userId).isNotEmpty() &&
+                            (upload?.userId != userId || upload.url != call.argument<String>("url")!!),
+                    )
+                }
+                "setUpload" -> {
+                    queue.setUpload(
+                        NotificationQueue.Upload(
+                            call.argument<String>("userId")!!,
+                            call.argument<String>("url")!!,
+                            call.argument<String>("key")!!,
+                        ),
+                    )
+                    result.success(null)
+                }
+                "clearUpload" -> {
+                    queue.setUpload(null)
+                    result.success(null)
+                }
                 "openAccessSettings" -> {
                     activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     result.success(null)

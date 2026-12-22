@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/features/alerts/presentation/alert_providers.dart';
+import 'package:ordo/features/alerts/presentation/window_providers.dart';
 
 class AlertSettings extends ConsumerWidget {
   const AlertSettings({super.key});
@@ -15,6 +16,7 @@ class AlertSettings extends ConsumerWidget {
           await ref.read(systemAlertsProvider)?.show((
             title: 'Así te avisará Ordo',
             body: 'Haz clic para volver a la app.',
+            movementId: null,
           )) ??
           false;
     } on PlatformException {
@@ -31,6 +33,22 @@ class AlertSettings extends ConsumerWidget {
     );
   }
 
+  Future<void> _startWithWindows(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool enabled,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final done = await ref
+        .read(windowPresenceProvider)
+        ?.setStartWithWindows(enabled: enabled);
+    ref.invalidate(startsWithWindowsProvider);
+    if (done ?? false) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Windows no aceptó el cambio.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(alertsEnabledProvider);
@@ -38,16 +56,25 @@ class AlertSettings extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('Avisarme de movimientos nuevos')),
-              Switch(
-                key: const Key('alerts.enabled'),
-                value: enabled,
-                onChanged: (v) =>
-                    ref.read(alertsEnabledProvider.notifier).set(enabled: v),
-              ),
-            ],
+          _Choice(
+            key: const Key('alerts.enabled'),
+            label: 'Avisarme de movimientos nuevos',
+            value: enabled,
+            onChanged: (v) =>
+                ref.read(alertsEnabledProvider.notifier).set(enabled: v),
+          ),
+          _Choice(
+            key: const Key('alerts.keepOpen'),
+            label: 'Seguir junto al reloj al cerrar la ventana',
+            value: ref.watch(keepOpenProvider),
+            onChanged: (v) =>
+                ref.read(keepOpenProvider.notifier).set(enabled: v),
+          ),
+          _Choice(
+            key: const Key('alerts.startWithWindows'),
+            label: 'Abrir Ordo al iniciar Windows',
+            value: ref.watch(startsWithWindowsProvider).value ?? false,
+            onChanged: (v) => _startWithWindows(context, ref, enabled: v),
           ),
           const SizedBox(height: 8),
           TextButton.icon(
@@ -60,4 +87,25 @@ class AlertSettings extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: Text(label)),
+      Switch(value: value, onChanged: onChanged),
+    ],
+  );
 }

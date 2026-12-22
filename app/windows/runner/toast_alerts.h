@@ -15,17 +15,20 @@ class ToastAlerts {
  public:
   // Posted to the window when a notification is clicked: Windows reports the
   // click on another thread.
-  static constexpr UINT kOpenedMessage = WM_APP + 1;
+  static constexpr UINT kActivatedMessage = WM_APP + 1;
 
   ToastAlerts(flutter::BinaryMessenger* messenger, HWND window);
   ~ToastAlerts();
 
-  // Brings the window to the front and tells Dart.
-  void OnOpened();
+  // Tells Dart what was clicked, and brings the window to the front unless it
+  // was a button that needs no window. |lparam| comes with the message.
+  void OnActivated(LPARAM lparam);
 
  private:
+  // With an |id| the notification has buttons to confirm or discard it.
   // False when the user or the system has notifications turned off.
-  bool Show(const std::string& title, const std::string& body);
+  bool Show(const std::string& title, const std::string& body,
+            const std::string& id);
 
   HWND window_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

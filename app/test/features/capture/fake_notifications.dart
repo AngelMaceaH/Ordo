@@ -46,6 +46,19 @@ class FakeDevice implements DeviceNotifications {
   Future<void> markSent(List<String> ids) async =>
       queue.removeWhere((n) => ids.contains(n.id));
 
+  String? uploadKey;
+
+  @override
+  Future<bool> needsUpload(String userId, Uri url) async =>
+      apps.isNotEmpty && uploadKey == null;
+
+  @override
+  Future<void> setUpload(String userId, Uri url, String key) async =>
+      uploadKey = key;
+
+  @override
+  Future<void> clearUpload() async => uploadKey = null;
+
   @override
   Future<void> openAccessSettings() async => accessOpened++;
 
@@ -58,6 +71,16 @@ class FakeInbox implements NotificationInbox {
   Set<String> rejected = {};
   final List<List<PendingNotification>> batches = [];
   List<SentNotification> sent = [];
+  int keys = 0;
+
+  @override
+  Uri get uploadUrl => Uri.parse('https://example.test/ingest');
+
+  @override
+  Future<String> createUploadKey() async {
+    if (offline) throw Exception('offline');
+    return 'key${++keys}';
+  }
 
   @override
   Future<List<String>> send(List<PendingNotification> batch) async {

@@ -39,4 +39,22 @@ void main() {
     await Future.wait([uploader.upload(), uploader.upload()]);
     expect(inbox.batches, hasLength(1));
   });
+
+  test('gets one key for sending with the app closed', () async {
+    final device = FakeDevice();
+    final inbox = FakeInbox();
+    final uploader = NotificationUploader(device, inbox, 'u');
+    await uploader.upload();
+    expect(device.uploadKey, isNull, reason: 'no bank app chosen');
+
+    device.apps = {'com.example.bank': 'BAC'};
+    inbox.offline = true;
+    await uploader.upload();
+    expect(device.uploadKey, isNull);
+    inbox.offline = false;
+    await uploader.upload();
+    await uploader.upload();
+    expect(device.uploadKey, 'key1');
+    expect(inbox.keys, 1);
+  });
 }

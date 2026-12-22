@@ -26,6 +26,7 @@ Alert pendingAlert(List<Transaction> fresh, {required bool hideAmounts}) {
     return (
       title: '${fresh.length} movimientos nuevos por revisar',
       body: 'Haz clic para confirmarlos en Ordo.',
+      movementId: null,
     );
   }
   final tx = fresh.single;
@@ -34,10 +35,15 @@ Alert pendingAlert(List<Transaction> fresh, {required bool hideAmounts}) {
     TransactionDirection.income => 'Ingreso',
     TransactionDirection.transfer => 'Transferencia',
   };
+  // A transfer cannot count without its destination.
+  final needsAccount = tx.isTransfer && tx.toAccountId == null;
   final amount = hideAmounts ? '' : ' de ${tx.amount.format()}';
   final merchant = tx.merchant == null ? '' : ': ${tx.merchant}';
   return (
     title: '$kind$amount$merchant',
-    body: 'Haz clic para confirmarlo en Ordo.',
+    body: needsAccount
+        ? 'Haz clic para elegir la cuenta de destino.'
+        : '¿Lo confirmas?',
+    movementId: needsAccount ? null : tx.id,
   );
 }

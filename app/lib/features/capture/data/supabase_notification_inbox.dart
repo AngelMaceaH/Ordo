@@ -1,3 +1,4 @@
+import 'package:ordo/core/config/env.dart';
 import 'package:ordo/features/capture/domain/device_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +6,14 @@ final class SupabaseNotificationInbox implements NotificationInbox {
   SupabaseNotificationInbox(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  Uri get uploadUrl =>
+      Uri.parse('${Env.supabaseUrl}/functions/v1/ingest-notifications');
+
+  @override
+  Future<String> createUploadKey() =>
+      _client.rpc<String>('create_capture_device');
 
   @override
   Future<List<String>> send(List<PendingNotification> batch) async {

@@ -33,7 +33,7 @@ class SettingsPage extends ConsumerWidget {
           weights: [
             2.2,
             1.6,
-            if (alerts) 2,
+            if (alerts) 2.8,
             if (notifications) 5,
             6,
             1.6,
@@ -59,7 +59,8 @@ class SettingsPage extends ConsumerWidget {
                 icon: Icons.notifications_outlined,
                 description:
                     'Ordo te avisa cuando entra un movimiento por revisar. '
-                    'Tiene que estar abierto; puede estar minimizado.',
+                    'Con la ventana cerrada sigue junto al reloj; para '
+                    'cerrarlo del todo, clic derecho en su ícono y Salir.',
                 child: AlertSettings(),
               ),
             if (notifications)

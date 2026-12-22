@@ -16,7 +16,7 @@ class NotificationQueue private constructor(context: Context) : SQLiteOpenHelper
     context,
     File(context.noBackupFilesDir, "notifications.db").path,
     null,
-    1,
+    2,
 ) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -27,9 +27,31 @@ class NotificationQueue private constructor(context: Context) : SQLiteOpenHelper
                  sent integer not null default 0)""",
         )
         db.execSQL("create table apps (app text primary key, user_id text not null, institution text not null)")
+        onUpgrade(db, 1, 2)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("create table upload (user_id text not null, url text not null, device_key text not null)")
+    }
+
+    /** What the background job needs to send [userId]'s queue. The phone sends for one user at a time. */
+    data class Upload(val userId: String, val url: String, val key: String)
+
+    fun upload(): Upload? = readableDatabase.rawQuery("select user_id, url, device_key from upload", null).use {
+        if (it.moveToFirst()) Upload(it.getString(0), it.getString(1), it.getString(2)) else null
+    }
+
+    /** Null turns background sending off. */
+    fun setUpload(upload: Upload?) = transaction { db ->
+        db.delete("upload", null, null)
+        if (upload != null) {
+            db.insertOrThrow("upload", null, ContentValues().apply {
+                put("user_id", upload.userId)
+                put("url", upload.url)
+                put("device_key", upload.key)
+            })
+        }
+    }
 
     /** Bank assigned to [app] and the Ordo user who assigned it; null when not chosen. */
     fun ownerOf(app: String): Pair<String, String>? =

@@ -72,6 +72,15 @@ abstract interface class DeviceNotifications {
 
   Future<void> markSent(List<String> ids);
 
+  /// Whether the phone still lacks a key to send to [url] with the app
+  /// closed. False while no app is chosen.
+  Future<bool> needsUpload(String userId, Uri url);
+
+  Future<void> setUpload(String userId, Uri url, String key);
+
+  /// Stops sending with the app closed, e.g. on sign-out.
+  Future<void> clearUpload();
+
   Future<void> openAccessSettings();
 
   Future<void> openAppSettings();
@@ -100,6 +109,12 @@ final class SentNotification {
 }
 
 abstract interface class NotificationInbox {
+  /// Where the phone sends with the app closed.
+  Uri get uploadUrl;
+
+  /// A new key that only allows sending this user's notifications.
+  Future<String> createUploadKey();
+
   /// Sends a batch and returns the ids the server is done with; the others
   /// must be sent again. Throws when the server cannot be reached.
   Future<List<String>> send(List<PendingNotification> batch);

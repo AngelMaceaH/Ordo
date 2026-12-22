@@ -4,14 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/alerts/data/channel_system_alerts.dart';
 import 'package:ordo/features/alerts/domain/pending_alerts.dart';
 import 'package:ordo/features/alerts/domain/system_alerts.dart';
+import 'package:ordo/features/alerts/domain/window_presence.dart';
 import 'package:ordo/features/alerts/presentation/alert_providers.dart';
 import 'package:ordo/features/alerts/presentation/alert_settings.dart';
+import 'package:ordo/features/alerts/presentation/window_providers.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,7 +31,40 @@ final class _FakeAlerts implements SystemAlerts {
   }
 
   @override
-  Stream<void> get opened => const Stream.empty();
+  Stream<AlertClick> get clicks => const Stream.empty();
+}
+
+final class _FakeRepository implements TransactionRepository {
+  final log = <String>[];
+
+  @override
+  Future<void> confirm(String transactionId) async =>
+      log.add('confirm $transactionId');
+
+  @override
+  Future<void> delete(String transactionId) async =>
+      log.add('delete $transactionId');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _FakeWindow implements WindowPresence {
+  final keepOpen = <bool>[];
+  bool starts = false;
+
+  @override
+  Future<void> setKeepOpen({required bool enabled}) async =>
+      keepOpen.add(enabled);
+
+  @override
+  Future<bool> startsWithWindows() async => starts;
+
+  @override
+  Future<bool> setStartWithWindows({required bool enabled}) async {
+    starts = enabled;
+    return true;
+  }
 }
 
 class _Session extends Notifier<SessionStatus> {
@@ -54,6 +92,9 @@ Transaction _tx(
   status: TransactionStatus.pendingReview,
   merchant: merchant,
 );
+
+Finder _switch(String key) =>
+    find.descendant(of: find.byKey(Key(key)), matching: find.byType(Switch));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +126,44 @@ void main() {
       'Ingreso de $amount',
     );
     expect(title([_tx('1'), _tx('2')]), '2 movimientos nuevos por revisar');
+  });
+
+  test('buttons only for one movement that can be confirmed as it is', () {
+    String? id(List<Transaction> fresh) =>
+        pendingAlert(fresh, hideAmounts: false).movementId;
+    expect(id([_tx('1')]), '1');
+    expect(id([_tx('1'), _tx('2')]), isNull);
+    expect(id([_tx('1', direction: TransactionDirection.transfer)]), isNull);
+  });
+
+  test('understands what was clicked', () {
+    const open = (action: AlertAction.open, movementId: null);
+    expect(ChannelSystemAlerts.parseClick(''), open);
+    expect(ChannelSystemAlerts.parseClick('confirm'), open);
+    expect(ChannelSystemAlerts.parseClick('other:1'), open);
+    expect(ChannelSystemAlerts.parseClick('confirm:a-1'), (
+      action: AlertAction.confirm,
+      movementId: 'a-1',
+    ));
+  });
+
+  test('buttons resolve only what is still pending', () async {
+    final repo = _FakeRepository();
+    final container = ProviderContainer(
+      overrides: [
+        transactionRepositoryProvider.overrideWithValue(repo),
+        pendingReviewProvider.overrideWith(
+          (_) => Stream.value([_tx('a'), _tx('b')]),
+        ),
+      ],
+    )..listen(pendingReviewProvider, (_, _) {});
+    addTearDown(container.dispose);
+    await container.read(pendingReviewProvider.future);
+    final resolve = container.read(alertResolverProvider);
+    await resolve((action: AlertAction.confirm, movementId: 'a'));
+    await resolve((action: AlertAction.discard, movementId: 'b'));
+    await resolve((action: AlertAction.confirm, movementId: 'gone'));
+    expect(repo.log, ['confirm a', 'delete b']);
   });
 
   group('while the app is open', () {
@@ -147,9 +226,13 @@ void main() {
     tester,
   ) async {
     final alerts = _FakeAlerts();
+    final window = _FakeWindow();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [systemAlertsProvider.overrideWithValue(alerts)],
+        overrides: [
+          systemAlertsProvider.overrideWithValue(alerts),
+          windowPresenceProvider.overrideWithValue(window),
+        ],
         child: const MaterialApp(home: Scaffold(body: AlertSettings())),
       ),
     );
@@ -164,7 +247,18 @@ void main() {
     await tester.pump();
     expect(find.byType(SnackBar), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('alerts.enabled')));
+    await tester.tap(_switch('alerts.keepOpen'));
+    await tester.pumpAndSettle();
+    expect(window.keepOpen, [true, false]);
+    await tester.tap(_switch('alerts.startWithWindows'));
+    await tester.pumpAndSettle();
+    expect(window.starts, isTrue);
+    expect(
+      tester.widget<Switch>(_switch('alerts.startWithWindows')).value,
+      isTrue,
+    );
+
+    await tester.tap(_switch('alerts.enabled'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('ordo.alerts'), isFalse);

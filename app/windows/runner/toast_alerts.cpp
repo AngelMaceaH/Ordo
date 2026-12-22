@@ -7,6 +7,8 @@
 
 #include <filesystem>
 
+#include "window_presence.h"
+
 namespace {
 
 using flutter::EncodableMap;
@@ -45,6 +47,16 @@ bool TurnedOff(const ToastNotifier& notifier) {
   }
 }
 
+void AddButton(const winrt::Windows::Data::Xml::Dom::XmlDocument& xml,
+               const winrt::Windows::Data::Xml::Dom::XmlElement& actions,
+               const wchar_t* label, const std::string& arguments) {
+  const auto button = xml.CreateElement(L"action");
+  button.SetAttribute(L"content", label);
+  button.SetAttribute(L"arguments", winrt::to_hstring(arguments));
+  button.SetAttribute(L"activationType", L"foreground");
+  actions.AppendChild(button);
+}
+
 std::string Text(const EncodableMap& arguments, const char* key) {
   const auto it = arguments.find(EncodableValue(key));
   if (it == arguments.end()) return "";
@@ -67,7 +79,8 @@ ToastAlerts::ToastAlerts(flutter::BinaryMessenger* messenger, HWND window)
     }
     try {
       result->Success(EncodableValue(
-          Show(Text(*arguments, "title"), Text(*arguments, "body"))));
+          Show(Text(*arguments, "title"), Text(*arguments, "body"),
+               Text(*arguments, "id"))));
     } catch (const winrt::hresult_error& e) {
       result->Error("toast", winrt::to_string(e.message()));
     }
@@ -76,27 +89,46 @@ ToastAlerts::ToastAlerts(flutter::BinaryMessenger* messenger, HWND window)
 
 ToastAlerts::~ToastAlerts() { channel_->SetMethodCallHandler(nullptr); }
 
-bool ToastAlerts::Show(const std::string& title, const std::string& body) {
+bool ToastAlerts::Show(const std::string& title, const std::string& body,
+                       const std::string& id) {
   RegisterApp();
   const auto notifier = ToastNotificationManager::CreateToastNotifier(kAppId);
   if (TurnedOff(notifier)) return false;
 
-  const auto xml = ToastNotificationManager::GetTemplateContent(
-      ToastTemplateType::ToastText02);
+  winrt::Windows::Data::Xml::Dom::XmlDocument xml;
+  xml.LoadXml(
+      L"<toast><visual><binding template='ToastGeneric'><text/><text/>"
+      L"</binding></visual></toast>");
   const auto lines = xml.GetElementsByTagName(L"text");
   lines.Item(0).AppendChild(xml.CreateTextNode(winrt::to_hstring(title)));
   lines.Item(1).AppendChild(xml.CreateTextNode(winrt::to_hstring(body)));
 
+  if (!id.empty()) {
+    const auto actions = xml.CreateElement(L"actions");
+    AddButton(xml, actions, L"Confirmar", "confirm:" + id);
+    AddButton(xml, actions, L"Descartar", "discard:" + id);
+    xml.DocumentElement().AppendChild(actions);
+  }
+
   const ToastNotification toast(xml);
-  toast.Activated([window = window_](const auto&, const auto&) {
-    ::PostMessage(window, kOpenedMessage, 0, 0);
+  toast.Activated([window = window_](const auto&, const auto& event) {
+    const auto activated = event.template try_as<ToastActivatedEventArgs>();
+    auto action = std::make_unique<std::string>(
+        activated ? winrt::to_string(activated.Arguments()) : "");
+    if (::PostMessageW(window, kActivatedMessage, 0,
+                       reinterpret_cast<LPARAM>(action.get()))) {
+      action.release();
+    }
   });
   notifier.Show(toast);
   return true;
 }
 
-void ToastAlerts::OnOpened() {
-  if (::IsIconic(window_)) ::ShowWindow(window_, SW_RESTORE);
-  ::SetForegroundWindow(window_);
-  channel_->InvokeMethod("opened", nullptr);
+void ToastAlerts::OnActivated(LPARAM lparam) {
+  const std::unique_ptr<std::string> action(
+      reinterpret_cast<std::string*>(lparam));
+  if (!action) return;
+  if (action->empty()) BringToFront(window_);
+  channel_->InvokeMethod("activated",
+                         std::make_unique<EncodableValue>(*action));
 }

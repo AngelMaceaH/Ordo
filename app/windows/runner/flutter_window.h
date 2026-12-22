@@ -8,12 +8,14 @@
 
 #include "toast_alerts.h"
 #include "win32_window.h"
+#include "window_presence.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  // With |background| the window stays hidden until the user asks for it.
+  FlutterWindow(const flutter::DartProject& project, bool background);
   virtual ~FlutterWindow();
 
  protected:
@@ -32,6 +34,11 @@ class FlutterWindow : public Win32Window {
 
   // Shows Windows notifications for the Dart side.
   std::unique_ptr<ToastAlerts> toast_alerts_;
+
+  // Tray icon and start with Windows.
+  std::unique_ptr<WindowPresence> presence_;
+
+  const bool background_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

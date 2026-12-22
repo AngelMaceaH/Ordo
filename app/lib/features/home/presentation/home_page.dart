@@ -24,6 +24,7 @@ import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/home/presentation/insight_cards.dart';
 import 'package:ordo/features/home/presentation/mobile_home.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/home_planning_cards.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -699,6 +700,13 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
         a.id: a.name,
     };
+    // Often suggested by the server: shown so confirming it is a choice.
+    final category = tx.categoryId == null
+        ? null
+        : (ref.watch(categoriesProvider).value ?? const <Category>[])
+              .where((c) => c.id == tx.categoryId)
+              .firstOrNull
+              ?.name;
     return AnimatedOpacity(
       opacity: done == null ? 1 : 0,
       duration: const Duration(milliseconds: 380),
@@ -729,6 +737,7 @@ class _PendingRowState extends ConsumerState<_PendingRow> {
                 child: TransactionText(
                   tx: tx,
                   accountName: transactionAccounts(tx, names),
+                  categoryName: category,
                 ),
               ),
               TransactionAmount(tx: tx),

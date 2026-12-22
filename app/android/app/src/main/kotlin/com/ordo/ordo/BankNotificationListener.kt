@@ -14,6 +14,8 @@ class BankNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         try {
             activeNotifications?.forEach(::capture)
+            // Also after a restart, which forgets the scheduled job.
+            UploadJob.schedule(this)
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not read active notifications", e)
         }
@@ -35,6 +37,7 @@ class BankNotificationListener : NotificationListenerService() {
             if (title.isBlank() && body.isBlank()) return
             if (SecretFilter.isSecret("$title\n$body")) return
             queue.add(sbn.packageName, sbn.key, title, body, sbn.postTime)
+            UploadJob.schedule(this)
         } catch (e: RuntimeException) {
             // Never log the content. The next notification must still be read.
             Log.e(TAG, "Could not store a notification: ${e.javaClass.simpleName}")

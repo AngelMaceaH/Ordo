@@ -64,6 +64,24 @@ final class ChannelDeviceNotifications implements DeviceNotifications {
       _channel.invokeMethod('markSent', {'ids': ids});
 
   @override
+  Future<bool> needsUpload(String userId, Uri url) async =>
+      (await _channel.invokeMethod<bool>('needsUpload', {
+        'userId': userId,
+        'url': '$url',
+      }))!;
+
+  @override
+  Future<void> setUpload(String userId, Uri url, String key) =>
+      _channel.invokeMethod('setUpload', {
+        'userId': userId,
+        'url': '$url',
+        'key': key,
+      });
+
+  @override
+  Future<void> clearUpload() => _channel.invokeMethod('clearUpload');
+
+  @override
   Future<void> openAccessSettings() =>
       _channel.invokeMethod('openAccessSettings');
 

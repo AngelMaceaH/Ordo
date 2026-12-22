@@ -4,8 +4,9 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             bool background)
+    : project_(project), background_(background) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -27,10 +28,12 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   toast_alerts_ = std::make_unique<ToastAlerts>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  presence_ = std::make_unique<WindowPresence>(
+      flutter_controller_->engine()->messenger(), GetHandle(), background_);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!background_) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -43,6 +46,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   toast_alerts_ = nullptr;
+  presence_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -54,6 +58,13 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // First: Flutter answers the close button by quitting.
+  if (presence_) {
+    if (const auto result = presence_->HandleMessage(message, wparam, lparam)) {
+      return *result;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -65,8 +76,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
-    case ToastAlerts::kOpenedMessage:
-      if (toast_alerts_) toast_alerts_->OnOpened();
+    case ToastAlerts::kActivatedMessage:
+      if (toast_alerts_) toast_alerts_->OnActivated(lparam);
       return 0;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();

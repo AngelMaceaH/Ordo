@@ -70,6 +70,8 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings> {
     await ref
         .read(deviceNotificationsProvider)
         ?.setApps(ref.read(currentUserIdProvider), apps);
+    // Gets the key for sending with the app closed.
+    unawaited(ref.read(notificationUploaderProvider)?.upload());
     ref.invalidate(notificationStatusProvider);
   }
 
