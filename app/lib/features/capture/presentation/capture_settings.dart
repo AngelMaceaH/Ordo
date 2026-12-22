@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/config/env.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/data/supabase_capture_alias_repository.dart';
@@ -73,7 +74,7 @@ class _CaptureSettingsState extends ConsumerState<CaptureSettings> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...alias.when(
-          loading: () => [const Center(child: CircularProgressIndicator())],
+          loading: () => [const SkeletonList(rows: 2)],
           error: (_, _) => [
             const Text('No pudimos cargar tu alias. Revisa tu conexión.'),
             TextButton(
@@ -156,7 +157,6 @@ class _AddressCard extends StatelessWidget {
         children: [
           const CardHeader(
             'Tu dirección de captura',
-            icon: Icons.alternate_email,
           ),
           const SizedBox(height: 14),
           SelectableText(
@@ -208,7 +208,7 @@ class _Steps extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CardHeader('Cómo activarlo', icon: Icons.route_outlined),
+          const CardHeader('Cómo activarlo'),
           const SizedBox(height: 16),
           for (final (i, s) in steps.indexed)
             Padding(
@@ -224,14 +224,14 @@ class _Steps extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: i == steps.length - 1
                           ? OrdoColors.mint
-                          : OrdoColors.indigo,
+                          : OrdoColors.accent,
                     ),
                     child: Text(
                       '${i + 1}',
                       style: sora(13, FontWeight.w700).copyWith(
                         color: i == steps.length - 1
                             ? OrdoColors.ink
-                            : Colors.white,
+                            : OrdoColors.onAccent,
                       ),
                     ),
                   ),

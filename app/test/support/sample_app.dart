@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:ordo/app/appearance.dart';
+import 'package:ordo/app/router.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/core/data/sync/sync_engine.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/capture/presentation/capture_settings.dart';
+import 'package:ordo/features/capture/presentation/kash_settings.dart';
+import 'package:ordo/features/capture/presentation/notification_providers.dart';
+import 'package:ordo/features/finance/domain/entities/account.dart';
+import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
+import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/profile/domain/profile.dart';
+
+/// Sets up dates in Spanish and the app's font: without it tests measure text
+/// with wide placeholder letters that never fit.
+Future<void> loadSampleApp() async {
+  await initializeDateFormatting('es');
+  final font = FontLoader('Sora')
+    ..addFont(rootBundle.load('assets/fonts/Sora.ttf'));
+  await font.load();
+}
+
+/// Every route of the signed-in app.
+const List<String> sampleRoutes = [
+  AppRoutes.home,
+  AppRoutes.pending,
+  AppRoutes.movements,
+  AppRoutes.analysis,
+  AppRoutes.accounts,
+  AppRoutes.loans,
+  AppRoutes.budget,
+  AppRoutes.recurring,
+  AppRoutes.goals,
+  AppRoutes.monthClose,
+  AppRoutes.settings,
+];
+
+Money _l(int minor) => Money(minor, Currency.hnl);
+
+const _accounts = [
+  Account(
+    id: 'bac',
+    name: 'Cuenta de ahorro',
+    kind: AccountKind.savings,
+    currency: Currency.hnl,
+    institution: 'BAC',
+    matchLast4: ['5030'],
+  ),
+  Account(
+    id: 'visa',
+    name: 'Visa Clásica',
+    kind: AccountKind.credit,
+    currency: Currency.hnl,
+    institution: 'BAC',
+    matchLast4: ['1234'],
+    paymentDay: 24,
+    statementDay: 5,
+  ),
+  Account(
+    id: 'coop',
+    name: 'Aportaciones',
+    kind: AccountKind.contribution,
+    currency: Currency.hnl,
+    institution: 'Cooperativa',
+  ),
+  Account(
+    id: 'cash',
+    name: 'Efectivo',
+    kind: AccountKind.cash,
+    currency: Currency.hnl,
+  ),
+];
+
+const _categories = [
+  Category(id: 'food', name: 'Comida', icon: 'restaurant', isDefault: true),
+  Category(id: 'fun', name: 'Entretenimiento', icon: 'movie', isDefault: true),
+];
+
+/// Made-up movements of the last weeks, newest first.
+List<Transaction> sampleMovements() {
+  final now = DateTime.now();
+  Transaction tx(
+    int daysAgo,
+    String merchant,
+    int minor, {
+    TransactionDirection direction = TransactionDirection.expense,
+    TransactionStatus status = TransactionStatus.confirmed,
+    String account = 'bac',
+    String? category,
+    LoanRole? loan,
+    String? person,
+  }) => Transaction(
+    id: '$merchant$daysAgo',
+    userId: 'u',
+    direction: direction,
+    amount: _l(minor),
+    occurredAt: now.subtract(Duration(days: daysAgo, minutes: 5)),
+    source: TransactionSource.manual,
+    status: status,
+    merchant: merchant,
+    accountId: account,
+    categoryId: category,
+    loan: loan,
+    counterparty: person,
+  );
+  const income = TransactionDirection.income;
+  const pending = TransactionStatus.pendingReview;
+  return [
+    tx(0, 'SUPERMERCADO LA COLONIA', 184550, category: 'food'),
+    tx(0, 'UBER TRIP', 14500, status: pending),
+    tx(1, 'Transferencia recibida', 250000, direction: income, status: pending),
+    tx(1, 'FARMACIA KIELSA', 42000, account: 'visa'),
+    tx(2, 'Netflix', 35000, category: 'fun', account: 'visa'),
+    tx(4, 'ESPRESSO AMERICANO', 12500, category: 'food'),
+    tx(6, 'PUMA GASOLINERA', 95000, account: 'visa'),
+    tx(7, 'Salario', 2850000, direction: income),
+    tx(9, 'Diunsa', 1249900, account: 'visa'),
+    tx(12, 'Préstamo a Carlos', 300000, loan: LoanRole.lent, person: 'Carlos'),
+    tx(15, 'PIZZA HUT', 48900, category: 'food'),
+    tx(35, 'Salario', 2850000, direction: income),
+    tx(36, 'Diunsa', 780000, category: 'fun'),
+  ];
+}
+
+/// In-memory movements.
+final class FakeTransactions implements TransactionRepository {
+  FakeTransactions(this.all);
+
+  final List<Transaction> all;
+
+  List<Transaction> get _confirmed => [
+    for (final t in all)
+      if (t.status == TransactionStatus.confirmed) t,
+  ];
+
+  @override
+  Stream<List<Transaction>> watchRecent({int limit = 50}) =>
+      Stream.value(_confirmed.take(limit).toList());
+
+  @override
+  Stream<List<DateTime>> watchActiveMonths() => Stream.value(
+    {
+      for (final t in _confirmed)
+        DateTime(t.occurredAt.year, t.occurredAt.month),
+    }.toList(),
+  );
+
+  @override
+  Stream<List<Transaction>> watchPendingReview() => Stream.value([
+    for (final t in all)
+      if (t.status == TransactionStatus.pendingReview) t,
+  ]);
+
+  @override
+  Stream<List<Transaction>> watchRange({
+    required DateTime from,
+    required DateTime to,
+  }) => Stream.value([
+    for (final t in all)
+      if (!t.occurredAt.isBefore(from) && t.occurredAt.isBefore(to)) t,
+  ]);
+
+  @override
+  Future<void> save(Transaction transaction) async {}
+  @override
+  Future<void> confirm(String transactionId) async {}
+  @override
+  Future<void> delete(String transactionId) async {}
+}
+
+final class _Planning implements PlanningRepository {
+  _Planning({required this.empty});
+
+  final bool empty;
+
+  @override
+  Stream<List<Category>> watchCategories() => Stream.value(_categories);
+  @override
+  Stream<List<Budget>> watchBudgets() => Stream.value([
+    if (!empty) ...[
+      Budget(id: 'b1', categoryId: 'food', amount: _l(600000)),
+      Budget(id: 'b2', categoryId: 'fun', amount: _l(30000)),
+    ],
+  ]);
+  @override
+  Stream<List<RecurringPayment>> watchRecurring() => Stream.value([
+    if (!empty) ...[
+      RecurringPayment(
+        id: 'r1',
+        name: 'Netflix',
+        direction: TransactionDirection.expense,
+        amount: _l(35000),
+        dayOfMonth: 15,
+        active: true,
+        accountId: 'visa',
+      ),
+      RecurringPayment(
+        id: 'r2',
+        name: 'Salario',
+        direction: TransactionDirection.income,
+        amount: _l(2850000),
+        dayOfMonth: 28,
+        active: true,
+        accountId: 'bac',
+      ),
+    ],
+  ]);
+  @override
+  Stream<List<SavingsGoal>> watchGoals() => Stream.value([
+    if (!empty)
+      SavingsGoal(
+        id: 'g',
+        name: 'Fondo de emergencia',
+        icon: 'shield',
+        target: _l(9000000),
+        targetDate: DateTime(DateTime.now().year + 1, 6),
+      ),
+  ]);
+  @override
+  Future<void> save(String table, Map<String, Object?> row) async {}
+  @override
+  Future<void> remove(String table, String id) async {}
+  @override
+  Future<void> setBudget(String c, String cur, int? amount) async {}
+  @override
+  Future<int> claimGoal(String goalId) async => 25;
+  @override
+  Future<bool> claimChallenge(String code, DateTime period) async =>
+      code == 'save_10';
+  @override
+  Future<Map<String, int>> xpEarned(DateTime from, DateTime to) async => {
+    'income_logged': 180,
+  };
+}
+
+/// The signed-in app over made-up data, with its real router and theme.
+/// With [empty] it is a new user's.
+ProviderContainer sampleContainer({bool empty = false}) => ProviderContainer(
+  overrides: [
+    sessionStatusProvider.overrideWithValue(SessionStatus.ready),
+    authUserProvider.overrideWith((_) => Stream.value(null)),
+    profileProvider.overrideWith(
+      (_) async => const Profile(
+        id: 'u',
+        displayName: 'Angel Macea',
+        defaultCurrency: Currency.hnl,
+        onboarded: true,
+      ),
+    ),
+    clockProvider.overrideWith((_) => Stream.value(DateTime.now())),
+    syncPhaseProvider.overrideWith((_) => Stream.value(SyncPhase.idle)),
+    deviceNotificationsProvider.overrideWithValue(null),
+    captureAliasProvider.overrideWith((_) async => null),
+    kashHandlesProvider.overrideWith((_) async => const []),
+    transactionRepositoryProvider.overrideWithValue(
+      FakeTransactions(empty ? const [] : sampleMovements()),
+    ),
+    planningRepositoryProvider.overrideWithValue(_Planning(empty: empty)),
+    accountsProvider.overrideWith(
+      (_) => Stream.value(empty ? const [] : _accounts),
+    ),
+    accountBalancesProvider.overrideWithValue({
+      if (!empty) ...{
+        'bac': _l(4523075),
+        'visa': _l(-1258773),
+        'coop': _l(1200000),
+        'cash': _l(85000),
+      },
+    }),
+    userStatsProvider.overrideWith(
+      (_) => Stream.value(
+        empty
+            ? UserStats.empty
+            : const UserStats(totalXp: 500, currentStreak: 4, longestStreak: 9),
+      ),
+    ),
+  ],
+);
+
+class SampleApp extends StatelessWidget {
+  const SampleApp({
+    required this.container,
+    this.palette = OrdoPalette.light,
+    super.key,
+  });
+
+  final ProviderContainer container;
+  final OrdoPalette palette;
+
+  @override
+  Widget build(BuildContext context) => UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: OrdoTheme.of(palette),
+      routerConfig: container.read(routerProvider),
+      builder: (_, child) => ColoredBox(color: OrdoColors.night, child: child),
+    ),
+  );
+}

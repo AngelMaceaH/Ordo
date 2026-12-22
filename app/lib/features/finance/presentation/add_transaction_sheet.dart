@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
+import 'package:ordo/app/ui/sheet.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/uuid.dart';
@@ -24,10 +27,8 @@ Future<void> showAddTransactionSheet(
   String? transferTo,
   Money? amount,
   TransactionDirection? direction,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
+}) => showOrdoSheet<void>(
+  context,
   builder: (_) => AddTransactionSheet(
     edit: edit,
     confirm: confirm,
@@ -257,7 +258,11 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           for (final c in categories)
             ChoiceChip(
               key: Key('tx.category.${c.name}'),
-              avatar: Icon(categoryIcon(c.icon), size: 16),
+              avatar: Icon(
+                categoryIcon(c.icon),
+                size: 16,
+                color: c.id == current ? OrdoColors.onAccent : null,
+              ),
               label: Text(c.name),
               selected: c.id == current,
               onSelected: (on) => setState(() {
@@ -369,6 +374,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           key: const Key('tx.person'),
           controller: _person,
           decoration: InputDecoration(
+            counterText: '',
             labelText: lending ? '¿A quién le prestaste?' : '¿Quién te pagó?',
           ),
           maxLength: 80,
@@ -376,6 +382,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           validator: (v) =>
               (v ?? '').trim().isEmpty ? 'Escribe un nombre' : null,
         ),
+        const SizedBox(height: 12),
         if (lending)
           Align(
             alignment: Alignment.centerLeft,
@@ -471,27 +478,16 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-              SegmentedButton<TransactionDirection>(
-                segments: const [
-                  ButtonSegment(
-                    value: TransactionDirection.expense,
-                    label: Text('Gasto'),
-                    icon: Icon(Icons.arrow_upward),
-                  ),
-                  ButtonSegment(
-                    value: TransactionDirection.income,
-                    label: Text('Ingreso'),
-                    icon: Icon(Icons.arrow_downward),
-                  ),
-                  ButtonSegment(
-                    value: TransactionDirection.transfer,
-                    label: Text('Transferir'),
-                    icon: Icon(Icons.swap_horiz),
-                  ),
+              SegmentedTabs<TransactionDirection>(
+                maxWidth: double.infinity,
+                options: const [
+                  (TransactionDirection.expense, 'Gasto'),
+                  (TransactionDirection.income, 'Ingreso'),
+                  (TransactionDirection.transfer, 'Transferencia'),
                 ],
-                selected: {_direction},
-                onSelectionChanged: (s) => setState(() {
-                  _direction = s.single;
+                selected: _direction,
+                onSelected: (d) => setState(() {
+                  _direction = d;
                   // New movements start again from the first bank for the new
                   // direction; an edited one keeps its account.
                   if (widget.edit == null) {
@@ -528,13 +524,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                 // Refreshes the suggested category.
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
+                  counterText: '',
                   labelText: _isTransfer
                       ? 'Nota (opcional)'
-                      : '¿En qué? (opcional)',
+                      : 'Descripción (opcional)',
                 ),
                 maxLength: 120,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              const SizedBox(height: 12),
               if (!_isTransfer) ..._loanFields(theme),
               if (_direction == TransactionDirection.expense && !_isLoan)
                 ..._categoryFields(theme),
@@ -564,6 +562,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               ],
               if (accounts.length > 1)
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   key: ValueKey('tx.account.${bank?.$1}'),
                   initialValue: account?.id,
                   decoration: InputDecoration(
@@ -614,6 +613,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
               if (_isTransfer) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   key: ValueKey('tx.to.${account?.id}'),
                   initialValue: to?.id,
                   decoration: const InputDecoration(

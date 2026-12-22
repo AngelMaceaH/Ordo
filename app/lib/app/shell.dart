@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import 'package:ordo/app/appearance.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
@@ -13,56 +10,60 @@ import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
+import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
-const double wideLayout = 900;
+const double wideLayout = 640;
 
+/// Width from which the side bar has names, not only icons.
+const double fullSideBar = 1100;
+
+/// Widest the page content grows on big screens; it stays centered.
+const double maxContentWidth = 1840;
+
+/// A section of the app; it may hold several pages (its tabs).
 class _Dest {
-  const _Dest(this.path, this.label, this.icon, this.selectedIcon);
+  const _Dest(this.paths, this.label, this.icon, this.selectedIcon);
 
-  final String path;
+  /// The first one opens when the section is chosen.
+  final List<String> paths;
   final String label;
   final IconData icon;
   final IconData selectedIcon;
 }
 
 const _destinations = [
-  _Dest(AppRoutes.home, 'Hoy', Icons.wb_twilight_outlined, Icons.wb_twilight),
   _Dest(
-    AppRoutes.accounts,
-    'Cuentas',
-    Icons.account_balance_outlined,
-    Icons.account_balance,
+    [AppRoutes.home, AppRoutes.pending],
+    'Inicio',
+    Icons.home_outlined,
+    Icons.home_rounded,
   ),
   _Dest(
-    AppRoutes.movements,
+    [AppRoutes.movements, AppRoutes.analysis],
     'Movimientos',
     Icons.receipt_long_outlined,
     Icons.receipt_long,
   ),
   _Dest(
-    AppRoutes.budget,
-    'Presupuesto',
-    Icons.pie_chart_outline,
-    Icons.pie_chart,
+    [AppRoutes.accounts, AppRoutes.loans],
+    'Cuentas',
+    Icons.account_balance_outlined,
+    Icons.account_balance,
   ),
-  _Dest(AppRoutes.goals, 'Metas', Icons.flag_outlined, Icons.flag),
   _Dest(
-    AppRoutes.loans,
-    'Préstamos',
-    Icons.handshake_outlined,
-    Icons.handshake,
-  ),
-  // Last: the side bar shows it at the bottom.
-  _Dest(
-    AppRoutes.settings,
-    'Configuración',
-    Icons.settings_outlined,
-    Icons.settings,
+    [
+      AppRoutes.budget,
+      AppRoutes.recurring,
+      AppRoutes.goals,
+      AppRoutes.monthClose,
+    ],
+    'Plan',
+    Icons.track_changes_outlined,
+    Icons.track_changes,
   ),
 ];
 
-/// Navigation frame around the signed-in screens.
 /// Navigation frame around the signed-in screens.
 class AppShell extends StatelessWidget {
   const AppShell({required this.location, required this.child, super.key});
@@ -70,493 +71,291 @@ class AppShell extends StatelessWidget {
   final String location;
   final Widget child;
 
-  int get _index {
-    final i = _destinations.indexWhere(
-      (d) => d.path != AppRoutes.home && location.startsWith(d.path),
-    );
-    return i < 0 ? 0 : i;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= wideLayout;
+    final width = MediaQuery.sizeOf(context).width;
+    // -1 on the settings, which open from the profile.
+    final index = _destinations.indexWhere((d) => d.paths.contains(location));
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
-      child: wide
+      child: width >= wideLayout
           ? Row(
               children: [
-                _SideBar(index: _index),
+                _SideBar(
+                  index: index,
+                  full: width >= fullSideBar,
+                  inSettings: location == AppRoutes.settings,
+                ),
                 Expanded(
-                  child: Column(
-                    children: [
-                      const _TopBar(),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              maxWidth: maxContentWidth,
-                            ),
-                            child: child,
-                          ),
-                        ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: maxContentWidth,
                       ),
-                    ],
+                      child: child,
+                    ),
                   ),
                 ),
               ],
             )
-          : _narrow(context),
-    );
-  }
-
-  Widget _narrow(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(child: child),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: _BottomBar(index: _index),
-        ),
-      ],
-    );
-  }
-}
-
-/// Widest the page content grows on big screens; it stays centered.
-const double maxContentWidth = 1680;
-
-/// Side panel: solid white by day, frosted glass by night.
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child, this.radius = 28, this.padding});
-
-  final Widget child;
-  final double radius;
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(radius);
-    final box = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: OrdoColors.card,
-        borderRadius: r,
-        border: Border.all(color: OrdoColors.glassBorder),
-        boxShadow: OrdoColors.isLight
-            ? [
-                BoxShadow(
-                  color: OrdoColors.indigo.withValues(alpha: 0.06),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+          : Column(
+              children: [
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: true,
+                    child: child,
+                  ),
                 ),
-              ]
-            : null,
-      ),
-      child: child,
-    );
-    if (OrdoColors.isLight) return box;
-    return ClipRRect(
-      borderRadius: r,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: box,
-      ),
+                _BottomBar(index: index),
+              ],
+            ),
     );
   }
 }
 
-class _SideBar extends StatelessWidget {
-  const _SideBar({required this.index});
+class _SideBar extends ConsumerWidget {
+  const _SideBar({
+    required this.index,
+    required this.full,
+    required this.inSettings,
+  });
 
   final int index;
 
-  @override
-  Widget build(BuildContext context) {
-    final last = _destinations.length - 1;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
-      child: _Panel(
-        padding: const EdgeInsets.fromLTRB(0, 22, 0, 14),
-        child: SizedBox(
-          width: 240,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 22),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: OrdoLockup(size: 34, animate: true),
-                ),
-              ),
-              const SizedBox(height: 28),
-              const _SectionLabel('Menú'),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final (i, d) in _destinations.indexed.take(last))
-                      _SideItem(dest: d, selected: i == index),
-                  ],
-                ),
-              ),
-              const _SectionLabel('General'),
-              _SideItem(dest: _destinations.last, selected: index == last),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(26, 0, 14, 8),
-    child: Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: OrdoColors.textFaint,
-        letterSpacing: 1.4,
-      ),
-    ),
-  );
-}
-
-class _SideItem extends StatefulWidget {
-  const _SideItem({required this.dest, required this.selected});
-
-  final _Dest dest;
-  final bool selected;
-
-  @override
-  State<_SideItem> createState() => _SideItemState();
-}
-
-class _SideItemState extends State<_SideItem> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = widget.selected;
-    final color = selected ? OrdoColors.text : OrdoColors.textMuted;
-    final accent = OrdoColors.isLight ? OrdoColors.indigo : OrdoColors.mint;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: () => context.go(widget.dest.path),
-        child: SizedBox(
-          height: 50,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Bar on the panel's edge marks the current page.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                width: 4,
-                margin: EdgeInsets.symmetric(vertical: selected ? 10 : 25),
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(4),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.fromLTRB(10, 3, 14, 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    color: selected
-                        ? accent.withValues(alpha: 0.1)
-                        : (_hover
-                              ? OrdoColors.text.withValues(alpha: 0.05)
-                              : Colors.transparent),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        selected ? widget.dest.selectedIcon : widget.dest.icon,
-                        size: 20,
-                        color: selected ? accent : color,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          widget.dest.label,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: color,
-                                fontWeight: selected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Bar above the pages on wide screens: today's date, sync state, the
-/// light/dark switch and the profile.
-class _TopBar extends ConsumerWidget {
-  const _TopBar();
+  /// With names; otherwise only icons.
+  final bool full;
+  final bool inSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final name = ref.watch(profileProvider).value?.displayName ?? '';
-    final mode = ref.watch(appearanceProvider);
-    final date = DateFormat("EEEE d 'de' MMMM", 'es').format(DateTime.now());
-    final initials = name
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .take(2)
-        .map((w) => w.characters.first.toUpperCase())
-        .join();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
-      child: Row(
-        children: [
-          _Panel(
-            radius: 99,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 15,
-                  color: OrdoColors.textMuted,
+    return Container(
+      width: full ? 232 : 76,
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: OrdoColors.glassBorder)),
+      ),
+      child: SafeArea(
+        right: false,
+        // Scrolls when the window is too short for the menu.
+        child: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: full ? 16 : 12,
+                  vertical: OrdoSpace.md,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  toBeginningOfSentenceCase(date),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
-          const SyncStatusChip(),
-          const SizedBox(width: 10),
-          Tooltip(
-            message: 'Apariencia: ${mode.label}. Toca para cambiar.',
-            child: _Panel(
-              radius: 99,
-              child: InkWell(
-                key: const Key('shell.appearance'),
-                customBorder: const CircleBorder(),
-                onTap: () =>
-                    ref.read(appearanceProvider.notifier).set(mode.next),
-                child: SizedBox(
-                  width: 42,
-                  height: 42,
-                  child: Icon(mode.icon, size: 19, color: OrdoColors.text),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (full)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 10),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OrdoLockup(size: 30),
+                        ),
+                      )
+                    else
+                      const Center(child: OrdoMark(size: 34)),
+                    const SizedBox(height: OrdoSpace.md),
+                    for (final (i, d) in _destinations.indexed)
+                      _SideItem(dest: d, selected: i == index, full: full),
+                    const Spacer(),
+                    const SizedBox(height: OrdoSpace.sm),
+                    SyncNotice(compact: !full),
+                    _ProfileButton(name: name, full: full, on: inSettings),
+                  ],
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          _Panel(
-            radius: 99,
-            padding: const EdgeInsets.fromLTRB(5, 5, 6, 5),
-            child: PopupMenuButton<void>(
-              tooltip: 'Tu perfil',
-              position: PopupMenuPosition.under,
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  onTap: () => context.go(AppRoutes.settings),
-                  child: const Text('Configuración'),
-                ),
-                PopupMenuItem(
-                  onTap: () => ref.read(authRepositoryProvider).signOut(),
-                  child: const Text('Cerrar sesión'),
-                ),
-              ],
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: OrdoColors.indigo.withValues(
-                      alpha: OrdoColors.isLight ? 0.12 : 1,
-                    ),
-                    child: Text(
-                      initials.isEmpty ? '·' : initials,
-                      style: sora(12, FontWeight.w700).copyWith(
-                        color: OrdoColors.isLight
-                            ? OrdoColors.indigo
-                            : Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      name.isEmpty ? 'Tu perfil' : name,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  Icon(
-                    Icons.expand_more,
-                    size: 18,
-                    color: OrdoColors.textMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Phone navigation, banking-app style: four tabs and a raised "+" in the
-/// middle that registers a movement. "Más" holds the rest of the pages.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.index});
+class _SideItem extends StatelessWidget {
+  const _SideItem({
+    required this.dest,
+    required this.selected,
+    required this.full,
+  });
 
-  /// Index into [_destinations] of the current page.
-  final int index;
-
-  static const List<String> _tabs = [AppRoutes.home, AppRoutes.movements];
-  static const List<String> _tabsRight = [AppRoutes.accounts];
+  final _Dest dest;
+  final bool selected;
+  final bool full;
 
   @override
   Widget build(BuildContext context) {
-    final current = _destinations[index].path;
-    final inMore = ![..._tabs, ..._tabsRight].contains(current);
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    Widget tab(String path) {
-      final d = _destinations.firstWhere((d) => d.path == path);
-      return _BarItem(
-        label: d.path == AppRoutes.home ? 'Inicio' : d.label,
-        icon: current == path ? d.selectedIcon : d.icon,
-        selected: current == path,
-        onTap: () => context.go(path),
+    final color = selected ? OrdoColors.accent : OrdoColors.textMuted;
+    final radius = BorderRadius.circular(OrdoRadius.md);
+    final icon = Icon(
+      selected ? dest.selectedIcon : dest.icon,
+      size: 21,
+      color: color,
+    );
+    final item = Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: full ? null : dest.label,
+        child: Material(
+          color: selected
+              ? OrdoColors.glass
+              : OrdoColors.glass.withValues(alpha: 0),
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () => context.go(dest.paths.first),
+            child: SizedBox(
+              height: 46,
+              child: full
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          icon,
+                          const SizedBox(width: 12),
+                          Text(
+                            dest.label,
+                            style: sora(
+                              14,
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                            ).copyWith(color: color),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Center(child: icon),
+            ),
+          ),
+        ),
+      ),
+    );
+    return full
+        ? item
+        : Tooltip(
+            message: dest.label,
+            excludeFromSemantics: true,
+            child: item,
+          );
+  }
+}
+
+/// The user's photo with the level ring; opens the profile and settings.
+class _ProfileButton extends StatelessWidget {
+  const _ProfileButton({
+    required this.name,
+    required this.full,
+    required this.on,
+  });
+
+  final String name;
+  final bool full;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!full) return const Center(child: LevelAvatar());
+    final radius = BorderRadius.circular(OrdoRadius.md);
+    return Material(
+      color: on ? OrdoColors.glass : OrdoColors.glass.withValues(alpha: 0),
+      borderRadius: radius,
+      child: InkWell(
+        key: const Key('shell.profile'),
+        borderRadius: radius,
+        onTap: () => context.go(AppRoutes.settings),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              const LevelAvatar(size: 40, button: false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Tu perfil' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const LevelLine(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Phone navigation: the four sections and a "+" in the middle that
+/// registers a movement.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(int i) {
+      final d = _destinations[i];
+      return Expanded(
+        child: _BarItem(
+          label: d.label,
+          icon: i == index ? d.selectedIcon : d.icon,
+          selected: i == index,
+          onTap: () => context.go(d.paths.first),
+        ),
       );
     }
 
-    final bar = Container(
-      height: 66 + bottom,
-      padding: EdgeInsets.only(bottom: bottom),
-      decoration: BoxDecoration(
-        color: OrdoColors.isLight ? Colors.white : OrdoColors.sheet,
-        border: Border(top: BorderSide(color: OrdoColors.glassBorder)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          for (final p in _tabs) Expanded(child: tab(p)),
-          const Expanded(child: SizedBox()),
-          for (final p in _tabsRight) Expanded(child: tab(p)),
-          Expanded(
-            child: _BarItem(
-              key: const Key('shell.more'),
-              label: 'Más',
-              icon: Icons.menu,
-              selected: inMore,
-              onTap: () => unawaited(_showMore(context, current)),
-            ),
-          ),
-        ],
-      ),
-    );
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.topCenter,
-      children: [
-        bar,
-        Positioned(
-          top: -22,
-          child: Material(
-            key: const Key('shell.add'),
-            shape: const CircleBorder(),
-            color: OrdoColors.isLight ? OrdoColors.indigo : Colors.white,
-            elevation: 6,
-            shadowColor: Colors.black38,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => unawaited(showAddTransactionSheet(context)),
-              child: SizedBox(
-                width: 62,
-                height: 62,
-                child: Icon(
-                  Icons.add,
-                  size: 30,
-                  color: OrdoColors.isLight
-                      ? Colors.white
-                      : OrdoColors.palette.heroEnd,
+    return Material(
+      color: OrdoColors.card,
+      shape: Border(top: BorderSide(color: OrdoColors.glassBorder)),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 68,
+          child: Row(
+            children: [
+              tab(0),
+              tab(1),
+              Expanded(
+                child: Center(
+                  child: IconButton.filled(
+                    key: const Key('shell.add'),
+                    tooltip: 'Registrar movimiento',
+                    style: IconButton.styleFrom(
+                      backgroundColor: OrdoColors.accent,
+                      foregroundColor: OrdoColors.onAccent,
+                      fixedSize: const Size.square(50),
+                    ),
+                    onPressed: () =>
+                        unawaited(showAddTransactionSheet(context)),
+                    icon: const Icon(Icons.add, size: 26),
+                  ),
                 ),
               ),
-            ),
+              tab(2),
+              tab(3),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
-
-  Future<void> _showMore(BuildContext context, String current) =>
-      showModalBottomSheet<void>(
-        context: context,
-        builder: (sheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final d in _destinations)
-                  if (![..._tabs, ..._tabsRight].contains(d.path))
-                    ListTile(
-                      leading: Icon(
-                        d.path == current ? d.selectedIcon : d.icon,
-                        color: d.path == current ? OrdoColors.mint : null,
-                      ),
-                      title: Text(d.label),
-                      selected: d.path == current,
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {
-                        Navigator.of(sheet).pop();
-                        context.go(d.path);
-                      },
-                    ),
-              ],
-            ),
-          ),
-        ),
-      );
 }
 
 class _BarItem extends StatelessWidget {
@@ -565,7 +364,6 @@ class _BarItem extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
-    super.key,
   });
 
   final String label;
@@ -575,28 +373,48 @@ class _BarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? OrdoColors.text : OrdoColors.textFaint;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 24, color: color),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    final color = selected ? OrdoColors.accent : OrdoColors.textMuted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 23, color: color),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: sora(
+                  11,
+                  selected ? FontWeight.w700 : FontWeight.w500,
+                ).copyWith(color: color),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+}
+
+/// [SyncStatusChip] only while there is something to say: syncing or
+/// without a connection.
+class SyncNotice extends ConsumerWidget {
+  const SyncNotice({this.compact = false, super.key});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phase = ref.watch(syncPhaseProvider).value ?? SyncPhase.idle;
+    return phase == SyncPhase.idle
+        ? const SizedBox.shrink()
+        : SyncStatusChip(compact: compact);
   }
 }
 
@@ -632,7 +450,7 @@ class SyncStatusChip extends ConsumerWidget {
           ? 'Tus datos están guardados en este dispositivo.'
           : 'Toca para sincronizar',
       child: InkWell(
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(OrdoRadius.full),
         onTap: () => ref.read(syncControllerProvider).syncNow(),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

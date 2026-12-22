@@ -8,6 +8,8 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/progress_ring.dart';
+import 'package:ordo/app/ui/stat_tile.dart';
+import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/uuid.dart';
@@ -103,7 +105,8 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final goals = ref.watch(goalsProvider).value ?? const <SavingsGoal>[];
+    final loaded = ref.watch(goalsProvider);
+    final goals = loaded.value ?? const <SavingsGoal>[];
     if (goals.isNotEmpty) _claimGoals(goals);
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final balances = ref.watch(accountBalancesProvider);
@@ -112,38 +115,32 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
     final now = DateTime.now();
 
     return ShellPage(
-      title: 'Metas',
-      subtitle: 'Ahorra con propósito, mantén tus rachas y gana XP con retos.',
+      title: 'Plan',
+      tabs: planTabs,
+      current: AppRoutes.goals,
       action: PageAction(
         key: const Key('goals.add'),
         label: 'Nueva meta',
-        icon: Icons.flag_outlined,
+        icon: Icons.add,
         onPressed: () => unawaited(_editGoal(context, null)),
       ),
       children: [
-        _Streaks(
-          xpStreak: stats.currentStreak,
-          longest: stats.longestStreak,
-          noSpend: noSpendStreak(recent.where(isCountedSpend), now),
-        ),
-        const SizedBox(height: 16),
-        if (goals.isEmpty)
-          GlassCard(
-            tint: OrdoColors.indigo,
-            child: Row(
-              children: [
-                IconTile(Icons.savings_outlined, color: OrdoColors.mint),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Crea tu primera meta, por ejemplo un fondo de emergencia '
-                    'de 6 meses de gastos. Ganas XP al 25, 50, 75 y 100 % de '
-                    'lo que ahorres para ella.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
+        if (loaded.hasError)
+          StateView.error(
+            title: 'No se pudieron cargar tus metas',
+            onRetry: () => ref.invalidate(goalsProvider),
+          )
+        else if (!loaded.hasValue)
+          const SkeletonList(rows: 2)
+        else if (goals.isEmpty)
+          StateView.empty(
+            icon: Icons.flag_outlined,
+            title: 'Crea tu primera meta',
+            detail:
+                'Por ejemplo, un fondo de emergencia de 6 meses de gastos. '
+                'Ganas XP al 25, 50, 75 y 100 % de lo que ahorres para ella.',
+            actionLabel: 'Nueva meta',
+            onAction: () => unawaited(_editGoal(context, null)),
           )
         else
           ResponsiveColumns(
@@ -159,19 +156,20 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                 ),
             ],
           ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: Text('Retos', style: sora(20, FontWeight.w700)),
-            ),
-            TextButton.icon(
-              key: const Key('goals.monthClose'),
-              onPressed: () => context.go(AppRoutes.monthClose),
-              icon: const Icon(Icons.celebration_outlined, size: 18),
-              label: const Text('Cierre del mes pasado'),
-            ),
-          ],
+        const SizedBox(height: OrdoSpace.md),
+        _Streaks(
+          xpStreak: stats.currentStreak,
+          longest: stats.longestStreak,
+          noSpend: noSpendStreak(recent.where(isCountedSpend), now),
+        ),
+        const SizedBox(height: OrdoSpace.md),
+        CardHeader(
+          'Retos',
+          trailing: TextButton(
+            key: const Key('goals.monthClose'),
+            onPressed: () => context.go(AppRoutes.monthClose),
+            child: const Text('Cierre del mes pasado'),
+          ),
         ),
         const SizedBox(height: 12),
         _Challenges(lastResults: _lastResults),
@@ -193,43 +191,19 @@ class _Streaks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget tile(IconData icon, Color color, String value, String label) =>
-        Expanded(
-          child: GlassCard(
-            child: Row(
-              children: [
-                IconTile(icon, color: color),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(value, style: sora(22, FontWeight.w700)),
-                      Text(label, style: theme.textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-    return Row(
-      children: [
-        tile(
-          Icons.local_fire_department,
-          OrdoColors.warning,
-          '$xpStreak ${xpStreak == 1 ? 'día' : 'días'}',
-          'Racha registrando (récord $longest)',
+    String days(int n) => '$n ${n == 1 ? 'día' : 'días'}';
+    return KpiGrid(
+      maxPerRow: 2,
+      tiles: [
+        StatTile(
+          label: 'Racha registrando',
+          value: days(xpStreak),
+          caption: 'récord: ${days(longest)}',
         ),
-        const SizedBox(width: 16),
-        tile(
-          Icons.do_not_disturb_on_outlined,
-          OrdoColors.mint,
-          noSpend >= 60
-              ? '60+ días'
-              : '$noSpend ${noSpend == 1 ? 'día' : 'días'}',
-          'Sin gastos seguidos',
+        StatTile(
+          label: 'Sin gastar',
+          value: noSpend >= 60 ? '60+ días' : days(noSpend),
+          caption: 'seguidos',
         ),
       ],
     );
@@ -269,10 +243,10 @@ class _GoalCard extends ConsumerWidget {
         children: [
           ProgressRing(
             value: share,
-            size: 84,
-            stroke: 9,
-            color: reached ? OrdoColors.mint : OrdoColors.indigoLight,
-            child: Icon(categoryIcon(goal.icon), size: 28),
+            size: 72,
+            stroke: 6,
+            color: reached ? OrdoColors.mint : OrdoColors.accent,
+            child: Icon(categoryIcon(goal.icon), size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -283,7 +257,7 @@ class _GoalCard extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${_money(progress)} de ${_money(goal.target)} · '
-                  '${(share * 100).floor()} %',
+                  '${(share * 100).floor()}%',
                   style: theme.textTheme.bodySmall,
                 ),
                 Text(
@@ -400,7 +374,7 @@ class _ChallengeCard extends StatelessWidget {
         ? OrdoColors.expense
         : progress.met
         ? OrdoColors.mint
-        : OrdoColors.indigoLight;
+        : OrdoColors.accent;
     final unit = switch (c) {
       Challenge.noCardWeek => 'días',
       Challenge.noSpend3 => 'días',
@@ -418,17 +392,17 @@ class _ChallengeCard extends StatelessWidget {
               Expanded(
                 child: Text(c.title, style: sora(15, FontWeight.w700)),
               ),
-              GlassPill(color: OrdoColors.warning, child: Text('+${c.xp} XP')),
+              GlassPill(child: Text('+${c.xp} XP')),
             ],
           ),
           const SizedBox(height: 4),
           Text(c.description, style: theme.textTheme.bodySmall),
           const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(OrdoRadius.full),
             child: LinearProgressIndicator(
               value: progress.failed ? 1 : progress.fraction,
-              minHeight: 8,
+              minHeight: 6,
               color: color,
               backgroundColor: OrdoColors.glass,
             ),
@@ -586,9 +560,11 @@ class _GoalDialogState extends ConsumerState<_GoalDialog> {
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
+                  counterText: '',
                   labelText: 'Nombre (ej. Viaje, Carro, Emergencias)',
                 ),
               ),
+              const SizedBox(height: 12),
               TextField(
                 key: const Key('goal.target'),
                 controller: _target,
@@ -613,13 +589,14 @@ class _GoalDialogState extends ConsumerState<_GoalDialog> {
               ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: accounts.any((a) => a.id == _accountId)
                     ? _accountId
                     : null,
                 decoration: const InputDecoration(labelText: 'Dónde ahorras'),
                 items: [
                   const DropdownMenuItem(
-                    child: Text('Todas mis cuentas de ahorro'),
+                    child: Text('Todos mis ahorros'),
                   ),
                   for (final a in accounts)
                     DropdownMenuItem(

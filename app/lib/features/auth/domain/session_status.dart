@@ -5,10 +5,15 @@ abstract final class AppRoutes {
   static const String login = '/login';
   static const String onboarding = '/onboarding';
   static const String home = '/';
+
+  /// What needs the user: movements to review and payments coming up.
+  static const String pending = '/pending';
   static const String accounts = '/accounts';
   static const String movements = '/movements';
+  static const String analysis = '/analysis';
   static const String loans = '/loans';
   static const String budget = '/budget';
+  static const String recurring = '/recurring';
   static const String goals = '/goals';
   static const String monthClose = '/month-close';
   static const String settings = '/settings';

@@ -5,6 +5,7 @@ import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/alerts/presentation/alert_providers.dart';
 import 'package:ordo/features/alerts/presentation/alert_settings.dart';
@@ -13,6 +14,7 @@ import 'package:ordo/features/capture/presentation/capture_settings.dart';
 import 'package:ordo/features/capture/presentation/kash_settings.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_settings.dart';
+import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 
 /// The app's settings in one place: profile, automatic capture, Kash users
 /// and sync.
@@ -26,12 +28,11 @@ class SettingsPage extends ConsumerWidget {
     final alerts = ref.watch(systemAlertsProvider) != null;
     return ShellPage(
       title: 'Configuración',
-      subtitle: 'Tu cuenta y cómo funciona Ordo, en un solo lugar.',
       children: [
         ResponsiveColumns(
           minWidth: 480,
           weights: [
-            2.2,
+            3.4,
             1.6,
             if (alerts) 2.8,
             if (notifications) 5,
@@ -42,12 +43,17 @@ class SettingsPage extends ConsumerWidget {
           items: [
             const _Section(
               title: 'Perfil',
-              icon: Icons.person_outline,
-              child: _ProfileCard(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ProfileCard(),
+                  SizedBox(height: 12),
+                  LevelCard(),
+                ],
+              ),
             ),
             const _Section(
               title: 'Apariencia',
-              icon: Icons.contrast,
               description:
                   'En automático, Ordo usa el modo claro de 6:00 a. m. a '
                   '6:00 p. m. y el oscuro el resto del día.',
@@ -56,7 +62,6 @@ class SettingsPage extends ConsumerWidget {
             if (alerts)
               const _Section(
                 title: 'Avisos en Windows',
-                icon: Icons.notifications_outlined,
                 description:
                     'Ordo te avisa cuando entra un movimiento por revisar. '
                     'Con la ventana cerrada sigue junto al reloj; para '
@@ -66,7 +71,6 @@ class SettingsPage extends ConsumerWidget {
             if (notifications)
               const _Section(
                 title: 'Notificaciones del banco',
-                icon: Icons.notifications_active_outlined,
                 description:
                     'Ordo lee solo las apps que elijas aquí. Lo demás que '
                     'llega a tu teléfono se ignora sin guardarlo ni enviarlo.',
@@ -74,7 +78,6 @@ class SettingsPage extends ConsumerWidget {
               ),
             const _Section(
               title: 'Captura por correo',
-              icon: Icons.forward_to_inbox_outlined,
               description:
                   'Reenvía los correos de tu banco y tus gastos aparecen solos '
                   'en "Por revisar".',
@@ -82,12 +85,10 @@ class SettingsPage extends ConsumerWidget {
             ),
             const _Section(
               title: 'Kash',
-              icon: Icons.swap_horiz,
               child: KashSettings(),
             ),
             const _Section(
               title: 'Sincronización',
-              icon: Icons.cloud_sync_outlined,
               child: _SyncCard(),
             ),
           ],
@@ -100,13 +101,11 @@ class SettingsPage extends ConsumerWidget {
 class _Section extends StatelessWidget {
   const _Section({
     required this.title,
-    required this.icon,
     required this.child,
     this.description,
   });
 
   final String title;
-  final IconData icon;
   final String? description;
   final Widget child;
 
@@ -118,13 +117,7 @@ class _Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 10),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: OrdoColors.mint),
-              const SizedBox(width: 8),
-              Text(title, style: theme.textTheme.titleMedium),
-            ],
-          ),
+          child: CardHeader(title),
         ),
         if (description != null)
           Padding(
@@ -156,40 +149,17 @@ class _ProfileCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: OrdoColors.indigo,
-                child: Text(
-                  name.isEmpty ? '·' : name.characters.first.toUpperCase(),
-                  style: sora(
-                    18,
-                    FontWeight.w700,
-                  ).copyWith(color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.isEmpty ? 'Sin nombre' : name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if (email != null)
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: small,
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            name.isEmpty ? 'Sin nombre' : name,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
+          if (email != null)
+            Text(
+              email,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: small,
+            ),
           if (currency != null) ...[
             const SizedBox(height: 16),
             Row(
@@ -232,10 +202,12 @@ class _SyncCard extends ConsumerWidget {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             const SyncStatusChip(),
-            const Spacer(),
             TextButton.icon(
               key: const Key('settings.syncNow'),
               onPressed: () => ref.read(syncControllerProvider).syncNow(),
@@ -258,20 +230,11 @@ class _AppearanceCard extends ConsumerWidget {
     return GlassCard(
       child: SizedBox(
         width: double.infinity,
-        child: SegmentedButton<Appearance>(
+        child: SegmentedTabs<Appearance>(
           key: const Key('appearance'),
-          showSelectedIcon: false,
-          segments: [
-            for (final a in Appearance.values)
-              ButtonSegment(
-                value: a,
-                icon: Icon(a.icon, size: 18),
-                label: Text(a.label),
-              ),
-          ],
-          selected: {mode},
-          onSelectionChanged: (s) =>
-              ref.read(appearanceProvider.notifier).set(s.first),
+          options: [for (final a in Appearance.values) (a, a.label)],
+          selected: mode,
+          onSelected: ref.read(appearanceProvider.notifier).set,
         ),
       ),
     );

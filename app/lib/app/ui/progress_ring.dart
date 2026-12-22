@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/motion.dart';
 
 /// The logo's motif: a thick ring that fills clockwise from the top and ends
 /// in a mint dot. Animates to new values.
@@ -27,13 +28,13 @@ class ProgressRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(end: value.clamp(0, 1)),
-    duration: const Duration(milliseconds: 1400),
+    duration: motion(context, 900),
     curve: Curves.easeOutCubic,
     builder: (_, v, child) => CustomPaint(
       painter: RingPainter(
         value: v,
         stroke: stroke,
-        color: color ?? (OrdoColors.isLight ? OrdoColors.indigo : Colors.white),
+        color: color ?? OrdoColors.accent,
         dotColor: dotColor ?? OrdoColors.mint,
       ),
       child: SizedBox.square(
@@ -88,15 +89,7 @@ class RingPainter extends CustomPainter {
     final end = -math.pi / 2 + sweep;
     final dot = center + Offset(math.cos(end), math.sin(end)) * r;
     final dotR = stroke * 0.7 * dotScale;
-    canvas
-      ..drawCircle(
-        dot,
-        dotR * 2.2,
-        Paint()
-          ..color = dotColor.withValues(alpha: 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      )
-      ..drawCircle(dot, dotR, Paint()..color = dotColor);
+    canvas.drawCircle(dot, dotR, Paint()..color = dotColor);
   }
 
   @override

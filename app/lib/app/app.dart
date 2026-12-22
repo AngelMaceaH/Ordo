@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/appearance.dart';
 import 'package:ordo/app/router.dart';
 import 'package:ordo/app/theme.dart';
-import 'package:ordo/app/ui/aurora_background.dart';
-import 'package:ordo/app/ui/topo_background.dart';
 import 'package:ordo/features/alerts/domain/system_alerts.dart';
 import 'package:ordo/features/alerts/presentation/alert_providers.dart';
 import 'package:ordo/features/alerts/presentation/window_providers.dart';
@@ -34,8 +32,7 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
     if (alerts != null) {
       _alertClicks = alerts.clicks.listen((click) {
         if (click.action == AlertAction.open) {
-          // "Por revisar" is on the home page.
-          ref.read(routerProvider).go(AppRoutes.home);
+          ref.read(routerProvider).go(AppRoutes.pending);
         } else {
           unawaited(ref.read(alertResolverProvider)(click));
         }
@@ -84,12 +81,10 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
       debugShowCheckedModeBanner: false,
       theme: theme,
       routerConfig: ref.watch(routerProvider),
-      builder: (_, child) {
-        final page = child ?? const SizedBox.shrink();
-        return light
-            ? TopoBackground(child: page)
-            : AuroraBackground(child: page);
-      },
+      builder: (_, child) => ColoredBox(
+        color: OrdoColors.night,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 

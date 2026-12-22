@@ -21,6 +21,8 @@ Reglas:
 - Toda tabla de usuario tiene RLS limitado a `auth.uid()`.
 - El XP solo se otorga en el servidor (triggers); el cliente solo lee.
 
+La interfaz sigue la guía de [docs/ui](docs/ui/README.md).
+
 ## Desarrollo
 
 Requisitos: Flutter stable, Docker Desktop (para Supabase local), Node (CLI de Supabase vía `npx`).

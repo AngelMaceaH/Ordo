@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/capture/domain/device_notifications.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
@@ -123,7 +124,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings> {
               children: [
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: CardHeader('Tus apps', icon: Icons.apps),
+                  child: CardHeader('Tus apps'),
                 ),
                 const SizedBox(height: 6),
                 for (final bank in notificationInstitutions)
@@ -138,7 +139,7 @@ class _NotificationSettingsState extends ConsumerState<NotificationSettings> {
       AsyncError() => const GlassCard(
         child: Text('No pudimos leer el estado de las notificaciones.'),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const SkeletonList(rows: 2),
     };
   }
 
@@ -250,7 +251,7 @@ class _AppPickerState extends ConsumerState<_AppPicker> {
                 AsyncError() => const Center(
                   child: Text('No pudimos leer tus apps.'),
                 ),
-                _ => const Center(child: CircularProgressIndicator()),
+                _ => const SkeletonList(rows: 2),
               },
             ),
           ],
@@ -289,7 +290,6 @@ class _RecentCard extends ConsumerWidget {
             padding: const EdgeInsets.only(left: 12),
             child: CardHeader(
               'Últimas leídas',
-              icon: Icons.history,
               trailing: IconButton(
                 key: const Key('notifications.refresh'),
                 tooltip: 'Actualizar',
@@ -330,7 +330,7 @@ class _RecentCard extends ConsumerWidget {
               padding: const EdgeInsets.all(12),
               child: Text('Necesitas conexión para verlas.', style: small),
             ),
-            _ => const Center(child: CircularProgressIndicator()),
+            _ => const SkeletonList(rows: 2),
           },
         ],
       ),

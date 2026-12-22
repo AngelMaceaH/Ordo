@@ -15,6 +15,7 @@ import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/goals_page.dart';
 import 'package:ordo/features/planning/presentation/month_close_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/planning/presentation/recurring_page.dart';
 
 final class _FakeRepo implements PlanningRepository {
   final claims = <String>[];
@@ -181,11 +182,16 @@ void main() {
 
   final pages = <String, Widget>{
     'budget': const BudgetPage(),
+    'recurring': const RecurringPage(),
     'goals': const GoalsPage(),
     'month close': const MonthClosePage(),
   };
 
-  for (final size in [const Size(1400, 1000), const Size(390, 900)]) {
+  for (final size in [
+    const Size(1400, 1000),
+    const Size(768, 1000),
+    const Size(390, 900),
+  ]) {
     for (final MapEntry(key: name, value: page) in pages.entries) {
       testWidgets('$name page lays out at ${size.width} px', (tester) async {
         tester.view.physicalSize = size;
@@ -215,10 +221,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('L3,000.00 / L2,500.00'), findsOneWidget);
+    // In the summary and in its category.
+    expect(find.text('L3,000.00 de L2,500.00'), findsNWidgets(2));
     expect(find.text('Te pasaste por'), findsOneWidget);
     expect(find.textContaining('1 gasto sin categoría'), findsOneWidget);
-    expect(find.text('Netflix'), findsOneWidget);
 
     // Tapping a category lists its movements; the limit has its own button.
     await tester.tap(find.byKey(const Key('budget.category.Comida')));
@@ -229,6 +235,18 @@ void main() {
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('budget.limit.Comida')), findsOneWidget);
+  });
+
+  testWidgets('recurring page lists the fixed payments', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(_FakeRepo()),
+        child: const MaterialApp(home: RecurringPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Netflix'), findsOneWidget);
+    expect(find.textContaining('El 15 de cada mes'), findsOneWidget);
   });
 
   testWidgets('goals page claims challenges and goal milestones', (

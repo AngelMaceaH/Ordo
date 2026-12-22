@@ -22,8 +22,6 @@ final class OrdoPalette {
     required this.lavender,
     required this.peach,
     required this.sky,
-    required this.heroStart,
-    required this.heroEnd,
   });
 
   final Brightness brightness;
@@ -62,60 +60,52 @@ final class OrdoPalette {
   final Color peach;
   final Color sky;
 
-  /// Deep gradient of highlighted cards (same in both modes).
-  final Color heroStart;
-  final Color heroEnd;
-
   bool get isLight => brightness == Brightness.light;
 
-  /// Night: the logo's ink with glass panels.
+  /// Night: near-black indigo.
   static const dark = OrdoPalette(
     brightness: Brightness.dark,
-    indigo: Color(0xFF4338CA),
-    indigoLight: Color(0xFF818CF8),
+    indigo: Color(0xFF5B50E0),
+    indigoLight: Color(0xFF9A94FA),
     mint: Color(0xFF5EEAD4),
-    ink: Color(0xFF1E1B4B),
-    night: Color(0xFF0C0A24),
-    sheet: Color(0xFF17143D),
-    text: Color(0xFFF5F3FF),
-    textMuted: Color(0xB3E0E7FF),
-    textFaint: Color(0x80E0E7FF),
-    glass: Color(0x14FFFFFF),
-    card: Color(0x14FFFFFF),
-    glassStrong: Color(0x24FFFFFF),
-    glassBorder: Color(0x26FFFFFF),
+    ink: Color(0xFF12112A),
+    night: Color(0xFF0F0E1D),
+    sheet: Color(0xFF1E1D38),
+    text: Color(0xFFF3F2FC),
+    textMuted: Color(0xFFB0AFC8),
+    textFaint: Color(0xFF9493AF),
+    glass: Color(0xFF242341),
+    card: Color(0xFF191830),
+    glassStrong: Color(0xFF2E2D4F),
+    glassBorder: Color(0xFF2C2B47),
     expense: Color(0xFFFDA4AF),
     warning: Color(0xFFFCD34D),
     lavender: Color(0xFFC4B5FD),
     peach: Color(0xFFFDBA74),
     sky: Color(0xFF7DD3FC),
-    heroStart: Color(0xFF4338CA),
-    heroEnd: Color(0xFF1E1B4B),
   );
 
-  /// Day: navy on a soft blue-gray, white cards.
+  /// Day: white cards on an almost white background.
   static const light = OrdoPalette(
     brightness: Brightness.light,
-    indigo: Color(0xFF1B3A6B),
-    indigoLight: Color(0xFF3F51B5),
-    mint: Color(0xFF0F8A7E),
+    indigo: Color(0xFF4338CA),
+    indigoLight: Color(0xFF4338CA),
+    mint: Color(0xFF0B7568),
     ink: Color(0xFFFFFFFF),
-    night: Color(0xFFE9EEF5),
+    night: Color(0xFFF7F7FB),
     sheet: Color(0xFFFFFFFF),
-    text: Color(0xFF0F1B2D),
-    textMuted: Color(0xFF5A6578),
-    textFaint: Color(0xFF8B94A3),
-    glass: Color(0x0F0F1B2D),
-    card: Color(0xF2FFFFFF),
-    glassStrong: Color(0xFFFFFFFF),
-    glassBorder: Color(0x1A0F1B2D),
-    expense: Color(0xFFD02A43),
-    warning: Color(0xFFB7791F),
+    text: Color(0xFF15152B),
+    textMuted: Color(0xFF5A5D75),
+    textFaint: Color(0xFF606379),
+    glass: Color(0xFFECECF6),
+    card: Color(0xFFFFFFFF),
+    glassStrong: Color(0xFFE2E2F0),
+    glassBorder: Color(0xFFE4E5EF),
+    expense: Color(0xFFC62840),
+    warning: Color(0xFF8F5B0C),
     lavender: Color(0xFF7C3AED),
     peach: Color(0xFFD2691E),
     sky: Color(0xFF0284C7),
-    heroStart: Color(0xFF1E3A6B),
-    heroEnd: Color(0xFF0F1F3D),
   );
 }
 
@@ -126,6 +116,12 @@ abstract final class OrdoColors {
 
   static Color get indigo => palette.indigo;
   static Color get indigoLight => palette.indigoLight;
+
+  /// Actions, links and what is selected; readable on every surface.
+  static Color get accent => palette.indigoLight;
+
+  /// Content on an [accent] fill.
+  static Color get onAccent => palette.isLight ? Colors.white : palette.ink;
   static Color get mint => palette.mint;
   static Color get ink => palette.ink;
   static Color get night => palette.night;
@@ -137,6 +133,13 @@ abstract final class OrdoColors {
   static Color get card => palette.card;
   static Color get glassStrong => palette.glassStrong;
   static Color get glassBorder => palette.glassBorder;
+
+  /// Placeholders of what is loading.
+  static Color get skeleton => palette.glassStrong;
+
+  /// Selected option of a segmented control.
+  static Color get segment =>
+      palette.isLight ? palette.card : const Color(0xFF3B3A63);
   static Color get income => palette.mint;
   static Color get expense => palette.expense;
   static Color get warning => palette.warning;
@@ -144,6 +147,22 @@ abstract final class OrdoColors {
   static Color get peach => palette.peach;
   static Color get sky => palette.sky;
   static bool get isLight => palette.isLight;
+}
+
+/// Gaps between things. Use these instead of loose numbers.
+abstract final class OrdoSpace {
+  static const double xs = 8;
+  static const double sm = 16;
+  static const double md = 24;
+  static const double lg = 32;
+}
+
+/// Corner radii.
+abstract final class OrdoRadius {
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 20;
+  static const double full = 99;
 }
 
 /// Sora with the weight applied to its variable axis.
@@ -159,8 +178,6 @@ TextStyle sora(double size, FontWeight weight, {double? height, double? ls}) =>
     );
 
 abstract final class OrdoTheme {
-  static const double radius = 24;
-
   static ThemeData dark() => of(OrdoPalette.dark);
 
   static ThemeData light() => of(OrdoPalette.light);
@@ -171,7 +188,7 @@ abstract final class OrdoTheme {
     final scheme = ColorScheme(
       brightness: p.brightness,
       primary: OrdoColors.indigoLight,
-      onPrimary: p.isLight ? Colors.white : OrdoColors.night,
+      onPrimary: OrdoColors.onAccent,
       primaryContainer: OrdoColors.indigo,
       onPrimaryContainer: Colors.white,
       secondary: OrdoColors.mint,
@@ -230,19 +247,29 @@ abstract final class OrdoTheme {
     final pill = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(99),
     );
-    const buttonPadding = EdgeInsets.symmetric(horizontal: 22, vertical: 16);
-    final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: OrdoColors.glassBorder),
+    final button = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(OrdoRadius.md),
+    );
+    const buttonPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
+    // Filled fields need no edge until they have the focus or an error.
+    final inputBorder = _FieldBorder(
+      borderRadius: BorderRadius.circular(OrdoRadius.md),
+      borderSide: BorderSide.none,
     );
 
     return ThemeData(
       useMaterial3: true,
+      // The same sizes on Windows as on phones; desktop shrinks them.
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       colorScheme: scheme,
       fontFamily: 'Sora',
       textTheme: text,
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: OrdoColors.sheet,
+      hoverColor: OrdoColors.text.withValues(alpha: 0.04),
+      focusColor: OrdoColors.accent.withValues(alpha: 0.18),
+      highlightColor: OrdoColors.text.withValues(alpha: 0.06),
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -257,8 +284,7 @@ abstract final class OrdoTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: OrdoColors.glassBorder),
+          borderRadius: BorderRadius.circular(OrdoRadius.lg),
         ),
       ),
       listTileTheme: ListTileThemeData(
@@ -269,11 +295,12 @@ abstract final class OrdoTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: OrdoColors.indigo,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: OrdoColors.glassStrong,
+          backgroundColor: OrdoColors.accent,
+          foregroundColor: OrdoColors.onAccent,
+          disabledBackgroundColor: OrdoColors.glass,
+          disabledForegroundColor: OrdoColors.textFaint,
           padding: buttonPadding,
-          shape: pill,
+          shape: button,
           textStyle: text.labelLarge,
         ),
       ),
@@ -282,14 +309,14 @@ abstract final class OrdoTheme {
           foregroundColor: OrdoColors.text,
           side: BorderSide(color: OrdoColors.glassBorder),
           padding: buttonPadding,
-          shape: pill,
+          shape: button,
           textStyle: text.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: OrdoColors.mint,
-          shape: pill,
+          foregroundColor: OrdoColors.accent,
+          shape: button,
           textStyle: text.labelLarge,
         ),
       ),
@@ -297,8 +324,8 @@ abstract final class OrdoTheme {
         style: IconButton.styleFrom(foregroundColor: OrdoColors.textMuted),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: OrdoColors.mint,
-        foregroundColor: OrdoColors.ink,
+        backgroundColor: OrdoColors.accent,
+        foregroundColor: OrdoColors.onAccent,
         elevation: 0,
         highlightElevation: 0,
         shape: pill,
@@ -306,47 +333,45 @@ abstract final class OrdoTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: OrdoColors.glass,
-        selectedColor: OrdoColors.mint,
-        side: BorderSide(color: OrdoColors.glassBorder),
+        selectedColor: OrdoColors.accent,
+        side: BorderSide.none,
         shape: pill,
         labelStyle: text.labelMedium,
-        secondaryLabelStyle: text.labelMedium?.copyWith(color: OrdoColors.ink),
-        checkmarkColor: OrdoColors.ink,
+        secondaryLabelStyle: text.labelMedium?.copyWith(
+          color: OrdoColors.onAccent,
+        ),
+        // The color already tells; a check would cover the icon.
+        showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(pill),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: OrdoColors.glassBorder),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected)
-                ? OrdoColors.mint
-                : Colors.transparent,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected)
-                ? OrdoColors.ink
-                : OrdoColors.text,
-          ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? OrdoColors.onAccent
+              : OrdoColors.textMuted,
         ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? OrdoColors.accent
+              : OrdoColors.glassStrong,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: OrdoColors.glass,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 16,
+          vertical: 12,
         ),
         labelStyle: text.bodyMedium?.copyWith(color: OrdoColors.textMuted),
-        floatingLabelStyle: text.bodySmall?.copyWith(color: OrdoColors.mint),
+        floatingLabelStyle: text.bodySmall?.copyWith(color: OrdoColors.accent),
         hintStyle: text.bodyMedium?.copyWith(color: OrdoColors.textFaint),
         helperStyle: text.bodySmall,
         border: inputBorder,
         enabledBorder: inputBorder,
         focusedBorder: inputBorder.copyWith(
-          borderSide: BorderSide(color: OrdoColors.mint, width: 1.5),
+          borderSide: BorderSide(color: OrdoColors.accent, width: 1.5),
         ),
         errorBorder: inputBorder.copyWith(
           borderSide: BorderSide(color: OrdoColors.expense),
@@ -368,23 +393,22 @@ abstract final class OrdoTheme {
         backgroundColor: OrdoColors.sheet,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: OrdoColors.glassBorder),
+          borderRadius: BorderRadius.circular(OrdoRadius.lg),
         ),
         titleTextStyle: text.titleLarge,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: OrdoColors.ink,
-        contentTextStyle: text.bodyMedium,
-        actionTextColor: OrdoColors.mint,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: OrdoColors.glassBorder),
-        ),
+        // Inverted, so it stands out over the page.
+        backgroundColor: OrdoColors.text,
+        contentTextStyle: text.bodyMedium?.copyWith(color: OrdoColors.night),
+        actionTextColor: p.isLight
+            ? OrdoPalette.dark.indigoLight
+            : OrdoPalette.light.indigoLight,
+        shape: button,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: OrdoColors.mint,
+        color: OrdoColors.accent,
         linearTrackColor: OrdoColors.glass,
         circularTrackColor: Colors.transparent,
       ),
@@ -395,24 +419,10 @@ abstract final class OrdoTheme {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: OrdoColors.ink,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: OrdoColors.glassBorder),
+          color: OrdoColors.text,
+          borderRadius: BorderRadius.circular(OrdoRadius.sm),
         ),
-        textStyle: text.bodySmall?.copyWith(color: OrdoColors.text),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: OrdoColors.glassStrong,
-        labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (s) => IconThemeData(
-            color: s.contains(WidgetState.selected)
-                ? OrdoColors.mint
-                : OrdoColors.textMuted,
-          ),
-        ),
+        textStyle: text.bodySmall?.copyWith(color: OrdoColors.night),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -425,4 +435,41 @@ abstract final class OrdoTheme {
       ),
     );
   }
+}
+
+/// Rounded border of a filled field. The label floats inside the field, not
+/// over its edge, so the border has no gap for it.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _FieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _FieldBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(
+          borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+          borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+        )
+      : super.lerpFrom(a, t);
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
 }

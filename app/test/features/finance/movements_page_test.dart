@@ -8,6 +8,8 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
+import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 Transaction _tx(String id, int minor, TransactionDirection d) => Transaction(
   id: id,
@@ -24,6 +26,15 @@ Transaction _tx(String id, int minor, TransactionDirection d) => Transaction(
 
 void main() {
   setUpAll(() => initializeDateFormatting('es'));
+
+  test('bank names in capitals become readable', () {
+    expect(readableName('SUPERMERCADO LA COLONIA'), 'Supermercado La Colonia');
+    expect(readableName('PIZZA HUT'), 'Pizza Hut');
+    expect(readableName('KFC  MALL'), 'KFC  Mall');
+    expect(readableName('UNO'), 'UNO');
+    expect(readableName('Netflix'), 'Netflix');
+    expect(readableName('504 *12'), '504 *12');
+  });
 
   for (final size in [const Size(1500, 1000), const Size(390, 900)]) {
     testWidgets('movements page lays out at ${size.width} px', (tester) async {
@@ -44,6 +55,7 @@ void main() {
                 ),
               ]),
             ),
+            categoriesProvider.overrideWith((_) => Stream.value(const [])),
             filteredMovementsProvider.overrideWithValue(
               AsyncValue.data([
                 _tx('1', 296000, TransactionDirection.expense),
