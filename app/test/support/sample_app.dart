@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,8 +22,10 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
 
 /// Sets up dates in Spanish and the app's font: without it tests measure text
@@ -141,6 +145,7 @@ final class FakeTransactions implements TransactionRepository {
   FakeTransactions(this.all);
 
   final List<Transaction> all;
+  final _saved = StreamController<void>.broadcast();
 
   List<Transaction> get _confirmed => [
     for (final t in all)
@@ -169,13 +174,21 @@ final class FakeTransactions implements TransactionRepository {
   Stream<List<Transaction>> watchRange({
     required DateTime from,
     required DateTime to,
-  }) => Stream.value([
-    for (final t in all)
-      if (!t.occurredAt.isBefore(from) && t.occurredAt.isBefore(to)) t,
-  ]);
+  }) async* {
+    List<Transaction> now() => [
+      for (final t in all)
+        if (!t.occurredAt.isBefore(from) && t.occurredAt.isBefore(to)) t,
+    ];
+    yield now();
+    yield* _saved.stream.map((_) => now());
+  }
 
   @override
-  Future<void> save(Transaction transaction) async {}
+  Future<void> save(Transaction transaction) async {
+    all.add(transaction);
+    _saved.add(null);
+  }
+
   @override
   Future<void> confirm(String transactionId) async {}
   @override
@@ -230,6 +243,21 @@ final class _Planning implements PlanningRepository {
         targetDate: DateTime(DateTime.now().year + 1, 6),
       ),
   ]);
+  final _records = <CloseRecord>[];
+  final _recorded = StreamController<List<CloseRecord>>.broadcast();
+
+  @override
+  Stream<List<CloseRecord>> watchCloses() async* {
+    yield [..._records];
+    yield* _recorded.stream;
+  }
+
+  @override
+  Future<void> recordClose(CloseRecord record) async {
+    _records.add(record);
+    _recorded.add([..._records]);
+  }
+
   @override
   Future<void> save(String table, Map<String, Object?> row) async {}
   @override
@@ -261,14 +289,17 @@ final class NoAdvice implements AdviceService {
 
 /// The signed-in app over made-up data, with its real router and theme.
 /// With [empty] it is a new user's; [movements] replaces the usual ones.
+/// Unless [celebrate], the close of the last month was already seen.
 ProviderContainer sampleContainer({
   bool empty = false,
   List<Transaction>? movements,
   AdviceService advice = const NoAdvice(),
+  bool celebrate = false,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
     authUserProvider.overrideWith((_) => Stream.value(null)),
+    currentUserIdProvider.overrideWithValue('u'),
     profileProvider.overrideWith(
       (_) async => const Profile(
         id: 'u',
@@ -287,6 +318,7 @@ ProviderContainer sampleContainer({
       FakeTransactions(movements ?? (empty ? const [] : sampleMovements())),
     ),
     planningRepositoryProvider.overrideWithValue(_Planning(empty: empty)),
+    if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
     ),

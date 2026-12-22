@@ -12,14 +12,16 @@ import 'package:ordo/features/finance/domain/month_insights.dart';
 class DailyBars extends StatefulWidget {
   const DailyBars({
     required this.insights,
-    required this.month,
+    required this.from,
     this.height = 120,
     this.hidden = false,
     super.key,
   });
 
   final MonthInsights insights;
-  final DateTime month;
+
+  /// The month's first day.
+  final DateTime from;
   final double height;
 
   /// Amounts hidden by the user: the shape shows, the figures do not.
@@ -37,8 +39,13 @@ class _DailyBarsState extends State<DailyBars> {
     if (d != _day) setState(() => _day = d);
   }
 
+  DateTime _date(int day) {
+    final from = widget.from;
+    return DateTime(from.year, from.month, from.day + day);
+  }
+
   String _text(int day) {
-    final date = DateTime(widget.month.year, widget.month.month, day + 1);
+    final date = _date(day);
     final minor = widget.insights.dailyExpense[day];
     final amount = widget.hidden
         ? '••••'
@@ -111,8 +118,12 @@ class _DailyBarsState extends State<DailyBars> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final d in [1, 8, 15, 22, daily.length])
-                  Text('$d', style: small?.copyWith(fontSize: 11)),
+                for (final d in {
+                  for (final d in [0, 7, 14, 21])
+                    if (d < daily.length - 1) d,
+                  daily.length - 1,
+                })
+                  Text('${_date(d).day}', style: small?.copyWith(fontSize: 11)),
               ],
             ),
           ],

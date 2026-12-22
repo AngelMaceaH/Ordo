@@ -5,6 +5,7 @@ import 'package:ordo/app/router.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/domain/report_period.dart';
 import 'package:ordo/features/reports/presentation/report_providers.dart';
 
@@ -57,8 +58,23 @@ void main() {
     });
   }
 
+  testWidgets('a year lists how its months closed', (tester) async {
+    final container = await open(tester, const Size(1280, 4000));
+    final month = container
+        .read(monthClosesProvider)
+        .firstWhere((c) => c.period.month.year == DateTime.now().year)
+        .period
+        .month;
+    await tester.tap(find.byKey(Key('report.close.${month.month}')));
+    await tester.pumpAndSettle();
+    expect(container.read(shownCloseProvider), month);
+    expect(find.byKey(const Key('close.play')), findsOneWidget);
+  });
+
   testWidgets('a month of the table opens its report', (tester) async {
     final container = await open(tester, const Size(1280, 4000));
+    await tester.tap(find.text(ReportSpan.quarter.label));
+    await tester.pumpAndSettle();
     final row = find.descendant(
       of: find.byKey(const Key('report.months')),
       matching: find.byType(InkWell),

@@ -147,7 +147,7 @@ List<String> _monthFacts(String name, Report r) {
   final left = r.incomeToDate - r.expenseToDate;
   final rate = percentOf(left.minorUnits, r.incomeToDate.minorUnits);
   return [
-    '$name es ${_month(r.period.from)}',
+    '$name es ${_month(r.period.name)}',
     '$name tuvo ingresos de: ${_money(r.incomeToDate)}',
     '$name tuvo gastos de: ${_money(r.expenseToDate)}',
     if (r.incomeToDate.isZero)

@@ -10,6 +10,7 @@ import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
@@ -22,6 +23,7 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/budget_suggestions_dialog.dart';
+import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 String _money(Money m) => m.format(locale: 'es_419');
@@ -62,8 +64,8 @@ class BudgetPage extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final limits = ref.watch(budgetLimitsProvider);
     final spend = spendByCategory(txs, Currency.hnl);
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final months = ref.watch(moneyMonthsProvider);
+    final month = months.current;
 
     final rows = categoryBudgets(
       categories: categories,
@@ -71,7 +73,7 @@ class BudgetPage extends ConsumerWidget {
       spend: spend,
     );
     final open = ref.watch(openCategoriesProvider);
-    final monthShare = now.day / daysInMonth;
+    final monthShare = (daysBetween(month.from, months.today) + 1) / month.days;
     final uncategorized = [
       for (final t in txs)
         if (isCountedSpend(t) &&
@@ -110,7 +112,7 @@ class BudgetPage extends ConsumerWidget {
           const SizedBox(height: OrdoSpace.md),
           if (uncategorized.isNotEmpty) _UncategorizedRow(items: uncategorized),
           CardHeader(
-            'Gasto de ${DateFormat.MMMM('es').format(now)} por categoría',
+            'Gasto de ${closeMonthName(month.month)} por categoría',
             trailing: TextButton.icon(
               key: const Key('budget.suggest'),
               onPressed: () => unawaited(showBudgetSuggestions(context)),
@@ -118,6 +120,14 @@ class BudgetPage extends ConsumerWidget {
               label: const Text('Sugerir topes'),
             ),
           ),
+          if (month.paid)
+            Text(
+              'Desde tu salario del '
+              '${DateFormat("d 'de' MMMM", 'es').format(month.from)}. '
+              'El mes se cierra cuando registres el próximo.',
+              key: const Key('budget.since'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           const SizedBox(height: 8),
           RowGroup(
             key: const Key('budget.categories'),

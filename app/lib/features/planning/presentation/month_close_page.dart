@@ -2,23 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
+import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
-import 'package:ordo/features/finance/domain/entities/transaction.dart';
-import 'package:ordo/features/finance/domain/month_summary.dart';
-import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
+import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
+import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
+import 'package:ordo/features/planning/presentation/star_rating.dart';
+import 'package:ordo/features/reports/presentation/report_providers.dart';
 
-String _money(Money m) => m.format(locale: 'es_419');
-
-/// Last month in one screen: what came in and went out, what was saved,
-/// where the money went, who paid back, and the XP and challenges earned.
+/// One month in one screen: its rating, what came in and went out, where
+/// the money went, who paid back, and the XP and challenges earned. Opens on
+/// the last closed month, or on the running one when none closed yet.
 class MonthClosePage extends ConsumerStatefulWidget {
   const MonthClosePage({super.key});
 
@@ -27,31 +32,38 @@ class MonthClosePage extends ConsumerStatefulWidget {
 }
 
 class _MonthClosePageState extends ConsumerState<MonthClosePage> {
+  MonthClose? _loaded;
   Map<String, int>? _xp;
   final Map<Challenge, bool> _monthly = {};
 
-  DateTime get _month {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month - 1);
+  /// XP and challenges of [close]; once per month shown.
+  void _load(MonthClose close) {
+    if (_loaded?.period == close.period) return;
+    _loaded = close;
+    _xp = null;
+    _monthly.clear();
+    unawaited(_fetch(close));
   }
 
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
+  /// The server checks the challenges by calendar months.
+  static bool _challengesOver(MonthClose close) => !DateTime.now().isBefore(
+    DateTime(close.period.month.year, close.period.month.month + 1),
+  );
 
-  Future<void> _load() async {
+  Future<void> _fetch(MonthClose close) async {
     final repo = ref.read(planningRepositoryProvider);
-    final m = _month;
+    final period = close.period;
+    bool current() => mounted && _loaded?.period == period;
     try {
-      for (final c in Challenge.values.where((c) => !c.weekly)) {
-        final met = await repo.claimChallenge(c.code, m);
-        if (mounted) setState(() => _monthly[c] = met);
+      if (_challengesOver(close)) {
+        for (final c in Challenge.values.where((c) => !c.weekly)) {
+          final met = await repo.claimChallenge(c.code, period.month);
+          if (current()) setState(() => _monthly[c] = met);
+        }
       }
       // After the claims, so their XP is counted.
-      final xp = await repo.xpEarned(m, DateTime(m.year, m.month + 1));
-      if (mounted) setState(() => _xp = xp);
+      final xp = await repo.xpEarned(period.from, period.to);
+      if (current()) setState(() => _xp = xp);
     } on Exception {
       // Offline: the screen shows what it has locally.
     }
@@ -60,68 +72,130 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final month = _month;
-    final txs = ref.watch(lastMonthMovementsProvider).value ?? const [];
-    // Parts count in their whole.
-    final categories =
-        (ref.watch(categoriesProvider).value ?? const <Category>[]).wholes;
-    final totals =
-        summarize(txs)[Currency.hnl] ?? CurrencyTotals.zero(Currency.hnl);
-    final income = totals.income.minorUnits;
-    final expense = totals.expense.minorUnits;
-    final saved = income - expense;
-    final rate = income <= 0 ? null : saved * 100 ~/ income;
-    final spend = <String?, int>{};
-    for (final e in spendByCategory(txs, Currency.hnl).entries) {
-      final id = categories[e.key]?.id ?? e.key;
-      spend[id] = (spend[id] ?? 0) + e.value;
+    final movements = ref.watch(allMovementsProvider);
+    final closes = ref.watch(monthClosesProvider);
+    if (closes.isEmpty) {
+      return ShellPage(
+        title: 'Cierre de mes',
+        children: [
+          if (movements.hasError)
+            StateView.error(
+              title: 'No se pudo cargar el cierre',
+              onRetry: () => ref.invalidate(allMovementsProvider),
+            )
+          else if (!movements.hasValue)
+            const SkeletonList(rows: 6)
+          else
+            const StateView.empty(
+              icon: Icons.star_outline_rounded,
+              title: 'Aún no hay meses que cerrar',
+              detail:
+                  'Cuando registres un salario empieza tu mes, y con el '
+                  'siguiente se cierra con su calificación.',
+            ),
+        ],
+      );
     }
-    final byCategory = spend.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final biggest = [
-      for (final t in txs)
-        if (isCountedSpend(t) && t.amount.currency == Currency.hnl) t,
-    ]..sort((a, b) => b.amount.minorUnits.compareTo(a.amount.minorUnits));
-    final repaid = <String, int>{};
-    for (final t in txs) {
-      if (t.loan == LoanRole.repaid && t.amount.currency == Currency.hnl) {
-        final who = t.counterparty ?? '';
-        repaid[who] = (repaid[who] ?? 0) + t.amount.minorUnits;
-      }
-    }
+    final picked = ref.watch(shownCloseProvider);
+    final close =
+        closes.where((c) => c.period.month == picked).firstOrNull ??
+        closes.where((c) => !c.running).firstOrNull ??
+        closes.first;
+    _load(close);
+    final hidden = ref.watch(hideAmountsProvider);
+    String money(int minor) => masked(
+      (minor < 0 ? '-' : '') +
+          Money(minor.abs(), Currency.hnl).format(locale: 'es_419'),
+      hidden: hidden,
+    );
+    final expense = close.expense.minorUnits;
+    final spent = close.categories.where((c) => c.spent > 0);
     final xpTotal = _xp?.values.fold(0, (a, b) => a + b);
-    final name = DateFormat.MMMM('es').format(month);
+    final pct = close.savedPct;
+    final name = closeMonthName(close.period.month);
+    final i = closes.indexOf(close);
+    void show(int at) =>
+        ref.read(shownCloseProvider.notifier).show(closes[at].period.month);
 
     return ShellPage(
-      title: 'Cierre de $name',
-      subtitle: rate == null
-          ? 'Así terminó tu mes.'
-          : rate >= 20
-          ? '¡Mes excelente! Ahorraste el $rate % de lo que ganaste.'
-          : rate >= 10
-          ? 'Buen mes: ahorraste el $rate %.'
-          : rate >= 0
-          ? 'Cerraste en positivo. El reto es llegar al 10 %.'
-          : 'Gastaste más de lo que entró. Este mes lo volteamos.',
+      title: close.running ? 'Así va $name' : 'Cierre de $name',
+      subtitle: close.running
+          ? '${closeDates(close.period)}. Se cierra cuando registres tu '
+                'próximo salario.'
+          : '${closeDates(close.period)}. ${closeVerdict(close)}',
       children: [
+        GlassCard(
+          tint: OrdoColors.accent,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: OrdoSpace.sm,
+            runSpacing: 12,
+            children: [
+              if (close.stars case final stars?)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    StarRating(stars, size: 30),
+                    Text(
+                      '${close.score} de 100',
+                      key: const Key('close.score'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ],
+                )
+              else
+                Text(closeVerdict(close), style: theme.textTheme.titleSmall),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (closes.length > 1) ...[
+                    IconButton(
+                      key: const Key('close.older'),
+                      tooltip: 'Mes anterior',
+                      onPressed: i + 1 < closes.length
+                          ? () => show(i + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    IconButton(
+                      key: const Key('close.newer'),
+                      tooltip: 'Mes siguiente',
+                      onPressed: i > 0 ? () => show(i - 1) : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                  TextButton.icon(
+                    key: const Key('close.play'),
+                    onPressed: () => unawaited(
+                      showMonthClose(context, close.period.month),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: const Text('Ver animación'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         KpiGrid(
           tiles: [
             StatTile(
               label: 'Ingresos',
-              value: _money(totals.income),
+              value: money(close.income.minorUnits),
               caption: 'sin préstamos ni transferencias',
             ),
             StatTile(
               label: 'Gastos',
-              value: _money(totals.expense),
+              value: money(expense),
               caption: 'incluye cuotas del mes',
             ),
             StatTile(
               label: 'Ahorro',
-              value: _money(Money(saved, Currency.hnl)),
-              caption: rate == null
-                  ? 'sin ingresos'
-                  : '$rate % de tus ingresos',
+              value: money(close.saved.minorUnits),
+              caption: pct == null ? 'sin ingresos' : '$pct % de tus ingresos',
             ),
             StatTile(
               label: 'XP ganado',
@@ -137,30 +211,114 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  CardHeader(
+                    'Conclusiones',
+                    trailing: TextButton(
+                      key: const Key('close.report'),
+                      onPressed: () {
+                        ref
+                            .read(reportPeriodProvider.notifier)
+                            .month(close.period.month);
+                        context.go(AppRoutes.reports);
+                      },
+                      child: const Text('Ver reporte'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final (icon, text) in closeConclusions(
+                    close,
+                    hidden: hidden,
+                  ))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(icon, size: 18, color: OrdoColors.accent),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(text)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (close.stars != null)
+              GlassCard(
+                key: const Key('close.criteria'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CardHeader(
+                      close.running
+                          ? 'Calificación hasta hoy'
+                          : 'Cómo se calificó',
+                    ),
+                    const SizedBox(height: 8),
+                    for (final MapEntry(key: c, value: got)
+                        in close.scores.entries)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text(closeCriterionName(c))),
+                                Text(
+                                  '$got de ${c.points}',
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                OrdoRadius.full,
+                              ),
+                              child: LinearProgressIndicator(
+                                value: got / c.points,
+                                minHeight: 6,
+                                color: StarRating.gold,
+                                backgroundColor: OrdoColors.glass,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              closeCriterionText(close, c),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            GlassCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   const CardHeader(
                     'En qué se fue',
                   ),
                   const SizedBox(height: 8),
-                  if (byCategory.isEmpty)
+                  if (expense == 0)
                     Text('Sin gastos.', style: theme.textTheme.bodySmall),
-                  for (final e in byCategory.take(6))
+                  for (final (icon, label, minor) in [
+                    for (final c in spent.take(6))
+                      (c.category.icon, c.category.name, c.spent),
+                    if (close.uncategorized > 0)
+                      ('tag', 'Sin categoría', close.uncategorized),
+                  ])
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Row(
                         children: [
-                          Icon(
-                            categoryIcon(categories[e.key]?.icon ?? 'tag'),
-                            size: 18,
-                          ),
+                          Icon(categoryIcon(icon), size: 18),
                           const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              categories[e.key]?.name ?? 'Sin categoría',
-                            ),
-                          ),
+                          Expanded(child: Text(label)),
                           Text(
-                            '${_money(Money(e.value, Currency.hnl))} · '
-                            '${expense == 0 ? 0 : e.value * 100 ~/ expense} %',
+                            '${money(minor)} · ${minor * 100 ~/ expense} %',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
@@ -176,6 +334,11 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
                   const CardHeader(
                     'Retos del mes',
                   ),
+                  if (!_challengesOver(close))
+                    Text(
+                      'Se revisan al terminar $name en el calendario.',
+                      style: theme.textTheme.bodySmall,
+                    ),
                   const SizedBox(height: 8),
                   for (final c in Challenge.values.where((c) => !c.weekly))
                     Padding(
@@ -202,21 +365,12 @@ class _MonthClosePageState extends ConsumerState<MonthClosePage> {
                         ],
                       ),
                     ),
-                  if (biggest.isNotEmpty) ...[
-                    const Divider(height: 24),
-                    Text('Gasto más grande', style: theme.textTheme.bodySmall),
-                    Text(
-                      '${biggest.first.merchant ?? 'Sin nombre'} · '
-                      '${_money(biggest.first.amount)}',
-                      style: sora(14, FontWeight.w600),
-                    ),
-                  ],
-                  if (repaid.isNotEmpty) ...[
+                  if (close.repaid.isNotEmpty) ...[
                     const Divider(height: 24),
                     Text('Te pagaron', style: theme.textTheme.bodySmall),
-                    for (final e in repaid.entries)
+                    for (final e in close.repaid.entries)
                       Text(
-                        '${e.key}: ${_money(Money(e.value, Currency.hnl))}',
+                        '${e.key}: ${money(e.value)}',
                         style: sora(14, FontWeight.w600),
                       ),
                   ],

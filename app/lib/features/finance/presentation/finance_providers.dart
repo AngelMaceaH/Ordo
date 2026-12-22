@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/appearance.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/account_balances.dart';
 import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/personal_loans.dart';
@@ -15,10 +18,37 @@ final pendingReviewProvider = StreamProvider<List<Transaction>>(
   (ref) => ref.watch(transactionRepositoryProvider).watchPendingReview(),
 );
 
-/// Months that have data, newest first. Drives the year/month filter.
-final activeMonthsProvider = StreamProvider<List<DateTime>>(
-  (ref) => ref.watch(transactionRepositoryProvider).watchActiveMonths(),
+/// Every movement, of any status.
+final allMovementsProvider = StreamProvider<List<Transaction>>(
+  (ref) => ref
+      .watch(transactionRepositoryProvider)
+      .watchRange(from: DateTime(1970), to: DateTime(9999)),
 );
+
+/// The user's months: each salary starts one.
+final moneyMonthsProvider = Provider<MoneyMonths>(
+  (ref) => MoneyMonths.of(
+    ref.watch(allMovementsProvider).value ?? const [],
+    // Only the day matters: the clock ticks more often than that.
+    ref.watch(
+      clockProvider.select((c) => dayOf(c.value ?? DateTime.now())),
+    ),
+  ),
+);
+
+/// Months that have data, newest first, named by their first calendar day.
+/// Drives the year/month filter.
+final activeMonthsProvider = Provider<AsyncValue<List<DateTime>>>((ref) {
+  final months = ref.watch(moneyMonthsProvider);
+  return ref.watch(allMovementsProvider).whenData((txs) {
+    final days = {
+      for (final t in txs)
+        if (t.status == TransactionStatus.confirmed) dayOf(t.occurredAt),
+    };
+    return {for (final d in days) months.at(d).month}.toList()
+      ..sort((a, b) => b.compareTo(a));
+  });
+});
 
 /// The month the user picked; `null` means "the latest month with data".
 final selectedMonthProvider = NotifierProvider<SelectedMonth, DateTime?>(
@@ -39,21 +69,22 @@ final shownMonthProvider = Provider<DateTime>((ref) {
   final picked = ref.watch(selectedMonthProvider);
   if (picked != null && months.contains(picked)) return picked;
   if (months.isNotEmpty) return months.first;
-  final now = DateTime.now();
-  return DateTime(now.year, now.month);
+  return ref.watch(moneyMonthsProvider).current.month;
 });
 
 final _shownMonthTransactionsProvider = StreamProvider<List<Transaction>>((
   ref,
 ) {
   final month = ref.watch(shownMonthProvider);
-  return _watchMonth(ref, month);
+  return watchMonth(ref, month);
 });
 
-/// Movements that count in [month], including the monthly shares of
-/// earlier purchases in installments.
-Stream<List<Transaction>> _watchMonth(Ref ref, DateTime month) {
-  final range = monthRange(month);
+/// Movements that count in the user's month named [month], including the
+/// monthly shares of earlier purchases in installments.
+Stream<List<Transaction>> watchMonth(Ref ref, DateTime month) {
+  final period = ref.watch(
+    moneyMonthsProvider.select((months) => months.named(month)),
+  );
   return ref
       .watch(transactionRepositoryProvider)
       .watchRange(
@@ -61,9 +92,10 @@ Stream<List<Transaction>> _watchMonth(Ref ref, DateTime month) {
           month.year,
           month.month - installmentLookbackMonths,
         ),
-        to: range.to,
+        // Shares come from purchases of earlier calendar months.
+        to: period.to,
       )
-      .map((txs) => spreadInstallments(txs, month));
+      .map((txs) => spreadInstallments(txs, month, period: period));
 }
 
 /// Confirmed transactions of the shown month, in chronological order.
@@ -94,7 +126,7 @@ final _previousMonthTransactionsProvider = StreamProvider<List<Transaction>>((
   ref,
 ) {
   final shown = ref.watch(shownMonthProvider);
-  return _watchMonth(ref, DateTime(shown.year, shown.month - 1));
+  return watchMonth(ref, DateTime(shown.year, shown.month - 1));
 });
 
 /// KPIs of the shown month in the user's main currency.
@@ -102,8 +134,10 @@ final monthInsightsProvider = Provider<MonthInsights?>((ref) {
   final txs = ref.watch(_shownMonthTransactionsProvider).value;
   if (txs == null) return null;
   final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+  final month = ref.watch(shownMonthProvider);
   return computeInsights(
-    month: ref.watch(shownMonthProvider),
+    month: month,
+    period: ref.watch(moneyMonthsProvider).named(month),
     now: DateTime.now(),
     currency: ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl,
     transactions: txs,

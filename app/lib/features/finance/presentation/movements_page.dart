@@ -16,6 +16,7 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/domain/movement_filter.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
@@ -50,19 +51,24 @@ enum RangePreset {
 final class MovementRange {
   const MovementRange(this.preset, this.from, this.to);
 
-  factory MovementRange.of(RangePreset preset, DateTime now) {
+  factory MovementRange.of(
+    RangePreset preset,
+    DateTime now,
+    MoneyMonths months,
+  ) {
+    final month = months.current;
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     return switch (preset) {
       RangePreset.thisMonth || RangePreset.custom => MovementRange(
         RangePreset.thisMonth,
-        DateTime(now.year, now.month),
-        DateTime(now.year, now.month + 1),
+        month.from,
+        month.to,
       ),
       RangePreset.lastMonth => MovementRange(
         preset,
-        DateTime(now.year, now.month - 1),
-        DateTime(now.year, now.month),
+        months.previous(month).from,
+        month.from,
       ),
       RangePreset.last90 => MovementRange(
         preset,
@@ -96,10 +102,17 @@ final class MovementRange {
 
 final class MovementRangeNotifier extends Notifier<MovementRange> {
   @override
-  MovementRange build() =>
-      MovementRange.of(RangePreset.thisMonth, DateTime.now());
+  MovementRange build() => MovementRange.of(
+    RangePreset.thisMonth,
+    DateTime.now(),
+    ref.watch(moneyMonthsProvider),
+  );
 
-  void preset(RangePreset p) => state = MovementRange.of(p, DateTime.now());
+  void preset(RangePreset p) => state = MovementRange.of(
+    p,
+    DateTime.now(),
+    ref.read(moneyMonthsProvider),
+  );
 
   /// Both days included.
   void custom(DateTimeRange r) => state = MovementRange(

@@ -11,6 +11,7 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 640;
@@ -116,41 +117,43 @@ class AppShell extends StatelessWidget {
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
-      child: wide
-          ? Row(
-              children: [
-                _SideBar(
-                  index: index,
-                  full: width >= fullSideBar,
-                  inSettings: location == AppRoutes.settings,
-                ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: location == AppRoutes.reports
-                            ? maxReportWidth
-                            : maxContentWidth,
+      child: MonthCloseWatcher(
+        child: wide
+            ? Row(
+                children: [
+                  _SideBar(
+                    index: index,
+                    full: width >= fullSideBar,
+                    inSettings: location == AppRoutes.settings,
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: location == AppRoutes.reports
+                              ? maxReportWidth
+                              : maxContentWidth,
+                        ),
+                        child: child,
                       ),
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
                       child: child,
                     ),
                   ),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                Expanded(
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeBottom: true,
-                    child: child,
-                  ),
-                ),
-                _BottomBar(index: index),
-              ],
-            ),
+                  _BottomBar(index: index),
+                ],
+              ),
+      ),
     );
   }
 }

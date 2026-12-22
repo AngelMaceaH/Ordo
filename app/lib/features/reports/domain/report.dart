@@ -44,10 +44,14 @@ final class ReportBucket {
     required this.income,
     required this.expense,
     required this.coverage,
-  });
+    DateTime? name,
+  }) : name = name ?? from;
 
   final DateTime from;
   final DateTime to;
+
+  /// Day 1 of the month it is named after, for the user's months.
+  final DateTime name;
   final Money income;
   final Money expense;
   final Coverage coverage;
@@ -397,7 +401,7 @@ Report buildReport({
 
   List<_Entry> entriesOf(ReportPeriod p) => [
     for (final m in p.months)
-      for (final t in spreadInstallments(confirmed, m))
+      for (final t in spreadInstallments(confirmed, m.month, period: m))
         if (t.countsInTotals &&
             t.amount.currency == currency &&
             p.contains(dayOf(t.occurredAt)))
@@ -467,11 +471,12 @@ Report buildReport({
         : Coverage.full;
   }
 
-  ReportBucket bucket(DateTime from, DateTime to) {
+  ReportBucket bucket(DateTime from, DateTime to, {DateTime? name}) {
     bool inside(_Entry e) => !e.day.isBefore(from) && e.day.isBefore(to);
     return ReportBucket(
       from: from,
       to: to,
+      name: name,
       income: money(sum(earned.where(inside))),
       expense: money(sum(spent.where(inside))),
       coverage: coverage(from, to),
@@ -480,7 +485,7 @@ Report buildReport({
 
   final months = [
     if (period.span == ReportSpan.quarter || period.span == ReportSpan.year)
-      for (final m in period.months) bucket(m, DateTime(m.year, m.month + 1)),
+      for (final m in period.months) bucket(m.from, m.to, name: m.month),
   ];
   final buckets = switch (period.span) {
     ReportSpan.year => months,
@@ -627,7 +632,7 @@ Report buildReport({
     final left = daysBetween(tomorrow, period.to);
     final refs = {for (final t in confirmed) ?t.externalRef};
     var fixed = 0;
-    for (final m in period.months) {
+    for (final m in period.calendarMonths) {
       for (final r in recurring) {
         final due = r.dueIn(m);
         if (r.active &&

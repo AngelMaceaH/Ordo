@@ -9,6 +9,7 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
@@ -29,6 +30,10 @@ final class _FakeRepo implements PlanningRepository {
   Stream<List<RecurringPayment>> watchRecurring() => Stream.value(const []);
   @override
   Stream<List<SavingsGoal>> watchGoals() => Stream.value(const []);
+  @override
+  Stream<List<CloseRecord>> watchCloses() => Stream.value(const []);
+  @override
+  Future<void> recordClose(CloseRecord record) async {}
   @override
   Future<void> save(String table, Map<String, Object?> row) async {}
   @override
@@ -170,6 +175,9 @@ List<Override> _overrides(_FakeRepo repo) => [
   ),
   thisMonthMovementsProvider.overrideWith((_) => Stream.value(_thisMonth)),
   lastMonthMovementsProvider.overrideWith((_) => Stream.value(_lastMonth)),
+  allMovementsProvider.overrideWith(
+    (_) => Stream.value([..._thisMonth, ..._lastMonth]),
+  ),
   recentMovementsProvider.overrideWith(
     (_) => Stream.value([..._thisMonth, ..._lastMonth]),
   ),

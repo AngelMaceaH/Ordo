@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/domain/budget_suggestion.dart';
 import 'package:ordo/features/planning/domain/card_room.dart';
 import 'package:ordo/features/planning/domain/category_budget.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 
@@ -63,6 +67,15 @@ final dueSoonProvider = Provider<List<DueItem>>((ref) {
         in ref.watch(recentMovementsProvider).value ?? const <Transaction>[])
       ?t.externalRef,
   };
+  final recurring =
+      ref.watch(recurringProvider).value ?? const <RecurringPayment>[];
+  final month = ref.watch(moneyMonthsProvider).current;
+  if (month.paid) {
+    // A salary that came early is not still to come.
+    for (final r in recurring) {
+      if (r.isIncome && isSalaryName(r.name)) refs.add(r.refFor(month.month));
+    }
+  }
   return dueSoon(
     today: now,
     accounts: accounts,
@@ -71,39 +84,50 @@ final dueSoonProvider = Provider<List<DueItem>>((ref) {
       for (final p in upcomingPayments(accounts, now))
         (p.account, p.due, p.amount),
     ],
-    recurring: ref.watch(recurringProvider).value ?? const [],
+    recurring: recurring,
     createdRefs: refs,
   );
 });
 
-/// Confirmed movements of `month` with installments spread, for budgets,
-/// challenges and the month close.
-Stream<List<Transaction>> _watchMonthMovements(Ref ref, DateTime month) {
-  final range = monthRange(month);
+/// Confirmed movements of the user's month named `month`, for budgets and the
+/// month close.
+Stream<List<Transaction>> _watchMonthMovements(Ref ref, DateTime month) =>
+    watchMonth(ref, month).map(_confirmed);
+
+List<Transaction> _confirmed(List<Transaction> txs) => [
+  for (final t in txs)
+    if (t.status == TransactionStatus.confirmed) t,
+];
+
+/// Movements of this calendar month: the server checks the challenges, and
+/// gives their XP, by calendar months.
+final calendarMonthMovementsProvider = StreamProvider<List<Transaction>>((ref) {
+  final now = DateTime.now();
+  final month = DateTime(now.year, now.month);
   return ref
       .watch(transactionRepositoryProvider)
       .watchRange(
         from: DateTime(month.year, month.month - installmentLookbackMonths),
-        to: range.to,
+        to: monthRange(month).to,
       )
-      .map(
-        (txs) => spreadInstallments(
-          txs.where((t) => t.status == TransactionStatus.confirmed),
-          month,
-        ),
-      );
-}
-
-/// This calendar month's movements (not the month chosen on Hoy).
-final thisMonthMovementsProvider = StreamProvider<List<Transaction>>((ref) {
-  final now = DateTime.now();
-  return _watchMonthMovements(ref, DateTime(now.year, now.month));
+      .map((txs) => spreadInstallments(_confirmed(txs), month));
 });
 
-/// Last calendar month's movements.
+/// Movements of the user's running month, since the last salary (not the
+/// month chosen on Hoy).
+final thisMonthMovementsProvider = StreamProvider<List<Transaction>>((ref) {
+  final month = ref.watch(
+    moneyMonthsProvider.select((months) => months.current.month),
+  );
+  return _watchMonthMovements(ref, month);
+});
+
+/// Movements of the user's month before the running one.
 final lastMonthMovementsProvider = StreamProvider<List<Transaction>>((ref) {
-  final now = DateTime.now();
-  return _watchMonthMovements(ref, DateTime(now.year, now.month - 1));
+  final month = ref.watch(
+    moneyMonthsProvider.select((months) => months.current.month),
+  );
+  return _watchMonthMovements(ref, DateTime(month.year, month.month - 1));
 });
 
 /// HNL budgets by category id.
@@ -173,7 +197,14 @@ final nextPaydayProvider = Provider<DateTime?>((ref) {
       main = r;
     }
   }
-  return main == null ? null : nextPayday(main.dayOfMonth, DateTime.now());
+  if (main == null) return null;
+  final now = DateTime.now();
+  final next = nextPayday(main.dayOfMonth, now);
+  // When this month's salary came early, the next one is a month later.
+  final month = ref.watch(moneyMonthsProvider).current;
+  return month.paid && month.month == DateTime(next.year, next.month)
+      ? nextPayday(main.dayOfMonth, next)
+      : next;
 });
 
 /// What is spent in a month per category (HNL): the higher of this month and
@@ -318,3 +349,64 @@ const pickableIcons = [
   'percent',
   'emergency',
 ];
+
+/// The budgets each month closed with.
+final closeRecordsProvider = StreamProvider<List<CloseRecord>>(
+  (ref) => ref.watch(planningRepositoryProvider).watchCloses(),
+);
+
+/// Every month with movements, newest first. The first one may be running.
+final monthClosesProvider = Provider<List<MonthClose>>((ref) {
+  final months = ref.watch(moneyMonthsProvider);
+  return monthCloses(
+    calendar: months,
+    transactions: ref.watch(allMovementsProvider).value ?? const [],
+    categories: ref.watch(categoriesProvider).value ?? const [],
+    limits: ref.watch(budgetLimitsProvider),
+    records: ref.watch(closeRecordsProvider).value ?? const [],
+  );
+});
+
+/// The month the salary just closed, until the user sees its close. Null
+/// while its figures are still loading.
+final pendingCloseProvider = Provider<MonthClose?>((ref) {
+  final loaded = [
+    ref.watch(allMovementsProvider),
+    ref.watch(categoriesProvider),
+    ref.watch(budgetsProvider),
+    ref.watch(closeRecordsProvider),
+  ].every((v) => v.hasValue);
+  if (!loaded || ref.watch(syncPhaseProvider).value == SyncPhase.syncing) {
+    return null;
+  }
+  final months = ref.watch(moneyMonthsProvider);
+  final current = months.current;
+  if (!current.paid ||
+      daysBetween(current.from, months.today) > closeNoticeDays) {
+    return null;
+  }
+  final closed = months.previous(current);
+  final seen = ref
+      .watch(closeRecordsProvider)
+      .requireValue
+      .any((r) => r.isOf(closed));
+  if (seen) return null;
+  for (final c in ref.watch(monthClosesProvider)) {
+    if (c.period == closed) return c;
+  }
+  return null;
+});
+
+/// The month picked on the close page; null is the last closed one.
+final shownCloseProvider = NotifierProvider<ShownClose, DateTime?>(
+  ShownClose.new,
+);
+
+class ShownClose extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  // A setter would hide that it moves the page to another month.
+  // ignore: use_setters_to_change_properties
+  void show(DateTime month) => state = month;
+}

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
 import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -48,6 +50,25 @@ final class PlanningStore implements PlanningRepository {
     'savings_goals',
     SavingsGoal.fromRow,
   ).map((g) => g..sort((a, b) => a.name.compareTo(b.name)));
+
+  /// Not a server table: the sync never touches it.
+  static const _closes = 'month_closes';
+
+  @override
+  Stream<List<CloseRecord>> watchCloses() =>
+      _watch(_closes, CloseRecord.fromJson);
+
+  @override
+  Future<void> recordClose(CloseRecord record) => _db
+      .into(_db.localDocs)
+      .insert(
+        LocalDocsCompanion.insert(
+          kind: _closes,
+          id: _day(record.month),
+          data: jsonEncode(record.toJson()),
+        ),
+        mode: InsertMode.insertOrReplace,
+      );
 
   @override
   Future<void> save(String table, Map<String, Object?> row) => _run(

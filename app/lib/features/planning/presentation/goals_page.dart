@@ -168,7 +168,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           trailing: TextButton(
             key: const Key('goals.monthClose'),
             onPressed: () => context.go(AppRoutes.monthClose),
-            child: const Text('Cierre del mes pasado'),
+            child: const Text('Cierre de mes'),
           ),
         ),
         const SizedBox(height: 12),
@@ -316,7 +316,7 @@ class _Challenges extends ConsumerWidget {
           in ref.watch(recentMovementsProvider).value ?? const <Transaction>[])
         if (t.status == TransactionStatus.confirmed) t,
     ];
-    final month = ref.watch(thisMonthMovementsProvider).value ?? const [];
+    final month = ref.watch(calendarMonthMovementsProvider).value ?? const [];
     final budgets = ref.watch(budgetLimitsProvider);
     final creditIds = {
       for (final a in accounts)

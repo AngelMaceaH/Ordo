@@ -7,11 +7,13 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/segmented_tabs.dart';
 import 'package:ordo/app/ui/states.dart';
+import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/reports/domain/report.dart';
 import 'package:ordo/features/reports/domain/report_period.dart';
+import 'package:ordo/features/reports/presentation/closes_card.dart';
 import 'package:ordo/features/reports/presentation/report_cards.dart';
 import 'package:ordo/features/reports/presentation/report_providers.dart';
 import 'package:ordo/features/reports/presentation/report_text.dart';
@@ -76,7 +78,13 @@ class ReportsPage extends ConsumerWidget {
         WhereCard(report: r, money: money),
         150 + 52.0 * r.categories.length.clamp(1, 7),
       ),
-      if (r.months.isNotEmpty)
+      // The closes are kept in lempiras.
+      if (r.period.span == ReportSpan.year && r.currency == Currency.hnl)
+        (
+          ClosesCard(report: r, money: money),
+          110 + 58.0 * _recorded(r),
+        )
+      else if (r.months.isNotEmpty)
         (
           MonthsCard(report: r, money: money),
           110 + 58.0 * _recorded(r),

@@ -1,7 +1,9 @@
 import 'package:meta/meta.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 
 /// A spending bucket (merchant or account) with its total and count.
 @immutable
@@ -38,7 +40,7 @@ final class MonthInsights {
   /// Days of the month that have passed (all of them for a past month).
   final int daysElapsed;
 
-  /// Expense minor units per day of the month (index 0 = day 1).
+  /// Expense minor units per day of the month (index 0 = its first day).
   final List<int> dailyExpense;
   final List<SpendBucket> topMerchants;
   final List<SpendBucket> byAccount;
@@ -83,22 +85,24 @@ int _roundDiv(int a, int b) {
 }
 
 /// Builds the KPIs of the month starting at [month] from its transactions
-/// and the previous month's. [now] decides how many days have passed.
+/// and the previous month's. [now] decides how many days have passed. The
+/// month is the calendar's unless [period] says when it starts and ends.
 MonthInsights computeInsights({
   required DateTime month,
   required DateTime now,
   required Currency currency,
   required Iterable<Transaction> transactions,
   required Iterable<Transaction> previous,
+  MoneyMonth? period,
   Map<String, String> accountNames = const {},
   int topN = 5,
 }) {
-  final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-  final daysElapsed = switch ((now.year, now.month)) {
-    final c when c == (month.year, month.month) => now.day,
-    _ when now.isAfter(month) => daysInMonth,
-    _ => 0,
-  };
+  final range = period ?? MoneyMonth.calendar(month);
+  final daysInMonth = range.days;
+  final daysElapsed = (daysBetween(range.from, dayOf(now)) + 1).clamp(
+    0,
+    daysInMonth,
+  );
 
   bool counts(Transaction t) =>
       t.status == TransactionStatus.confirmed &&
@@ -119,10 +123,8 @@ MonthInsights computeInsights({
       continue;
     }
     expense += minor;
-    final local = t.occurredAt.toLocal();
-    if (local.year == month.year && local.month == month.month) {
-      daily[local.day - 1] += minor;
-    }
+    final day = dayOf(t.occurredAt);
+    if (range.contains(day)) daily[daysBetween(range.from, day)] += minor;
     final merchant = (t.merchant?.trim().isNotEmpty ?? false)
         ? t.merchant!.trim()
         : 'Sin nombre';

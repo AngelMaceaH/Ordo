@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/appearance.dart';
-import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/domain/report.dart';
@@ -18,27 +18,39 @@ final reportPeriodProvider =
 
 final class ReportPeriodNotifier extends Notifier<ReportPeriod> {
   @override
-  ReportPeriod build() => ReportPeriod.of(ReportSpan.year, DateTime.now());
+  ReportPeriod build() => _of(
+    ReportSpan.year,
+    DateTime.now(),
+    ref.watch(moneyMonthsProvider),
+  );
+
+  ReportPeriod _of(ReportSpan s, DateTime day, [MoneyMonths? calendar]) =>
+      ReportPeriod.of(
+        s,
+        day,
+        calendar: calendar ?? ref.read(moneyMonthsProvider),
+      );
 
   /// Changes the span around today, or around the start of a past period.
   void span(ReportSpan s) {
     final now = DateTime.now();
-    state = ReportPeriod.of(s, state.contains(now) ? now : state.from);
+    state = _of(s, state.contains(now) ? now : state.from);
   }
 
   void older() => state = state.previous;
 
   void newer() => state = state.next;
 
-  void month(DateTime m) => state = ReportPeriod.of(ReportSpan.month, m);
+  /// Shows the user's month named [m].
+  void month(DateTime m) => state = _of(
+    ReportSpan.month,
+    ref.read(moneyMonthsProvider).named(m).from,
+  );
 }
 
 /// Every movement: the report needs to know since when there are records.
-final reportMovementsProvider = StreamProvider<List<Transaction>>(
-  (ref) => ref
-      .watch(transactionRepositoryProvider)
-      .watchRange(from: DateTime(1970), to: DateTime(9999)),
-);
+final StreamProvider<List<Transaction>> reportMovementsProvider =
+    allMovementsProvider;
 
 final reportProvider = Provider<AsyncValue<Report>>((ref) {
   // Only the day matters: the clock ticks more often than that.

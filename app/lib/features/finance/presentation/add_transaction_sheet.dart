@@ -621,6 +621,10 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                   labelText: _isTransfer
                       ? 'Nota (opcional)'
                       : 'Descripción (opcional)',
+                  helperText:
+                      _direction == TransactionDirection.income && !_isLoan
+                      ? 'Con «Salario» se cierra tu mes y empieza el nuevo'
+                      : null,
                 ),
                 maxLength: 120,
                 textCapitalization: TextCapitalization.sentences,

@@ -36,13 +36,15 @@ String shortDay(DateTime d) => _date('d MMM', d);
 
 /// "2026", "Diciembre 2026", "oct – dic 2026", "21 – 27 dic 2026".
 String periodLabel(ReportPeriod p) {
-  final last = DateTime(p.to.year, p.to.month, p.to.day - 1);
+  final last = p.span == ReportSpan.week
+      ? DateTime(p.to.year, p.to.month, p.to.day - 1)
+      : p.months.last.month;
   return switch (p.span) {
-    ReportSpan.year => '${p.from.year}',
+    ReportSpan.year => '${p.name.year}',
     ReportSpan.quarter =>
-      '${toBeginningOfSentenceCase(_date('MMM', p.from))} – '
+      '${toBeginningOfSentenceCase(_date('MMM', p.name))} – '
           '${_date('MMM y', last)}',
-    ReportSpan.month => toBeginningOfSentenceCase(_date('MMMM y', p.from)),
+    ReportSpan.month => toBeginningOfSentenceCase(_date('MMMM y', p.name)),
     ReportSpan.week =>
       p.from.month == last.month
           ? '${p.from.day} – ${_date('d MMM y', last)}'
@@ -66,7 +68,7 @@ String thisName(ReportSpan s) => switch (s) {
 };
 
 String bucketName(ReportBucket b, ReportSpan s) => switch (s) {
-  ReportSpan.year => toBeginningOfSentenceCase(_date('MMMM', b.from)),
+  ReportSpan.year => toBeginningOfSentenceCase(_date('MMMM', b.name)),
   ReportSpan.quarter =>
     '${shortDay(b.from)} – '
         '${shortDay(DateTime(b.to.year, b.to.month, b.to.day - 1))}',

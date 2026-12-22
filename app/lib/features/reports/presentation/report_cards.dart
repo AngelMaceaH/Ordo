@@ -198,7 +198,7 @@ class TrendCard extends StatelessWidget {
 
     String axisLabel(int i, ReportBucket b) => switch (span) {
       ReportSpan.year => toBeginningOfSentenceCase(
-        DateFormat('MMM', 'es').format(b.from),
+        DateFormat('MMM', 'es').format(b.name),
       ),
       ReportSpan.quarter => i.isEven ? shortDay(b.from) : '',
       ReportSpan.month =>
@@ -669,11 +669,14 @@ class HeatmapCard extends StatelessWidget {
     final r = report;
     final since = r.trackedSince;
     int? value(DateTime d) =>
-        since == null || d.isBefore(since) || d.isAfter(r.today)
+        since == null ||
+            d.isBefore(since) ||
+            d.isAfter(r.today) ||
+            !r.period.contains(d)
         ? null
         : r.dailyExpense[daysBetween(r.period.from, d)];
     final months = [
-      for (final m in r.period.months)
+      for (final m in r.period.calendarMonths)
         if (since != null &&
             !m.isAfter(r.today) &&
             DateTime(m.year, m.month + 1).isAfter(since))
@@ -812,7 +815,7 @@ class MonthsCard extends ConsumerWidget {
           for (final m in months)
             InkWell(
               onTap: () =>
-                  ref.read(reportPeriodProvider.notifier).month(m.from),
+                  ref.read(reportPeriodProvider.notifier).month(m.name),
               child: line([
                 Expanded(
                   flex: 4,

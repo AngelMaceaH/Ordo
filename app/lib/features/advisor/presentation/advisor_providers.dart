@@ -62,8 +62,13 @@ final moneyPictureProvider = Provider<AsyncValue<MoneyPicture>>((ref) {
       ),
     ));
   }
-  Report report(DateTime month) => buildReport(
-    period: ReportPeriod.of(ReportSpan.month, month),
+  final thisMonth = ReportPeriod.of(
+    ReportSpan.month,
+    today,
+    calendar: ref.watch(moneyMonthsProvider),
+  );
+  Report report(ReportPeriod period) => buildReport(
+    period: period,
     now: today,
     currency: currency,
     transactions: ref.watch(reportMovementsProvider).requireValue,
@@ -126,8 +131,8 @@ final moneyPictureProvider = Provider<AsyncValue<MoneyPicture>>((ref) {
   return AsyncData(
     MoneyPicture(
       outlook: outlook,
-      month: report(today),
-      lastMonth: report(DateTime(today.year, today.month - 1)),
+      month: report(thisMonth),
+      lastMonth: report(thisMonth.previous),
       portfolio: portfolio(accounts, balances, currency),
       goals: goals,
     ),
