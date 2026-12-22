@@ -314,12 +314,21 @@ class _CategoryRow extends ConsumerWidget {
                 Icon(categoryIcon(category.icon), size: 18, color: color),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(category.name, style: sora(14, FontWeight.w600)),
+                  child: Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: sora(14, FontWeight.w600),
+                  ),
                 ),
-                Flexible(
+                const SizedBox(width: 8),
+                // The amount keeps its size; the name gives way first.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 170),
                   child: Text(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
                     limit == null
                         ? (spent == 0
                               ? 'Sin gastos'

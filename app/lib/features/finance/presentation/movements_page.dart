@@ -271,11 +271,17 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
         _Segmented<TransactionDirection?>(
           key: const Key('movements.direction'),
           selected: filter.direction,
-          options: const [
+          options: [
             (null, 'Todos'),
             (TransactionDirection.income, 'Ingresos'),
             (TransactionDirection.expense, 'Gastos'),
-            (TransactionDirection.transfer, 'Transferencias'),
+            // Short on phones, so the four fit at a readable size.
+            (
+              TransactionDirection.transfer,
+              MediaQuery.sizeOf(context).width < 600
+                  ? 'Transf.'
+                  : 'Transferencias',
+            ),
           ],
           onSelected: (d) =>
               notifier.update((f) => f.copyWith(direction: () => d)),
@@ -396,24 +402,7 @@ class _Totals extends ConsumerWidget {
         caption: 'ingresos menos gastos',
       ),
     ];
-    return LayoutBuilder(
-      builder: (_, c) {
-        final perRow = c.maxWidth >= 1000
-            ? 4
-            : c.maxWidth >= 520
-            ? 2
-            : 1;
-        const gap = 16.0;
-        final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final t in tiles) SizedBox(width: width, child: t),
-          ],
-        );
-      },
-    );
+    return KpiGrid(tiles: tiles);
   }
 }
 

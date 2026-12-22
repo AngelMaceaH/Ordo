@@ -101,20 +101,9 @@ class KpiStrip extends StatelessWidget {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (_, c) {
-        final perRow = c.maxWidth >= 900 ? 4 : 2;
-        const gap = 16.0;
-        final w = (c.maxWidth - gap * (perRow - 1)) / perRow;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final t in tiles) SizedBox(width: w, child: t),
-          ],
-        );
-      },
-    );
+    // Phones show balance and savings rate in the month section above.
+    final phone = MediaQuery.sizeOf(context).width < 640;
+    return KpiGrid(tiles: phone ? tiles.sublist(2) : tiles);
   }
 }
 
@@ -426,11 +415,12 @@ class SpendRankCard extends StatelessWidget {
                           style: sora(14, FontWeight.w600),
                         ),
                       ),
+                      const SizedBox(width: 10),
                       Text(
                         '${b.count} mov.',
                         style: muted,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Text(_money(b.total), style: sora(14, FontWeight.w700)),
                     ],
                   ),

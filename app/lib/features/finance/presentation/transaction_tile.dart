@@ -108,7 +108,11 @@ class TransactionText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final date = DateFormat(dateFormat, 'es').format(tx.occurredAt);
+    // The year only when it is not this one: more room on phones.
+    final format = tx.occurredAt.year == DateTime.now().year
+        ? dateFormat.replaceFirst(' y', '')
+        : dateFormat;
+    final date = DateFormat(format, 'es').format(tx.occurredAt);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

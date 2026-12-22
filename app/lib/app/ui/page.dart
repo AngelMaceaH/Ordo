@@ -3,8 +3,8 @@ import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/motion.dart';
 
-/// Main action of a page: a header button on wide screens, a floating button
-/// above the bottom bar on narrow ones.
+/// Main action of a page: a button next to the title (smaller on phones,
+/// where the bottom bar's "+" already floats).
 class PageAction {
   const PageAction({
     required this.label,
@@ -41,7 +41,9 @@ class ShellPage extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final action = this.action;
     final header = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: wide
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -65,7 +67,7 @@ class ShellPage extends StatelessWidget {
             ],
           ),
         ),
-        if (wide && action != null) ...[
+        if (action != null && wide) ...[
           const SizedBox(width: 16),
           FilledButton.icon(
             key: action.key,
@@ -73,28 +75,32 @@ class ShellPage extends StatelessWidget {
             icon: Icon(action.icon, size: 18),
             label: Text(action.label),
           ),
+        ] else if (action != null) ...[
+          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: FilledButton.tonalIcon(
+              key: action.key,
+              onPressed: action.onPressed,
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              icon: Icon(action.icon, size: 16),
+              label: Text(action.label),
+            ),
+          ),
         ],
       ],
     );
     return Scaffold(
-      floatingActionButton: wide || action == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 76),
-              child: FloatingActionButton.extended(
-                key: action.key,
-                onPressed: action.onPressed,
-                icon: Icon(action.icon),
-                label: Text(action.label),
-              ),
-            ),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             wide ? 28 : 16,
             wide ? 28 : 12,
             wide ? 28 : 16,
-            wide ? 32 : 170,
+            wide ? 32 : 120,
           ),
           children: [
             FadeSlideIn(child: header),

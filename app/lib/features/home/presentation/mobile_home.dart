@@ -55,11 +55,26 @@ class _Greeting extends ConsumerWidget {
     final hello = greeting(ref.watch(clockProvider).value ?? DateTime.now());
     return Row(
       children: [
+        // Greeting above the name, so neither gets cut on narrow phones.
         Expanded(
-          child: Text(
-            first.isEmpty ? hello : '$hello, $first',
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineMedium,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                first.isEmpty ? hello : '$hello,',
+                key: const Key('home.greeting'),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: OrdoColors.textMuted),
+              ),
+              if (first.isNotEmpty)
+                Text(
+                  first,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+            ],
           ),
         ),
         IconButton(

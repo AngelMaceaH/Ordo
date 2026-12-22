@@ -37,7 +37,13 @@ class StatTile extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Half-width tiles on phones: smaller number, two-line texts, and the
+    // whole card opens the detail instead of the ↗ button.
+    builder: (context, c) => _build(context, compact: c.maxWidth < 240),
+  );
+
+  Widget _build(BuildContext context, {required bool compact}) {
     final hl = highlight;
     final fg = hl ? Colors.white : OrdoColors.text;
     final soft = hl ? Colors.white70 : OrdoColors.textMuted;
@@ -56,6 +62,7 @@ class StatTile extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label.toUpperCase(),
+                      maxLines: compact ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: soft,
@@ -82,7 +89,7 @@ class StatTile extends StatelessWidget {
                   ),
                   child: Text(
                     value,
-                    style: sora(24, FontWeight.w700).copyWith(
+                    style: sora(compact ? 20 : 24, FontWeight.w700).copyWith(
                       color: hl ? fg : (valueColor ?? fg),
                     ),
                   ),
@@ -102,7 +109,7 @@ class StatTile extends StatelessWidget {
                   Flexible(
                     child: Text(
                       caption,
-                      maxLines: 1,
+                      maxLines: compact ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: captionColor == null || hl
                           ? muted
@@ -122,7 +129,7 @@ class StatTile extends StatelessWidget {
           const SizedBox(width: 12),
           trailing!,
         ],
-        if (onOpen != null) ...[
+        if (onOpen != null && !compact) ...[
           const SizedBox(width: 10),
           Align(
             alignment: Alignment.topCenter,
@@ -133,7 +140,7 @@ class StatTile extends StatelessWidget {
     );
     if (!hl) {
       return GlassCard(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(compact ? 14 : 18),
         onTap: onOpen,
         child: body,
       );
@@ -142,7 +149,7 @@ class StatTile extends StatelessWidget {
     return GestureDetector(
       onTap: onOpen,
       child: Container(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(compact ? 14 : 18),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(OrdoTheme.radius),
           gradient: LinearGradient(
@@ -193,5 +200,37 @@ class _OpenButton extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// KPI tiles in a grid: up to [maxPerRow] per row on wide screens, two on
+/// phones. With an odd count on two columns, the first tile takes the whole
+/// row.
+class KpiGrid extends StatelessWidget {
+  const KpiGrid({required this.tiles, this.maxPerRow = 4, super.key});
+
+  final List<Widget> tiles;
+  final int maxPerRow;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, c) {
+      final fit = c.maxWidth >= 1000 ? 4 : (c.maxWidth >= 700 ? 3 : 2);
+      final perRow = fit < maxPerRow ? fit : maxPerRow;
+      final gap = c.maxWidth < 600 ? 12.0 : 16.0;
+      final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
+      final fullFirst = perRow == 2 && tiles.length.isOdd;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final (i, t) in tiles.indexed)
+            SizedBox(
+              width: i == 0 && fullFirst ? c.maxWidth : width,
+              child: t,
+            ),
+        ],
+      );
+    },
   );
 }

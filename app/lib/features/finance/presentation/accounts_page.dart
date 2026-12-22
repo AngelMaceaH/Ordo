@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
-import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/progress_ring.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
@@ -403,28 +402,7 @@ class _NetWorthStrip extends ConsumerWidget {
       ),
       _CushionTile(portfolio: portfolio),
     ];
-    return LayoutBuilder(
-      builder: (_, c) {
-        final perRow = c.maxWidth >= 1100
-            ? 4
-            : c.maxWidth >= 560
-            ? 2
-            : 1;
-        const gap = 16.0;
-        final width = (c.maxWidth - gap * (perRow - 1)) / perRow;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final (i, t) in tiles.indexed)
-              SizedBox(
-                width: width,
-                child: FadeSlideIn.nth(i, child: t),
-              ),
-          ],
-        );
-      },
-    );
+    return KpiGrid(tiles: tiles);
   }
 }
 
