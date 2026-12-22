@@ -229,6 +229,12 @@ class _Header extends ConsumerWidget {
       ),
       onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
     );
+    final ask = IconButton(
+      key: const Key('home.advisor'),
+      tooltip: '¿Puedo comprarlo?',
+      icon: const Icon(Icons.shopping_bag_outlined),
+      onPressed: () => context.go(AppRoutes.advisor),
+    );
     if (wide) {
       return Row(
         children: [
@@ -253,6 +259,7 @@ class _Header extends ConsumerWidget {
               ],
             ),
           ),
+          ask,
           eye,
           const SizedBox(width: 12),
           FilledButton.icon(
@@ -289,6 +296,7 @@ class _Header extends ConsumerWidget {
           ),
         ),
         const SyncNotice(compact: true),
+        ask,
         eye,
       ],
     );

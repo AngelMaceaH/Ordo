@@ -8,6 +8,8 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/features/advisor/domain/advice.dart';
+import 'package:ordo/features/advisor/presentation/advisor_providers.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/capture_settings.dart';
@@ -35,6 +37,7 @@ Future<void> loadSampleApp() async {
 const List<String> sampleRoutes = [
   AppRoutes.home,
   AppRoutes.pending,
+  AppRoutes.advisor,
   AppRoutes.movements,
   AppRoutes.reports,
   AppRoutes.accounts,
@@ -244,11 +247,24 @@ final class _Planning implements PlanningRepository {
   };
 }
 
+/// The AI out of reach.
+final class NoAdvice implements AdviceService {
+  const NoAdvice();
+
+  @override
+  Future<String> explain({
+    required String question,
+    required List<String> facts,
+    required List<PastQuestion> history,
+  }) => Future.error(Exception('offline'));
+}
+
 /// The signed-in app over made-up data, with its real router and theme.
 /// With [empty] it is a new user's; [movements] replaces the usual ones.
 ProviderContainer sampleContainer({
   bool empty = false,
   List<Transaction>? movements,
+  AdviceService advice = const NoAdvice(),
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -264,6 +280,7 @@ ProviderContainer sampleContainer({
     clockProvider.overrideWith((_) => Stream.value(DateTime.now())),
     syncPhaseProvider.overrideWith((_) => Stream.value(SyncPhase.idle)),
     deviceNotificationsProvider.overrideWithValue(null),
+    adviceServiceProvider.overrideWithValue(advice),
     captureAliasProvider.overrideWith((_) async => null),
     kashHandlesProvider.overrideWith((_) async => const []),
     transactionRepositoryProvider.overrideWithValue(

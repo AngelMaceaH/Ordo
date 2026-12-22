@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ordo/app/shell.dart';
+import 'package:ordo/features/advisor/presentation/advisor_page.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/login_page.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
@@ -45,6 +46,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.pending,
             pageBuilder: (_, state) => _fade(state, const PendingPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.advisor,
+            pageBuilder: (_, state) => _fade(state, const AdvisorPage()),
           ),
           GoRoute(
             path: AppRoutes.accounts,

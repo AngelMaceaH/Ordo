@@ -18,6 +18,8 @@ Los datos se usan únicamente para mostrarle al usuario sus propios movimientos,
 
 Si un correo o una notificación no se puede interpretar con reglas, su texto puede enviarse a un proveedor de inteligencia artificial (Anthropic) solo para extraer el movimiento. Ese proveedor no usa los datos para entrenar modelos.
 
+Cuando el usuario pregunta si puede comprar algo, Ordo calcula la respuesta en el dispositivo y envía a otro proveedor de inteligencia artificial (Cloudflare Workers AI) la pregunta y un resumen: el veredicto, montos totales, el nombre y monto de los próximos pagos, y lo que queda en cada presupuesto. No envía el nombre del usuario, su correo ni números de cuenta. Ese proveedor no usa los datos para entrenar modelos. Ordo no guarda las preguntas ni las respuestas, solo cuántas se hicieron en el día.
+
 ## Lo que Ordo no hace
 
 - No vende, comparte ni alquila datos a terceros.
