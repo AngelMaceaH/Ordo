@@ -8,6 +8,7 @@ import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/domain/month_summary.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/domain/budget_suggestion.dart';
+import 'package:ordo/features/planning/domain/card_room.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 
@@ -123,6 +124,52 @@ final fixedIncomeProvider = Provider<int>(
         r.amount.minorUnits,
   ].fold(0, (a, b) => a + b),
 );
+
+/// Room left on the credit card before it takes from the savings. Null while
+/// loading or without a card, a fixed income or budgets.
+final cardRoomProvider = Provider<CardRoom?>((ref) {
+  final accounts = ref.watch(accountsProvider).value;
+  final categories = ref.watch(categoriesProvider).value;
+  final thisMonth = ref.watch(thisMonthMovementsProvider).value;
+  final lastMonth = ref.watch(lastMonthMovementsProvider).value;
+  if (accounts == null ||
+      categories == null ||
+      thisMonth == null ||
+      lastMonth == null) {
+    return null;
+  }
+  final limits = ref.watch(budgetLimitsProvider);
+  final except = {
+    for (final c in categories)
+      if (const {loansCategory, 'imprevistos'}.contains(c.name.toLowerCase()))
+        c.id,
+  };
+  return cardRoom(
+    income: ref.watch(fixedIncomeProvider),
+    budgeted: categories.assignable.fold(0, (s, c) => s + (limits[c.id] ?? 0)),
+    accounts: accounts,
+    balances: ref.watch(accountBalancesProvider),
+    offCardByMonth: [
+      for (final month in [thisMonth, lastMonth])
+        offCardSpending(month, accounts, except: except),
+    ],
+  );
+});
+
+/// When the biggest fixed income arrives next. Null without any.
+final nextPaydayProvider = Provider<DateTime?>((ref) {
+  RecurringPayment? main;
+  for (final r
+      in ref.watch(recurringProvider).value ?? const <RecurringPayment>[]) {
+    if (r.active &&
+        r.direction == TransactionDirection.income &&
+        r.amount.currency == Currency.hnl &&
+        r.amount.minorUnits > (main?.amount.minorUnits ?? 0)) {
+      main = r;
+    }
+  }
+  return main == null ? null : nextPayday(main.dayOfMonth, DateTime.now());
+});
 
 /// What is spent in a month per category (HNL): the higher of this month and
 /// the last one, so a month that just started doesn't look cheap.

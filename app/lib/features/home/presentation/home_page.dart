@@ -25,6 +25,7 @@ import 'package:ordo/features/finance/presentation/month_switcher.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/home/presentation/card_room_card.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -139,6 +140,7 @@ class _TwoColumns extends StatelessWidget {
                 1,
                 child: _MonthCard(bars: true, barHeight: big ? 200 : 120),
               ),
+              const CardRoomCard(),
               if (big) ...[const SizedBox(height: OrdoSpace.sm), overview],
             ],
           ),
@@ -182,6 +184,7 @@ class _OneColumn extends StatelessWidget {
       _NetWorth(large: pairs),
       const SizedBox(height: OrdoSpace.md),
       FadeSlideIn.nth(1, child: _MonthCard(bars: pairs)),
+      const CardRoomCard(),
       const SizedBox(height: OrdoSpace.md),
       if (pairs)
         const Row(
