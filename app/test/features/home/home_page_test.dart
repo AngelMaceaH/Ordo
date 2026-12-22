@@ -29,8 +29,8 @@ void main() {
     ) async {
       await pump(tester, width: width);
       expect(find.textContaining('Angel'), findsWidgets);
-      // 45,230.75 + 12,000 + 850 - 12,587.73
-      expect(find.text('L45,493.02'), findsOneWidget);
+      // 45,230.75 + 850 - 12,587.73; the contributions are locked.
+      expect(find.text('L33,493.02'), findsOneWidget);
       expect(find.text('Movimientos por revisar'), findsOneWidget);
       expect(find.text('Tarjeta Visa Clásica'), findsOneWidget);
       expect(find.text('Supermercado La Colonia'), findsWidgets);

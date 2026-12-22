@@ -62,17 +62,24 @@ void main() {
       expect(p.of(Holding.contributions), 2761948);
       expect(p.of(Holding.cards), 1792673);
       expect(p.of(Holding.loans), 768413);
-      expect(p.assets, 1888534 + 2200 + 4707328 + 2761948);
+      // Contributions are locked.
+      expect(p.assets, 1888534 + 2200 + 4707328);
       expect(p.debts, 1792673 + 768413);
       expect(p.liquid, 1888534 + 2200 + 4707328);
-      expect(p.debtRatio, closeTo(2561086 / 9360010, 1e-9));
+      expect(p.debtRatio, closeTo(2561086 / 6598062, 1e-9));
+    });
+
+    test('lends against the contributions, never rounding up', () {
+      expect(
+        loanAgainst(const Money(2761948, Currency.hnl)),
+        const Money(2623850, Currency.hnl),
+      );
     });
 
     test('ranks institutions by what they hold, largest first', () {
       final p = portfolio(accounts, balances, Currency.hnl);
       expect(p.assetsByInstitution, [
         ('Banpaís', 4707328),
-        ('ELGA', 2761948),
         ('BAC', 1888534),
         ('', 2200),
       ]);

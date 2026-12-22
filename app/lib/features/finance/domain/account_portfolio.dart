@@ -10,7 +10,8 @@ enum Holding {
   /// Savings accounts.
   savings,
 
-  /// Cooperative contributions: owned, but not withdrawable at will.
+  /// Cooperative contributions: owned, but locked. They only back a loan, so
+  /// they don't count as what the user has.
   contributions,
 
   /// Credit card debt.
@@ -20,6 +21,7 @@ enum Holding {
   loans;
 
   bool get isDebt => this == cards || this == loans;
+  bool get isLocked => this == contributions;
 
   static Holding of(AccountKind kind) => switch (kind) {
     AccountKind.debit || AccountKind.cash => available,
@@ -29,6 +31,15 @@ enum Holding {
     AccountKind.loan => loans,
   };
 }
+
+/// What the cooperative lends against the contributions, as a percent.
+const int contributionLoanPercent = 95;
+
+/// The most that can be borrowed against [contributions], without rounding up.
+Money loanAgainst(Money contributions) => Money(
+  contributions.minorUnits * contributionLoanPercent ~/ 100,
+  contributions.currency,
+);
 
 /// Balances of one currency broken down by [Holding] and by institution.
 /// Amounts are positive minor units; debts are what is owed.
@@ -42,14 +53,16 @@ final class Portfolio {
   final Currency currency;
   final Map<Holding, int> byHolding;
 
-  /// Positive balances per institution, largest first. Accounts without an
-  /// institution are grouped under an empty name.
+  /// Positive balances per institution, largest first, without what is
+  /// locked. Accounts without an institution are grouped under an empty name.
   final List<(String, int)> assetsByInstitution;
 
   int of(Holding h) => byHolding[h] ?? 0;
 
-  int get assets =>
-      Holding.values.where((h) => !h.isDebt).fold(0, (sum, h) => sum + of(h));
+  /// What the user has: what is locked is left out.
+  int get assets => Holding.values
+      .where((h) => !h.isDebt && !h.isLocked)
+      .fold(0, (sum, h) => sum + of(h));
 
   int get debts =>
       Holding.values.where((h) => h.isDebt).fold(0, (sum, h) => sum + of(h));
@@ -78,7 +91,7 @@ Portfolio portfolio(
     // on the side its sign says.
     final amount = h.isDebt ? -b.minorUnits : b.minorUnits;
     if (amount > 0) byHolding[h] = (byHolding[h] ?? 0) + amount;
-    if (!h.isDebt && b.minorUnits > 0) {
+    if (!h.isDebt && !h.isLocked && b.minorUnits > 0) {
       final key = a.institution ?? '';
       byInstitution[key] = (byInstitution[key] ?? 0) + b.minorUnits;
     }

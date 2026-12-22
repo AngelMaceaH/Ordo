@@ -103,7 +103,7 @@ class WhereYourMoneyCard extends StatelessWidget {
   }
 }
 
-/// What the user has (to spend, saved, contributed) against what they owe
+/// What the user has (to spend, saved) against what they owe
 /// (cards, loans), as two bars on the same scale.
 class CompositionCard extends StatelessWidget {
   const CompositionCard({required this.portfolio, super.key});
@@ -113,7 +113,6 @@ class CompositionCard extends StatelessWidget {
   static Map<Holding, Color> get _colors => {
     Holding.available: OrdoColors.mint,
     Holding.savings: OrdoColors.indigoLight,
-    Holding.contributions: OrdoColors.lavender,
     Holding.cards: OrdoColors.expense,
     Holding.loans: OrdoColors.peach,
   };
@@ -121,7 +120,6 @@ class CompositionCard extends StatelessWidget {
   static const Map<Holding, String> _labels = {
     Holding.available: 'Para gastar',
     Holding.savings: 'Ahorro',
-    Holding.contributions: 'Aportaciones',
     Holding.cards: 'Tarjetas',
     Holding.loans: 'Préstamos',
   };
@@ -132,7 +130,7 @@ class CompositionCard extends StatelessWidget {
     final scale = math.max(p.assets, p.debts);
     final assets = [
       for (final h in Holding.values)
-        if (!h.isDebt) h,
+        if (!h.isDebt && !h.isLocked) h,
     ];
     final debts = [
       for (final h in Holding.values)
@@ -176,7 +174,7 @@ class CompositionCard extends StatelessWidget {
           bar('Debes', p.debts, debts, OrdoColors.expense),
           const SizedBox(height: 14),
           for (final h in Holding.values)
-            if (p.of(h) > 0)
+            if (!h.isLocked && p.of(h) > 0)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: _LegendRow(
@@ -186,6 +184,30 @@ class CompositionCard extends StatelessWidget {
                   share: _percent(p.of(h), h.isDebt ? p.debts : p.assets),
                 ),
               ),
+          if (p.of(Holding.contributions) > 0) ...[
+            const Divider(height: 24),
+            Row(
+              children: [
+                Icon(
+                  Icons.lock_outline,
+                  size: 16,
+                  color: OrdoColors.textMuted,
+                ),
+                const SizedBox(width: OrdoSpace.xs),
+                Expanded(
+                  child: Text(
+                    'Aportaciones bloqueadas, no se suman',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                const SizedBox(width: OrdoSpace.xs),
+                Text(
+                  _money(p.of(Holding.contributions), p.currency),
+                  style: sora(13, FontWeight.w700),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

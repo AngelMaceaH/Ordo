@@ -75,7 +75,7 @@ List<String> moneyFacts(
       'Gastos por revisar, aún sin restar: ${_money(o.pendingExpenses)}',
     'En cuentas de ahorro: ${_money(of(Holding.savings))}',
     if (!of(Holding.contributions).isZero)
-      'En aportaciones, no disponibles: ${_money(of(Holding.contributions))}',
+      'Aportaciones bloqueadas: ${_money(of(Holding.contributions))}',
     'Debe en tarjetas: ${_money(of(Holding.cards))}',
     'Debe en préstamos: ${_money(of(Holding.loans))}',
     ..._monthFacts('Este mes, hasta hoy', p.month),

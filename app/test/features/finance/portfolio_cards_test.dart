@@ -15,7 +15,7 @@ const _p = Portfolio(
   },
   assetsByInstitution: [
     ('Banpaís', 4707328),
-    ('ELGA', 3203402),
+    ('ELGA', 441454),
     ('BAC', 1888534),
     ('', 2200),
   ],
@@ -48,6 +48,7 @@ void main() {
       expect(find.text('Banpaís'), findsOneWidget);
       expect(find.text('Efectivo'), findsOneWidget);
       expect(find.text('Préstamos'), findsOneWidget);
+      expect(find.textContaining('bloqueadas'), findsOneWidget);
     });
   }
 }
