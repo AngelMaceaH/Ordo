@@ -27,6 +27,7 @@ import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
@@ -66,6 +67,7 @@ const List<String> sampleRoutes = [
   AppRoutes.goals,
   AppRoutes.monthClose,
   AppRoutes.fitness,
+  AppRoutes.fitnessTraining,
   AppRoutes.fitnessProgress,
   AppRoutes.rewards,
   AppRoutes.level,
@@ -299,6 +301,19 @@ final class FakeFitness implements FitnessRepository {
   FakeFitness({bool empty = false}) {
     if (empty) return;
     final today = dayOf(DateTime.now());
+    plan = TrainingPlan(
+      habitId: 'h0',
+      goal: TrainingGoal.lose,
+      place: TrainingPlace.home,
+      level: TrainingLevel.beginner,
+      // Today is always a day of training.
+      weekdays: {
+        for (final d in [0, 2, 5]) (today.weekday - 1 + d) % 7 + 1,
+      },
+      minutes: 30,
+      startsOn: addDays(today, -21),
+      endsOn: addDays(today, 62),
+    );
     for (final (i, h) in starterHabits.indexed) {
       habits.add(
         Habit(
@@ -363,6 +378,21 @@ final class FakeFitness implements FitnessRepository {
   );
   @override
   Stream<FitnessSettings> watchSettings() => _watch(() => settings);
+
+  TrainingPlan? plan;
+  @override
+  Stream<TrainingPlan?> watchPlan() => _watch(() => plan);
+  @override
+  Future<void> savePlan(TrainingPlan plan) async {
+    this.plan = plan;
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removePlan(TrainingPlan plan) async {
+    this.plan = null;
+    _changed.add(null);
+  }
 
   @override
   Future<void> saveHabit(Habit habit) async {

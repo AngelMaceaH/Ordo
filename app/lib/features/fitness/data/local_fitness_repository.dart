@@ -3,6 +3,7 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 
 final class LocalFitnessRepository implements FitnessRepository {
@@ -59,6 +60,11 @@ final class LocalFitnessRepository implements FitnessRepository {
   Stream<FitnessSettings> watchSettings() => _docs
       .watch('fitness_settings', FitnessSettings.fromRow)
       .map((rows) => rows.firstOrNull ?? const FitnessSettings());
+
+  @override
+  Stream<TrainingPlan?> watchPlan() => _docs
+      .watch('training_plans', TrainingPlan.fromRow)
+      .map((rows) => rows.firstOrNull);
 
   Map<String, Object?> _habitRow(Habit h) => {
     'id': h.id,
@@ -118,6 +124,14 @@ final class LocalFitnessRepository implements FitnessRepository {
   @override
   Future<void> removeWeight(WeightEntry entry) =>
       _docs.remove('weight_logs', _weightRow(entry));
+
+  @override
+  Future<void> savePlan(TrainingPlan plan) =>
+      _docs.put('training_plans', plan.toRow(_userId));
+
+  @override
+  Future<void> removePlan(TrainingPlan plan) =>
+      _docs.remove('training_plans', plan.toRow(_userId));
 
   @override
   Future<void> saveSettings(FitnessSettings settings) =>

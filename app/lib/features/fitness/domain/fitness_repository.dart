@@ -1,5 +1,6 @@
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 
 /// Habits, weight, sleep and mood. Everything works offline and syncs later.
@@ -17,6 +18,8 @@ abstract interface class FitnessRepository {
   /// From the oldest to the newest.
   Stream<List<Checkin>> watchCheckins();
 
+  Stream<TrainingPlan?> watchPlan();
+
   Future<void> saveHabit(Habit habit);
   Future<void> removeHabit(Habit habit);
 
@@ -29,5 +32,7 @@ abstract interface class FitnessRepository {
   /// Replaces the weight that day had, if any.
   Future<void> saveWeight(WeightEntry entry);
   Future<void> removeWeight(WeightEntry entry);
+  Future<void> savePlan(TrainingPlan plan);
+  Future<void> removePlan(TrainingPlan plan);
   Future<void> saveSettings(FitnessSettings settings);
 }

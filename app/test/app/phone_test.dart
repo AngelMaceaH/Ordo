@@ -137,6 +137,12 @@ final List<(String, String, List<Finder>, Finder)> windows = [
     _key('habit.save'),
   ),
   (
+    'routine',
+    AppRoutes.fitnessTraining,
+    [_key('training.edit')],
+    _key('training.save'),
+  ),
+  (
     'edit habit',
     AppRoutes.fitness,
     [_key('habit.edit.Ejercicio')],

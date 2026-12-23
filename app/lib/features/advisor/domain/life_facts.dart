@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/advisor/domain/advice.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/rewards/domain/reward.dart';
 
@@ -23,11 +24,14 @@ List<String> lifeFacts({
   List<HabitProgress>? habits,
   UserStats? stats,
   List<Reward>? rewards,
+  TrainingPlan? plan,
 }) => [
   if (habits != null && habits.isEmpty)
     'Aún no tiene hábitos; se crean en Bienestar',
   for (final h in (habits ?? const <HabitProgress>[]).take(_most))
     _habitFact(h),
+  if (plan != null && habits != null && habits.isNotEmpty)
+    _trainingFact(plan, habits.first.today),
   if (stats != null) ...[
     'Está en el nivel ${stats.progress.level}',
     'XP para canjear: ${_xp(stats.balance)}',
@@ -57,6 +61,22 @@ String _habitFact(HabitProgress h) {
       'esta semana ${h.thisWeek} de ${h.habit.weeklyTarget} días; '
       'la semana pasada $lastWeek; racha de ${h.streakWeeks} semanas';
 }
+
+String _trainingFact(TrainingPlan plan, DateTime today) {
+  final next = plan.next(today);
+  final workout = next == null ? null : plan.workoutOn(next);
+  final days = plan.weekdays.toList()..sort();
+  final when = days.map((d) => _weekdays[d - 1]).join(', ');
+  final start =
+      'Rutina de ejercicio: $when, ${plan.minutes} minutos, '
+      '${plan.place.label.toLowerCase()}; ';
+  if (next == null || workout == null) return '${start}ya terminó';
+  final moves = workout.items.map((i) => i.exercise.name).join(', ');
+  final day = next == today ? 'hoy toca' : 'lo próximo, el ${dayKey(next)}, es';
+  return '$start$day ${workout.focus.label}: $moves';
+}
+
+const _weekdays = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
 String _rewardFact(Reward r, UserStats? stats) {
   final missing = stats == null ? null : r.cost - stats.balance;

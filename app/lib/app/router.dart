@@ -12,6 +12,7 @@ import 'package:ordo/features/finance/presentation/loans_page.dart';
 import 'package:ordo/features/finance/presentation/movements_page.dart';
 import 'package:ordo/features/fitness/presentation/fitness_page.dart';
 import 'package:ordo/features/fitness/presentation/progress_page.dart';
+import 'package:ordo/features/fitness/presentation/training_page.dart';
 import 'package:ordo/features/home/presentation/home_page.dart';
 import 'package:ordo/features/home/presentation/pending_page.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
@@ -90,6 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppRoutes.fitness,
             pageBuilder: (_, state) => _fade(state, const FitnessPage()),
+          ),
+          GoRoute(
+            path: AppRoutes.fitnessTraining,
+            pageBuilder: (_, state) => _fade(state, const TrainingPage()),
           ),
           GoRoute(
             path: AppRoutes.fitnessProgress,

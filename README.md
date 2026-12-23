@@ -1,6 +1,6 @@
 # Ordo
 
-Organizador personal de vida con un toque gamificado. Tres módulos, cada uno con su color: Control Monetario (con captura automática de gastos), Bienestar (hábitos, peso, sueño y ánimo) y Recompensas (nivel y premios que se canjean con el XP ganado en los otros dos).
+Organizador personal de vida con un toque gamificado. Tres módulos, cada uno con su color: Control Monetario (con captura automática de gastos), Bienestar (hábitos, rutina de ejercicios con calendario, peso, sueño y ánimo) y Recompensas (nivel y premios que se canjean con el XP ganado en los otros dos).
 
 ## Estructura
 

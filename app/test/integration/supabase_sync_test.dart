@@ -19,6 +19,7 @@ import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/fitness/data/local_fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/planning/data/planning_store.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
@@ -152,7 +153,24 @@ void main() {
         expect(sync.phase, SyncPhase.idle);
         expect(await on.select(on.pendingDocs).get(), isEmpty);
       }
+      final plan = TrainingPlan(
+        habitId: habit.id,
+        goal: TrainingGoal.lose,
+        place: TrainingPlace.gym,
+        level: TrainingLevel.beginner,
+        weekdays: const {1, 6},
+        minutes: 45,
+        startsOn: today,
+        endsOn: addDays(today, 83),
+      ).swap('leg_press', 'goblet_squat');
+      await fitness(db2).savePlan(plan);
+      await engine2.sync();
+      expect(engine2.phase, SyncPhase.idle);
       await engine.sync();
+      expect(
+        (await fitness(db).watchPlan().first)!.toRow(userId),
+        plan.toRow(userId),
+      );
       expect((await fitness(db).watchWeights().first).single.grams, 79500);
       expect(await fitness(db).watchLogs().first, {
         habit.id: {today: (amount: 1, goal: 1)},

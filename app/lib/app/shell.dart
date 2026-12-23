@@ -100,6 +100,12 @@ const _fitnessSections = [
     Icons.check_circle,
   ),
   _Dest(
+    [AppRoutes.fitnessTraining],
+    'Rutina',
+    Icons.calendar_month_outlined,
+    Icons.calendar_month,
+  ),
+  _Dest(
     [AppRoutes.fitnessProgress],
     'Progreso',
     Icons.show_chart,

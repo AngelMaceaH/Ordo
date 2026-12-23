@@ -24,7 +24,9 @@ enum AppModule {
   /// chat, which belong to all of them.
   static AppModule? of(String location) => switch (location) {
     AppRoutes.settings || AppRoutes.advisor => null,
-    AppRoutes.fitness || AppRoutes.fitnessProgress => fitness,
+    AppRoutes.fitness ||
+    AppRoutes.fitnessTraining ||
+    AppRoutes.fitnessProgress => fitness,
     AppRoutes.rewards || AppRoutes.level => xp,
     _ => finance,
   };

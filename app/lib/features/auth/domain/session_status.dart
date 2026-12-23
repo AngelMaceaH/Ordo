@@ -22,6 +22,7 @@ abstract final class AppRoutes {
 
   /// Habits of the day and the weight.
   static const String fitness = '/fitness';
+  static const String fitnessTraining = '/fitness/training';
   static const String fitnessProgress = '/fitness/progress';
 
   /// What the XP buys, and where it came from.

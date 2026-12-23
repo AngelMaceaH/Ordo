@@ -22,6 +22,7 @@ import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/habit_sheet.dart';
 import 'package:ordo/features/fitness/presentation/progress_page.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
+import 'package:ordo/features/fitness/presentation/training_page.dart';
 import 'package:ordo/features/fitness/presentation/week_summary_dialog.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -57,6 +58,7 @@ class FitnessPage extends ConsumerWidget {
               final side = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const TrainingTodayCard(),
                   const CheckinCard(),
                   const SizedBox(height: OrdoSpace.sm),
                   const _WeightCard(),
