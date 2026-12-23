@@ -630,8 +630,9 @@ class _HabitsState extends ConsumerState<_Habits> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
+            const SizedBox(width: 12),
             SizedBox(
-              width: 170,
+              width: 160,
               child: SegmentedTabs<bool>(
                 options: const [(true, 'Ayer'), (false, 'Hoy')],
                 selected: _yesterday,

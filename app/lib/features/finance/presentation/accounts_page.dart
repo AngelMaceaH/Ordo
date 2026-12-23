@@ -78,6 +78,7 @@ class AccountsPage extends ConsumerWidget {
       tabs: accountTabs,
       current: AppRoutes.accounts,
       action: PageAction(
+        key: const Key('accounts.add'),
         label: 'Agregar cuenta',
         icon: Icons.add,
         onPressed: () => unawaited(showAccountForm(context)),
@@ -182,19 +183,21 @@ class _InstitutionCard extends StatelessWidget {
                 ),
               ),
               if (_bankTotal(accounts, balances) case final total?)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      _signed(total),
-                      style: sora(16, FontWeight.w600).copyWith(
-                        color: total.minorUnits < 0
-                            ? OrdoColors.expense
-                            : OrdoColors.text,
+                RowEnd(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _signed(total),
+                        style: sora(16, FontWeight.w600).copyWith(
+                          color: total.minorUnits < 0
+                              ? OrdoColors.expense
+                              : OrdoColors.text,
+                        ),
                       ),
-                    ),
-                    Text('neto', style: theme.textTheme.bodySmall),
-                  ],
+                      Text('neto', style: theme.textTheme.bodySmall),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -267,43 +270,44 @@ class _AccountTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              if (b == null)
-                Text(
-                  'Agregar saldo',
-                  style: sora(13, FontWeight.w600).copyWith(
-                    color: OrdoColors.accent,
-                  ),
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: const Duration(milliseconds: 600),
-                      builder: (_, t, child) =>
-                          Opacity(opacity: t, child: child),
-                      child: Text(
-                        _signed(b),
-                        style: sora(14, FontWeight.w600).copyWith(
-                          color: b.minorUnits < 0
-                              ? OrdoColors.expense
-                              : OrdoColors.text,
+              RowEnd(
+                child: b == null
+                    ? Text(
+                        'Agregar saldo',
+                        style: sora(13, FontWeight.w600).copyWith(
+                          color: OrdoColors.accent,
                         ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: const Duration(milliseconds: 600),
+                            builder: (_, t, child) =>
+                                Opacity(opacity: t, child: child),
+                            child: Text(
+                              _signed(b),
+                              style: sora(14, FontWeight.w600).copyWith(
+                                color: b.minorUnits < 0
+                                    ? OrdoColors.expense
+                                    : OrdoColors.text,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            account.kind == AccountKind.loan
+                                ? 'pendiente'
+                                : _locked(account)
+                                ? 'bloqueado'
+                                : account.isDebt
+                                ? 'por pagar'
+                                : 'disponible',
+                            style: small,
+                          ),
+                        ],
                       ),
-                    ),
-                    Text(
-                      account.kind == AccountKind.loan
-                          ? 'pendiente'
-                          : _locked(account)
-                          ? 'bloqueado'
-                          : account.isDebt
-                          ? 'por pagar'
-                          : 'disponible',
-                      style: small,
-                    ),
-                  ],
-                ),
+              ),
             ],
           ),
         ),

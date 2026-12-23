@@ -148,7 +148,7 @@ class _Rules extends StatelessWidget {
                   color: OrdoColors.palette.of(module).indigoLight,
                 ),
                 const SizedBox(width: 8),
-                Text(module.label, style: theme.titleSmall),
+                Flexible(child: Text(module.label, style: theme.titleSmall)),
               ],
             ),
             for (final (what, xp) in rules)

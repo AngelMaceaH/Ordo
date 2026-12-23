@@ -70,7 +70,12 @@ class _NightSkyState extends State<NightSky>
     builder: (_, phase, child) => AnimatedBuilder(
       animation: _c,
       builder: (_, child) => CustomPaint(
-        painter: _SkyPainter(phase: phase, time: _c.value, moon: widget.moon),
+        painter: _SkyPainter(
+          phase: phase,
+          time: _c.value,
+          moon: widget.moon,
+          child: child != null,
+        ),
         child: child,
       ),
       child: child,
@@ -84,11 +89,15 @@ class _SkyPainter extends CustomPainter {
     required this.phase,
     required this.time,
     required this.moon,
+    required this.child,
   });
 
   final double phase;
   final double time;
   final double moon;
+
+  /// Whether something is written on it.
+  final bool child;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,7 +120,8 @@ class _SkyPainter extends CustomPainter {
     for (var i = 0; i < count; i++) {
       final at = Offset(
         random.nextDouble() * size.width,
-        random.nextDouble() * size.height,
+        // Over the words, not behind them.
+        random.nextDouble() * size.height * (child ? 0.55 : 1),
       );
       final own = random.nextDouble();
       final light =

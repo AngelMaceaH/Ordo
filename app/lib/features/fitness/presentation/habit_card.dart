@@ -220,7 +220,6 @@ class AreaHabits extends ConsumerWidget {
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               for (final i in left)
                 ActionChip(

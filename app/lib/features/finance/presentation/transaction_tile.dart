@@ -262,7 +262,9 @@ class TransactionTile extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              TransactionAmount(tx: tx, hidden: hidden),
+              RowEnd(
+                child: TransactionAmount(tx: tx, hidden: hidden),
+              ),
             ],
           ),
         ),

@@ -221,7 +221,6 @@ class _WaterCard extends ConsumerWidget {
           const SizedBox(height: OrdoSpace.sm),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
               WaterButton(progress: progress, amount: h.step),
               if (glasses)

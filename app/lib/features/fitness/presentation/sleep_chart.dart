@@ -178,12 +178,7 @@ class _Day extends StatelessWidget {
                         ),
                       ),
               ),
-              FittedBox(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
+              BarLabel(label),
             ],
           ),
         ),

@@ -37,6 +37,22 @@ class GrowBar extends StatelessWidget {
   );
 }
 
+/// The day under a bar. Always as tall, so that the bars stay level.
+class BarLabel extends StatelessWidget {
+  const BarLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 18,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+    ),
+  );
+}
+
 /// Two weeks of how much was done of a counted habit.
 class AmountDays extends StatelessWidget {
   const AmountDays({required this.progress, required this.color, super.key});
@@ -93,12 +109,7 @@ class AmountDays extends StatelessWidget {
                                   : color.withValues(alpha: 0.45),
                             ),
                             const SizedBox(height: 6),
-                            FittedBox(
-                              child: Text(
-                                day.format(addDays(from, i)),
-                                style: small,
-                              ),
-                            ),
+                            BarLabel(day.format(addDays(from, i))),
                           ],
                         ),
                       ),
