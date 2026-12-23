@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/app/router.dart';
+import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
+import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/sample_app.dart';
 
@@ -11,11 +15,17 @@ void main() {
     WidgetTester tester, {
     double width = 375,
     bool empty = false,
+    FakeFitness? fitness,
+    List<Transaction>? movements,
   }) async {
     tester.view.physicalSize = Size(width, 2200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = sampleContainer(empty: empty);
+    final container = sampleContainer(
+      empty: empty,
+      fitness: fitness,
+      movements: movements,
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(SampleApp(container: container));
     await tester.pumpAndSettle();
@@ -64,6 +74,50 @@ void main() {
       expect(find.byKey(const Key('home.cardRoom')), findsNothing);
     });
   }
+
+  for (final width in [375.0, 1280.0]) {
+    testWidgets('habits are marked from Inicio at $width px', (tester) async {
+      final fitness = FakeFitness();
+      await pump(tester, width: width, fitness: fitness);
+      expect(find.text('Te faltan 3 hábitos'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home.habit.Ejercicio')));
+      await tester.pumpAndSettle();
+      expect(fitness.done('h0'), contains(dayOf(DateTime.now())));
+      expect(find.text('Te faltan 2 hábitos'), findsOneWidget);
+      expect(find.byKey(const Key('home.day.training')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('home.habit.Tomar agua')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('4/8'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a notice says what is wrong and can be hidden', (tester) async {
+    final now = DateTime.now();
+    final twice = [
+      for (final source in [TransactionSource.manual, TransactionSource.email])
+        Transaction(
+          id: source.name,
+          userId: 'u',
+          direction: TransactionDirection.expense,
+          amount: const Money(45000, Currency.hnl),
+          occurredAt: now,
+          source: source,
+          status: TransactionStatus.confirmed,
+          merchant: 'Espresso',
+          accountId: 'visa',
+        ),
+    ];
+    SharedPreferences.setMockInitialValues({});
+    await pump(tester, movements: twice);
+    expect(find.text('¿Espresso está dos veces?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ocultar aviso'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home.notices')), findsNothing);
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Espresso está dos veces?'), findsOneWidget);
+  });
 
   testWidgets('the arrows change the month', (tester) async {
     await pump(tester);

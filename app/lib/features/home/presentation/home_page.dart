@@ -27,8 +27,10 @@ import 'package:ordo/features/finance/presentation/month_switcher.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/home/presentation/card_room_card.dart';
+import 'package:ordo/features/home/presentation/day_card.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
+import 'package:ordo/features/insights/presentation/notices_card.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/presentation/reports_page.dart';
@@ -103,6 +105,7 @@ class _TwoColumns extends StatelessWidget {
                 child: _MonthCard(bars: true, barHeight: big ? 200 : 120),
               ),
               const CardRoomCard(),
+              const NoticesCard(),
               if (big) ...[const SizedBox(height: OrdoSpace.sm), overview],
             ],
           ),
@@ -113,6 +116,7 @@ class _TwoColumns extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              FadeSlideIn.nth(2, child: const DayCard()),
               FadeSlideIn.nth(2, child: _Pending(upcoming: big ? 4 : 2)),
               const SizedBox(height: OrdoSpace.lg),
               FadeSlideIn.nth(3, child: _Recent(count: big ? 10 : 4)),
@@ -147,7 +151,9 @@ class _OneColumn extends StatelessWidget {
       const SizedBox(height: OrdoSpace.md),
       FadeSlideIn.nth(1, child: _MonthCard(bars: pairs)),
       const CardRoomCard(),
+      NoticesCard(most: pairs ? 3 : 2),
       const SizedBox(height: OrdoSpace.md),
+      FadeSlideIn.nth(2, child: const DayCard()),
       if (pairs)
         const Row(
           crossAxisAlignment: CrossAxisAlignment.start,

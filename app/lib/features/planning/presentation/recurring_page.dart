@@ -161,24 +161,38 @@ Future<void> _editRecurring(BuildContext context, RecurringPayment? r) =>
       builder: (_) => _RecurringDialog(existing: r),
     );
 
+/// Adds a fixed payment that starts from [draft], whose id is not used.
+Future<void> showRecurringDialog(
+  BuildContext context, {
+  required RecurringPayment draft,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RecurringDialog(draft: draft),
+);
+
 class _RecurringDialog extends ConsumerStatefulWidget {
-  const _RecurringDialog({this.existing});
+  const _RecurringDialog({this.existing, this.draft});
 
   final RecurringPayment? existing;
+
+  /// What a new one starts with.
+  final RecurringPayment? draft;
+
+  RecurringPayment? get start => existing ?? draft;
 
   @override
   ConsumerState<_RecurringDialog> createState() => _RecurringDialogState();
 }
 
 class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
-  late final _name = TextEditingController(text: widget.existing?.name);
+  late final _name = TextEditingController(text: widget.start?.name);
   late final _amount = TextEditingController(
-    text: widget.existing?.amount.toDecimalString(),
+    text: widget.start?.amount.toDecimalString(),
   );
-  late bool _income = widget.existing?.isIncome ?? false;
-  late int _day = widget.existing?.dayOfMonth ?? DateTime.now().day;
-  late String? _accountId = widget.existing?.accountId;
-  late String? _categoryId = widget.existing?.categoryId;
+  late bool _income = widget.start?.isIncome ?? false;
+  late int _day = widget.start?.dayOfMonth ?? DateTime.now().day;
+  late String? _accountId = widget.start?.accountId;
+  late String? _categoryId = widget.start?.categoryId;
   late bool _active = widget.existing?.active ?? true;
   String? _error;
   bool _saving = false;
