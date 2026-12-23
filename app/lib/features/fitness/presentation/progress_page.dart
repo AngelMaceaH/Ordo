@@ -16,6 +16,7 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/day_bars.dart';
 import 'package:ordo/features/fitness/presentation/fitness_page.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/sleep_chart.dart';
@@ -24,7 +25,14 @@ import 'package:ordo/features/fitness/presentation/weight_chart.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
-/// How the habits and the weight go over time.
+/// The color of each page of the module, in its cards and charts.
+Color areaColor(HabitArea area) => switch (area) {
+  HabitArea.sleep => OrdoColors.lavender,
+  HabitArea.food => OrdoColors.sky,
+  HabitArea.exercise || HabitArea.other => OrdoColors.accent,
+};
+
+/// How everything goes over time: exercise, sleep, food and the rest.
 class ProgressPage extends ConsumerWidget {
   const ProgressPage({super.key});
 
@@ -69,39 +77,100 @@ class ProgressPage extends ConsumerWidget {
           ),
           const SizedBox(height: OrdoSpace.md),
         ],
-        const SleepCard(),
-        const SizedBox(height: OrdoSpace.md),
-        const _Weight(),
-        const SizedBox(height: OrdoSpace.md),
-        const CardHeader('Hábitos por semana'),
-        const SizedBox(height: 12),
         if (progress.hasError)
           StateView.error(
             title: 'No se pudieron cargar tus hábitos',
             onRetry: () => ref.invalidate(habitsProvider),
           )
-        else if (!progress.hasValue)
-          const SkeletonList(rows: 2)
-        else if (habits.isEmpty)
+        else if (progress.hasValue && habits.isEmpty)
           StateView.empty(
             icon: Icons.fitness_center,
             title: 'Aún no tienes hábitos',
             detail: 'Aquí verás cómo te va cada semana.',
             actionLabel: 'Ir a Hoy',
             onAction: () => context.go(AppRoutes.fitness),
-          )
-        else
-          ResponsiveColumns(
-            items: [for (final h in habits) HabitWeeks(progress: h)],
           ),
+        const _Section(
+          'Ejercicio y peso',
+          area: HabitArea.exercise,
+          route: AppRoutes.fitnessTraining,
+          first: _Weight(),
+        ),
+        const _Section(
+          'Sueño',
+          area: HabitArea.sleep,
+          route: AppRoutes.fitnessSleep,
+          first: SleepCard(),
+        ),
+        const _Section(
+          'Comida',
+          area: HabitArea.food,
+          route: AppRoutes.fitnessFood,
+        ),
+        const _Section('Otros hábitos', area: HabitArea.other),
       ],
+    );
+  }
+}
+
+/// What there is to see of one page of the module; nothing without any.
+class _Section extends ConsumerWidget {
+  const _Section(this.title, {required this.area, this.route, this.first});
+
+  final String title;
+  final HabitArea area;
+
+  /// Its page.
+  final String? route;
+  final Widget? first;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final habits = ref.watch(areaHabitsProvider(area));
+    final water = habits
+        .where((h) => isWater(h.habit) && h.habit.counted)
+        .firstOrNull;
+    if (first == null && habits.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: OrdoSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardHeader(
+            title,
+            trailing: route == null
+                ? null
+                : TextButton(
+                    key: Key('progress.open.${area.name}'),
+                    onPressed: () => context.go(route!),
+                    child: const Text('Abrir'),
+                  ),
+          ),
+          const SizedBox(height: 12),
+          ?first,
+          if (water != null)
+            AmountDays(progress: water, color: areaColor(area)),
+          if ((first != null || water != null) && habits.isNotEmpty)
+            const SizedBox(height: 12),
+          if (habits.isNotEmpty)
+            ResponsiveColumns(
+              gap: 12,
+              items: [
+                for (final h in habits) HabitWeeks(progress: h, area: area),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// Twelve weeks of a habit, the last one running.
 class HabitWeeks extends StatelessWidget {
-  const HabitWeeks({required this.progress, super.key});
+  const HabitWeeks({required this.progress, this.area, super.key});
+
+  /// Gives it its color.
+  final HabitArea? area;
 
   final HabitProgress progress;
 
@@ -111,6 +180,7 @@ class HabitWeeks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = progress.habit;
+    final color = areaColor(area ?? HabitArea.of(h));
     final monday = mondayOf(progress.today);
     final counts = [
       for (var i = _weeks - 1; i >= 0; i--)
@@ -123,7 +193,7 @@ class HabitWeeks extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(categoryIcon(h.icon), size: 20, color: OrdoColors.accent),
+              Icon(categoryIcon(h.icon), size: 20, color: color),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -144,16 +214,13 @@ class HabitWeeks extends StatelessWidget {
                   for (final (i, c) in counts.indexed) ...[
                     if (i > 0) const SizedBox(width: 4),
                     Expanded(
-                      child: Container(
-                        height: math.max(4, _height * c / 7),
-                        decoration: BoxDecoration(
-                          color: c == 0
-                              ? OrdoColors.glassStrong
-                              : c >= h.weeklyTarget
-                              ? OrdoColors.accent
-                              : OrdoColors.accent.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
+                      child: GrowBar(
+                        height: _height * c / 7,
+                        color: c == 0
+                            ? OrdoColors.glassStrong
+                            : c >= h.weeklyTarget
+                            ? color
+                            : color.withValues(alpha: 0.4),
                       ),
                     ),
                   ],

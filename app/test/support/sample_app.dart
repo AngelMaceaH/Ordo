@@ -68,6 +68,8 @@ const List<String> sampleRoutes = [
   AppRoutes.monthClose,
   AppRoutes.fitness,
   AppRoutes.fitnessTraining,
+  AppRoutes.fitnessSleep,
+  AppRoutes.fitnessFood,
   AppRoutes.fitnessProgress,
   AppRoutes.rewards,
   AppRoutes.level,

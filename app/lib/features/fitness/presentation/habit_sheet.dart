@@ -10,14 +10,21 @@ import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
-/// Creates a habit, or edits [habit].
-Future<void> showHabitSheet(BuildContext context, {Habit? habit}) =>
-    showOrdoSheet<void>(context, builder: (_) => _HabitSheet(habit: habit));
+/// Creates a habit, with [icon] already chosen, or edits [habit].
+Future<void> showHabitSheet(
+  BuildContext context, {
+  Habit? habit,
+  String? icon,
+}) => showOrdoSheet<void>(
+  context,
+  builder: (_) => _HabitSheet(habit: habit, icon: icon),
+);
 
 class _HabitSheet extends ConsumerStatefulWidget {
-  const _HabitSheet({this.habit});
+  const _HabitSheet({this.habit, this.icon});
 
   final Habit? habit;
+  final String? icon;
 
   @override
   ConsumerState<_HabitSheet> createState() => _HabitSheetState();
@@ -25,7 +32,7 @@ class _HabitSheet extends ConsumerStatefulWidget {
 
 class _HabitSheetState extends ConsumerState<_HabitSheet> {
   late final _name = TextEditingController(text: widget.habit?.name);
-  late String _icon = widget.habit?.icon ?? habitIcons.first;
+  late String _icon = widget.habit?.icon ?? widget.icon ?? habitIcons.first;
   late int _target = widget.habit?.weeklyTarget ?? 3;
   late bool _counted = widget.habit?.counted ?? false;
   late final _amount = TextEditingController(

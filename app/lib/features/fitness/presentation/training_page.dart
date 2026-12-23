@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
@@ -12,10 +11,11 @@ import 'package:ordo/app/ui/sheet.dart';
 import 'package:ordo/app/ui/stat_tile.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
-import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/training_plan.dart';
+import 'package:ordo/features/fitness/presentation/burst.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
+import 'package:ordo/features/fitness/presentation/habit_card.dart';
 import 'package:ordo/features/fitness/presentation/training_calendar.dart';
 import 'package:ordo/features/fitness/presentation/training_providers.dart';
 import 'package:ordo/features/fitness/presentation/training_sheet.dart';
@@ -38,7 +38,7 @@ class _TrainingPageState extends ConsumerState<TrainingPage> {
     final habits = ref.watch(habitProgressProvider);
     final plan = loaded.value;
     return ShellPage(
-      title: 'Rutina',
+      title: 'Ejercicio',
       subtitle: plan == null
           ? null
           : '${plan.goal.label} · ${plan.minutes} min · ${plan.place.label}',
@@ -51,7 +51,23 @@ class _TrainingPageState extends ConsumerState<TrainingPage> {
               onPressed: () =>
                   unawaited(showTrainingSheet(context, plan: plan)),
             ),
-      children: [_body(context, loaded, habits)],
+      children: [
+        _body(context, loaded, habits),
+        const SizedBox(height: OrdoSpace.lg),
+        AreaHabits(
+          title: 'Más ejercicio',
+          icon: 'run',
+          habits: [
+            for (final h in ref.watch(areaHabitsProvider(HabitArea.exercise)))
+              if (h.habit.id != plan?.habitId) h,
+          ],
+          ideas: const [
+            'Caminar',
+            'Usar las escaleras',
+            'Estirar al despertar',
+          ],
+        ),
+      ],
     );
   }
 
@@ -339,9 +355,12 @@ class _ItemRow extends StatelessWidget {
         onTap: onTap ?? onInfo,
         leading: checked == null
             ? null
-            : Icon(
-                checked! ? Icons.check_circle : Icons.circle_outlined,
-                color: checked! ? OrdoColors.accent : OrdoColors.textMuted,
+            : Burst(
+                on: checked!,
+                child: Icon(
+                  checked! ? Icons.check_circle : Icons.circle_outlined,
+                  color: checked! ? OrdoColors.accent : OrdoColors.textMuted,
+                ),
               ),
         trailing: IconButton(
           key: Key('exercise.info.${e.id}'),
@@ -404,48 +423,6 @@ class _ExerciseSheet extends ConsumerWidget {
             ),
         ],
       ],
-    );
-  }
-}
-
-/// Today's training on the page of the day, a tap away. Nothing without a
-/// plan.
-class TrainingTodayCard extends ConsumerWidget {
-  const TrainingTodayCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final plan = ref.watch(trainingPlanProvider).value;
-    final today = ref.watch(todayProvider);
-    if (plan == null || today.isAfter(plan.endsOn)) {
-      return const SizedBox.shrink();
-    }
-    final w = plan.workoutOn(today);
-    final done = ref.watch(trainingHabitProvider)?.doneOn(today) ?? false;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: OrdoSpace.sm),
-      child: GlassCard(
-        key: const Key('fitness.training'),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        onTap: () => context.go(AppRoutes.fitnessTraining),
-        child: ListRow(
-          leading: IconTile(
-            done
-                ? Icons.check
-                : w == null
-                ? Icons.self_improvement
-                : Icons.event_available_outlined,
-          ),
-          title: w == null ? 'Hoy descansas' : 'Hoy toca: ${w.focus.label}',
-          subtitle: done
-              ? 'Hecho'
-              : w == null
-              ? 'Ver tu calendario de ejercicio'
-              : '${w.minutes} min · ${w.items.length} '
-                    '${w.items.length == 1 ? 'ejercicio' : 'ejercicios'}',
-          trailing: const Icon(Icons.chevron_right, size: 20),
-        ),
-      ),
     );
   }
 }

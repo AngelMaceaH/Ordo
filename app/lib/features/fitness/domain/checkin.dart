@@ -52,6 +52,13 @@ String sleepText(int minutes) {
   return m == 0 ? '$h h' : '$h h $m min';
 }
 
+/// What health agencies ask of adults: seven hours or more.
+const int enoughSleep = 7 * 60;
+
+String sleepVerdict(int minutes) => minutes >= enoughSleep
+    ? 'Dormiste lo recomendado'
+    : 'Te faltaron ${sleepText(enoughSleep - minutes)} para lo recomendado';
+
 /// The average night of [checkins]; null without any.
 int? averageSleep(Iterable<Checkin> checkins) {
   final nights = [for (final c in checkins) ?c.sleepMinutes];

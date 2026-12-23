@@ -4,6 +4,7 @@ import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/week_summary.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,10 @@ final weightsProvider = StreamProvider<List<WeightEntry>>(
 
 final checkinsProvider = StreamProvider<List<Checkin>>(
   (ref) => ref.watch(fitnessRepositoryProvider).watchCheckins(),
+);
+
+final trainingPlanProvider = StreamProvider<TrainingPlan?>(
+  (ref) => ref.watch(fitnessRepositoryProvider).watchPlan(),
 );
 
 final fitnessSettingsProvider = StreamProvider<FitnessSettings>(
@@ -107,4 +112,44 @@ final pendingWeekProvider = Provider<DateTime?>((ref) {
   if (seen.value == dayKey(monday)) return null;
   final summary = ref.watch(weekSummaryProvider(monday));
   return summary != null && summary.hasActivity ? monday : null;
+});
+
+/// The habits of a page of the module. The one the routine marks is always of
+/// exercise.
+// The type is long and says nothing new.
+// ignore: specify_nonobvious_property_types
+final areaHabitsProvider = Provider.family<List<HabitProgress>, HabitArea>((
+  ref,
+  area,
+) {
+  final routine = ref.watch(trainingPlanProvider).value?.habitId;
+  return [
+    for (final h
+        in ref.watch(habitProgressProvider).value ?? const <HabitProgress>[])
+      if ((h.habit.id == routine
+              ? HabitArea.exercise
+              : HabitArea.of(h.habit)) ==
+          area)
+        h,
+  ];
+});
+
+/// How much of [day] is done, 0 to 1. A habit half done counts half.
+double dayShare(List<HabitProgress> habits, DateTime day) => habits.isEmpty
+    ? 0
+    : habits.fold<double>(
+            0,
+            (sum, h) =>
+                sum +
+                (h.doneOn(day)
+                    ? 1
+                    : (h.amountOn(day) / h.habit.dailyAmount).clamp(0, 1)),
+          ) /
+          habits.length;
+
+/// Whether every habit is done today.
+final dayDoneProvider = Provider<bool>((ref) {
+  final habits = ref.watch(habitProgressProvider).value ?? const [];
+  final today = ref.watch(todayProvider);
+  return habits.isNotEmpty && habits.every((h) => h.doneOn(today));
 });

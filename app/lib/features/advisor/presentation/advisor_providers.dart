@@ -12,7 +12,6 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
-import 'package:ordo/features/fitness/presentation/training_providers.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/domain/report.dart';

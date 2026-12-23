@@ -1,16 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
-import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-final trainingPlanProvider = StreamProvider<TrainingPlan?>(
-  (ref) => ref.watch(fitnessRepositoryProvider).watchPlan(),
-);
 
 /// The habit that training marks. Null while loading, without a plan or when
 /// the habit was removed.

@@ -26,6 +26,8 @@ enum AppModule {
     AppRoutes.settings || AppRoutes.advisor => null,
     AppRoutes.fitness ||
     AppRoutes.fitnessTraining ||
+    AppRoutes.fitnessSleep ||
+    AppRoutes.fitnessFood ||
     AppRoutes.fitnessProgress => fitness,
     AppRoutes.rewards || AppRoutes.level => xp,
     _ => finance,

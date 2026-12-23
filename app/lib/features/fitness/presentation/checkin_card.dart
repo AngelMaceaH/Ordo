@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
+import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
@@ -18,103 +19,57 @@ IconData moodIcon(Mood mood) => switch (mood) {
   Mood.veryGood => Icons.sentiment_very_satisfied,
 };
 
-/// Today's sleep and mood, each saved with a tap.
-class CheckinCard extends ConsumerWidget {
-  const CheckinCard({super.key});
-
-  static const _hours = [5, 6, 7, 8, 9];
-
-  /// What the small buttons add to the hours.
-  static const _step = 15;
+/// How the user feels today, saved with a tap.
+class MoodCard extends ConsumerWidget {
+  const MoodCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loaded = ref.watch(checkinsProvider);
     if (loaded.hasError) {
       return StateView.error(
-        title: 'No se pudo cargar tu sueño y ánimo',
+        title: 'No se pudo cargar tu ánimo',
         onRetry: () => ref.invalidate(checkinsProvider),
       );
     }
     final list = loaded.value;
-    if (list == null) return const GlassCard(child: SkeletonList(rows: 2));
+    if (list == null) return const GlassCard(child: SkeletonList(rows: 1));
     final today = ref.watch(todayProvider);
     final checkin =
         list.where((c) => c.day == today).firstOrNull ?? Checkin(day: today);
-    void save(Checkin c) {
-      unawaited(HapticFeedback.lightImpact());
-      unawaited(ref.read(fitnessRepositoryProvider).saveCheckin(c));
-    }
-
-    final sleep = checkin.sleepMinutes;
+    final mood = checkin.mood;
     final theme = Theme.of(context).textTheme;
     return GlassCard(
-      key: const Key('fitness.checkin'),
+      key: const Key('fitness.mood'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('¿Cómo te sientes hoy?', style: theme.titleSmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text('¿Cómo te sientes hoy?', style: theme.titleSmall),
+              ),
+              if (mood != null) Text(mood.label, style: theme.bodySmall),
+            ],
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
               for (final m in Mood.values)
                 Expanded(
-                  child: _Choice(
+                  child: TapChoice(
                     key: Key('mood.${m.name}'),
                     label: m.label,
-                    selected: checkin.mood == m,
-                    onTap: () => save(checkin.copyWith(mood: m)),
+                    selected: mood == m,
+                    onTap: () {
+                      unawaited(HapticFeedback.lightImpact());
+                      unawaited(
+                        ref
+                            .read(fitnessRepositoryProvider)
+                            .saveCheckin(checkin.copyWith(mood: m)),
+                      );
+                    },
                     child: Icon(moodIcon(m), size: 28),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: OrdoSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  sleep == null
-                      ? '¿Cuánto dormiste?'
-                      : 'Dormiste ${sleepText(sleep)}',
-                  key: const Key('checkin.sleep'),
-                  style: theme.titleSmall,
-                ),
-              ),
-              if (sleep != null) ...[
-                IconButton(
-                  key: const Key('sleep.less'),
-                  tooltip: '$_step minutos menos',
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: sleep < _step
-                      ? null
-                      : () =>
-                            save(checkin.copyWith(sleepMinutes: sleep - _step)),
-                ),
-                IconButton(
-                  key: const Key('sleep.more'),
-                  tooltip: '$_step minutos más',
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: sleep + _step > Checkin.maxSleep
-                      ? null
-                      : () =>
-                            save(checkin.copyWith(sleepMinutes: sleep + _step)),
-                ),
-              ] else
-                // As tall as with the buttons.
-                const SizedBox(height: 48),
-            ],
-          ),
-          Row(
-            children: [
-              for (final h in _hours)
-                Expanded(
-                  child: _Choice(
-                    key: Key('sleep.$h'),
-                    label: '$h horas',
-                    selected: sleep != null && sleep ~/ 60 == h,
-                    onTap: () => save(checkin.copyWith(sleepMinutes: h * 60)),
-                    child: Text('$h h', style: sora(14, FontWeight.w600)),
                   ),
                 ),
             ],
@@ -125,8 +80,9 @@ class CheckinCard extends ConsumerWidget {
   }
 }
 
-class _Choice extends StatelessWidget {
-  const _Choice({
+/// One of a row of options, picked with a tap.
+class TapChoice extends StatelessWidget {
+  const TapChoice({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -162,13 +118,18 @@ class _Choice extends StatelessWidget {
               onTap: onTap,
               child: SizedBox(
                 height: 48,
-                child: Center(
-                  child: ExcludeSemantics(
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: color),
-                      child: DefaultTextStyle.merge(
-                        style: TextStyle(color: color),
-                        child: child,
+                child: AnimatedScale(
+                  scale: selected ? 1.18 : 1,
+                  duration: motion(context, 320),
+                  curve: Curves.easeOutBack,
+                  child: Center(
+                    child: ExcludeSemantics(
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: color),
+                        child: DefaultTextStyle.merge(
+                          style: TextStyle(color: color),
+                          child: child,
+                        ),
                       ),
                     ),
                   ),

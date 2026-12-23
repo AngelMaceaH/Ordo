@@ -158,3 +158,28 @@ starterHabits = [
     unit: 'minutos',
   ),
 ];
+
+/// The page of the module a habit belongs to, told by its icon.
+enum HabitArea {
+  exercise({'fitness', 'run', 'bike', 'walk'}),
+  sleep({'sleep', 'meditate'}),
+  food({'water', 'fruit', 'restaurant', 'coffee'}),
+  other({});
+
+  const HabitArea(this.icons);
+
+  final Set<String> icons;
+
+  static HabitArea of(Habit habit) => values.firstWhere(
+    (a) => a.icons.contains(habit.icon),
+    orElse: () => other,
+  );
+}
+
+/// The one counted with the glass.
+bool isWater(Habit habit) => habit.icon == 'water';
+
+/// "vaso" for one of "vasos".
+String unitFor(String unit, int amount) => amount == 1 && unit.endsWith('s')
+    ? unit.substring(0, unit.length - 1)
+    : unit;

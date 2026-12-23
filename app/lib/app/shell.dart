@@ -101,9 +101,21 @@ const _fitnessSections = [
   ),
   _Dest(
     [AppRoutes.fitnessTraining],
-    'Rutina',
-    Icons.calendar_month_outlined,
-    Icons.calendar_month,
+    'Ejercicio',
+    Icons.directions_run_outlined,
+    Icons.directions_run,
+  ),
+  _Dest(
+    [AppRoutes.fitnessSleep],
+    'Sueño',
+    Icons.bedtime_outlined,
+    Icons.bedtime,
+  ),
+  _Dest(
+    [AppRoutes.fitnessFood],
+    'Comida',
+    Icons.restaurant_outlined,
+    Icons.restaurant,
   ),
   _Dest(
     [AppRoutes.fitnessProgress],

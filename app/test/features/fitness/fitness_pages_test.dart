@@ -4,6 +4,7 @@ import 'package:ordo/app/router.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
+import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -203,6 +204,8 @@ void main() {
     await open(tester, fitness);
     await tester.tap(find.byKey(const Key('mood.good')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fitness.sleep')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sleep.7')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sleep.more')));
@@ -210,6 +213,68 @@ void main() {
     expect(find.text('Dormiste 7 h 15 min'), findsOneWidget);
     final saved = fitness.checkins.singleWhere((c) => c.day == today);
     expect((saved.mood, saved.sleepMinutes), (Mood.good, 435));
+  });
+
+  testWidgets('the night of yesterday can still be written', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness, route: AppRoutes.fitnessSleep);
+    await tester.tap(find.text('Ayer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sleep.6')));
+    await tester.pumpAndSettle();
+    final yesterday = addDays(today, -1);
+    expect(
+      fitness.checkins.singleWhere((c) => c.day == yesterday).sleepMinutes,
+      360,
+    );
+    expect(find.text('Te faltaron 1 h para lo recomendado'), findsOneWidget);
+  });
+
+  testWidgets('the glass fills by touching it', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness, route: AppRoutes.fitnessFood);
+    int amount() => fitness.logs['h1']?[today]?.amount ?? 0;
+    expect(amount(), 3);
+    await tester.tap(find.byKey(const Key('food.water.glass')));
+    await tester.pumpAndSettle();
+    expect(amount(), 4);
+    expect(find.text('1 de 2 L'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('water.add.2')));
+    await tester.pumpAndSettle();
+    expect(amount(), 6);
+    await tester.tap(find.byKey(const Key('food.water.less')));
+    await tester.pumpAndSettle();
+    expect(amount(), 5);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('water.add.1')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('¡Meta cumplida!'), findsOneWidget);
+  });
+
+  testWidgets('an idea of food becomes a habit of its page', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness, route: AppRoutes.fitnessFood);
+    final idea = find.widgetWithText(ActionChip, 'Verdura en el almuerzo');
+    await tester.ensureVisible(idea);
+    await tester.pumpAndSettle();
+    await tester.tap(idea);
+    await tester.pumpAndSettle();
+    expect(idea, findsNothing);
+    expect(
+      find.byKey(const Key('habit.Verdura en el almuerzo')),
+      findsOneWidget,
+    );
+    expect(HabitArea.of(fitness.habits.last), HabitArea.food);
+  });
+
+  testWidgets('without water the page of food offers it', (tester) async {
+    final fitness = FakeFitness(empty: true);
+    await open(tester, fitness, route: AppRoutes.fitnessFood);
+    await tester.tap(find.text('Empezar'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('food.water')), findsOneWidget);
+    expect(fitness.habits.single.dailyAmount, 8);
   });
 
   testWidgets('the week that ended is shown once', (tester) async {

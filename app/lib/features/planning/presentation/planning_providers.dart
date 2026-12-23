@@ -357,6 +357,7 @@ const habitIcons = [
   'walk',
   'water',
   'fruit',
+  'restaurant',
   'sleep',
   'meditate',
   'book',

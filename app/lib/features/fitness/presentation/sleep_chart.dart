@@ -10,6 +10,7 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/presentation/checkin_card.dart';
+import 'package:ordo/features/fitness/presentation/day_bars.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 
 /// What the nights and a habit have in common, said as seen and not as cause.
@@ -19,7 +20,10 @@ String patternText(SleepPattern p) =>
 
 /// Two weeks of sleep, with the mood of each day under it.
 class SleepCard extends ConsumerWidget {
-  const SleepCard({super.key});
+  const SleepCard({this.onDay, super.key});
+
+  /// To write down or correct a day by touching it.
+  final ValueChanged<DateTime>? onDay;
 
   static const int _days = 14;
   static const double _height = 110;
@@ -54,7 +58,7 @@ class SleepCard extends ConsumerWidget {
             StateView.empty(
               icon: Icons.bedtime_outlined,
               title: 'Aún no hay noches anotadas',
-              detail: 'Anótalas en Hoy, con un toque.',
+              detail: 'Anótalas en Sueño, con un toque.',
             ),
           ],
         ),
@@ -91,6 +95,9 @@ class SleepCard extends ConsumerWidget {
                     child: _Day(
                       checkin: byDay[addDays(from, i)],
                       label: day.format(addDays(from, i)),
+                      onTap: onDay == null
+                          ? null
+                          : () => onDay!(addDays(from, i)),
                     ),
                   ),
               ],
@@ -104,7 +111,7 @@ class SleepCard extends ConsumerWidget {
                 Icon(
                   Icons.lightbulb_outline,
                   size: 18,
-                  color: OrdoColors.accent,
+                  color: OrdoColors.lavender,
                 ),
                 const SizedBox(width: OrdoSpace.xs),
                 Expanded(
@@ -120,10 +127,15 @@ class SleepCard extends ConsumerWidget {
 }
 
 class _Day extends StatelessWidget {
-  const _Day({required this.checkin, required this.label});
+  const _Day({
+    required this.checkin,
+    required this.label,
+    required this.onTap,
+  });
 
   final Checkin? checkin;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -138,36 +150,42 @@ class _Day extends StatelessWidget {
           if (mood != null) mood.label,
           if (checkin == null) 'Sin anotar',
         ].join(' · '),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: math.max(4, SleepCard._height * math.min(1, share)),
-              constraints: const BoxConstraints(maxWidth: 28),
-              decoration: BoxDecoration(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GrowBar(
+                height: SleepCard._height * math.min(1, share),
+                maxWidth: 28,
                 color: sleep == null
                     ? OrdoColors.glassStrong
-                    : OrdoColors.accent,
-                borderRadius: BorderRadius.circular(4),
+                    : sleep >= enoughSleep
+                    ? OrdoColors.lavender
+                    : OrdoColors.lavender.withValues(alpha: 0.5),
               ),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 18,
-              child: mood == null
-                  ? null
-                  : FittedBox(
-                      child: Icon(
-                        moodIcon(mood),
-                        size: 18,
-                        color: OrdoColors.textMuted,
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 18,
+                child: mood == null
+                    ? null
+                    : FittedBox(
+                        child: Icon(
+                          moodIcon(mood),
+                          size: 18,
+                          color: OrdoColors.textMuted,
+                        ),
                       ),
-                    ),
-            ),
-            FittedBox(
-              child: Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ),
-          ],
+              ),
+              FittedBox(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
