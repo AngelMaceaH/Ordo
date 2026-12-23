@@ -31,6 +31,8 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
+import 'package:ordo/features/updates/domain/update_ports.dart';
+import 'package:ordo/features/updates/presentation/update_providers.dart';
 
 /// Sets up dates in Spanish and the app's font: without it tests measure text
 /// with wide placeholder letters that never fit.
@@ -294,13 +296,16 @@ final class NoAdvice implements AdviceService {
 /// The signed-in app over made-up data, with its real router and theme.
 /// With [empty] it is a new user's; [movements] replaces the usual ones.
 /// Unless [celebrate], the close of the last month was already seen.
-/// With [deviceAuth] it is a phone's, which starts locked.
+/// With [deviceAuth] it is a phone's, which starts locked. With [installer]
+/// it looks for new versions in [releases].
 ProviderContainer sampleContainer({
   bool empty = false,
   List<Transaction>? movements,
   AdviceService advice = const NoAdvice(),
   bool celebrate = false,
   DeviceAuth? deviceAuth,
+  UpdateInstaller? installer,
+  ReleaseSource? releases,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -322,6 +327,8 @@ ProviderContainer sampleContainer({
     syncPhaseProvider.overrideWith((_) => Stream.value(SyncPhase.idle)),
     deviceNotificationsProvider.overrideWithValue(null),
     deviceAuthProvider.overrideWithValue(deviceAuth),
+    updateInstallerProvider.overrideWithValue(installer),
+    if (releases != null) releaseSourceProvider.overrideWithValue(releases),
     adviceServiceProvider.overrideWithValue(advice),
     captureAliasProvider.overrideWith((_) async => null),
     kashHandlesProvider.overrideWith((_) async => const []),

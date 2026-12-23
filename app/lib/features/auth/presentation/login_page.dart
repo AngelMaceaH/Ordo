@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/app_footer.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
@@ -220,6 +221,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
 
     return Scaffold(
+      bottomNavigationBar: const AppFooter(),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

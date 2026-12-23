@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/capture/fake_notifications.dart';
 import '../features/lock/fake_device_auth.dart';
+import '../features/updates/fake_updates.dart';
 import '../support/sample_app.dart';
 
 /// A phone: its screen, what the keyboard takes and how big its text is.
@@ -267,6 +268,24 @@ void main() {
       await tester.pumpAndSettle();
       _reachable(tester, _key('close.start'), _bottom, 'start');
       _reachable(tester, _key('close.detail'), _bottom, 'detail');
+    });
+
+    testWidgets('a new version is offered in sight at ${_name(phone)}', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      _hold(tester, phone);
+      final container = sampleContainer(
+        installer: FakeInstaller(),
+        releases: FakeReleases(newRelease(notes: 'Muchas mejoras. ' * 40)),
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(SampleApp(container: container));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('update.install'), _bottom, 'install');
+      _reachable(tester, _key('update.later'), _bottom, 'later');
     });
 
     testWidgets('the lock screen fits ${_name(phone)}', (tester) async {

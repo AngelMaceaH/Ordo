@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/app_footer.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
@@ -12,6 +13,7 @@ import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
+import 'package:ordo/features/updates/presentation/update_prompt.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 640;
@@ -114,47 +116,70 @@ class AppShell extends StatelessWidget {
       final path = _destinations[index].parent ?? location;
       index = _phoneDestinations.indexWhere((d) => d.paths.contains(path));
     }
+    // Its place, and the bar's, is for the page while writing.
+    final writing = MediaQuery.viewInsetsOf(context).bottom > 0;
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
       child: MonthCloseWatcher(
-        child: wide
-            ? Row(
-                children: [
-                  _SideBar(
-                    index: index,
-                    full: width >= fullSideBar,
-                    inSettings: location == AppRoutes.settings,
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: location == AppRoutes.reports
-                              ? maxReportWidth
-                              : maxContentWidth,
-                        ),
+        child: UpdateWatcher(
+          quiet: location == AppRoutes.home,
+          child: wide
+              ? Row(
+                  children: [
+                    _SideBar(
+                      index: index,
+                      full: width >= fullSideBar,
+                      inSettings: location == AppRoutes.settings,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeBottom: true,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: location == AppRoutes.reports
+                                        ? maxReportWidth
+                                        : maxContentWidth,
+                                  ),
+                                  child: child,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (!writing) const AppFooter(),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
                         child: child,
                       ),
                     ),
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Expanded(
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeBottom: true,
-                      child: child,
-                    ),
-                  ),
-                  // Its place is for the page while writing.
-                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                    _BottomBar(index: index),
-                ],
-              ),
+                    if (!writing) ...[
+                      // The bar below keeps clear of the system's buttons.
+                      MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: const AppFooter(),
+                      ),
+                      _BottomBar(index: index),
+                    ],
+                  ],
+                ),
+        ),
       ),
     );
   }
