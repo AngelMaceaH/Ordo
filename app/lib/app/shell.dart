@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/app_footer.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
@@ -115,6 +116,8 @@ class AppShell extends StatelessWidget {
       final path = _destinations[index].parent ?? location;
       index = _phoneDestinations.indexWhere((d) => d.paths.contains(path));
     }
+    // Its place, and the bar's, is for the page while writing.
+    final writing = MediaQuery.viewInsetsOf(context).bottom > 0;
     // The bars live outside the pages' Scaffolds; ink needs a Material.
     return Material(
       type: MaterialType.transparency,
@@ -130,16 +133,28 @@ class AppShell extends StatelessWidget {
                       inSettings: location == AppRoutes.settings,
                     ),
                     Expanded(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: location == AppRoutes.reports
-                                ? maxReportWidth
-                                : maxContentWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeBottom: true,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: location == AppRoutes.reports
+                                        ? maxReportWidth
+                                        : maxContentWidth,
+                                  ),
+                                  child: child,
+                                ),
+                              ),
+                            ),
                           ),
-                          child: child,
-                        ),
+                          if (!writing) const AppFooter(),
+                        ],
                       ),
                     ),
                   ],
@@ -153,9 +168,15 @@ class AppShell extends StatelessWidget {
                         child: child,
                       ),
                     ),
-                    // Its place is for the page while writing.
-                    if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                    if (!writing) ...[
+                      // The bar below keeps clear of the system's buttons.
+                      MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: const AppFooter(),
+                      ),
                       _BottomBar(index: index),
+                    ],
                   ],
                 ),
         ),
