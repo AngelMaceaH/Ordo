@@ -16,6 +16,7 @@ import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/presentation/bedtime_card.dart';
 import 'package:ordo/features/fitness/presentation/checkin_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/habit_card.dart';
@@ -118,6 +119,8 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           log,
+                          const SizedBox(height: OrdoSpace.sm),
+                          const BedtimeCard(),
                           const SizedBox(height: OrdoSpace.lg),
                           habits,
                         ],
@@ -131,6 +134,8 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     log,
+                    const SizedBox(height: OrdoSpace.sm),
+                    const BedtimeCard(),
                     const SizedBox(height: OrdoSpace.sm),
                     past,
                     const SizedBox(height: OrdoSpace.lg),

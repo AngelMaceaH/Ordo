@@ -23,12 +23,14 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/fitness/domain/bedtime.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
 import 'package:ordo/features/fitness/domain/training_plan.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/bedtime_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
@@ -540,6 +542,7 @@ ProviderContainer sampleContainer({
   FakeFitness? fitness,
   FakeRewards? rewards,
   HabitReminder? reminder,
+  BedtimeReminder? bedtime,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -577,6 +580,7 @@ ProviderContainer sampleContainer({
       rewards ?? FakeRewards(empty: empty),
     ),
     habitReminderProvider.overrideWithValue(reminder),
+    bedtimeReminderProvider.overrideWithValue(bedtime),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     if (!week) pendingWeekProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
