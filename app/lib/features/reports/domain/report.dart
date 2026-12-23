@@ -67,6 +67,7 @@ final class ReportSlice {
     this.label,
     this.total,
     this.count, {
+    this.id = '',
     this.toDate,
     this.previous,
   });
@@ -74,6 +75,9 @@ final class ReportSlice {
   final String label;
   final Money total;
   final int count;
+
+  /// Of the category it is; empty for the rest.
+  final String id;
 
   /// What of [total] has already happened, to compare with [previous].
   final Money? toDate;
@@ -540,6 +544,7 @@ Report buildReport({
           labels[k]!,
           money(totals[k]!),
           counts[k]!,
+          id: k,
           toDate: money(past[k] ?? 0),
           previous: comparison == null ? null : money(prior[k] ?? 0),
         ),

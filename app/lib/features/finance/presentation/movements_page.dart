@@ -22,6 +22,8 @@ import 'package:ordo/features/finance/domain/movement_filter.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
+import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// Views of the section on phones; bigger screens have Reportes in the side
 /// bar.
@@ -161,9 +163,20 @@ final filteredMovementsProvider = Provider<AsyncValue<List<Transaction>>>((
   final filter = ref.watch(movementFilterProvider);
   final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
   final names = {for (final a in accounts) a.id: a.name};
+  final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+  final wholes = {
+    for (final e in categories.wholes.entries) e.key: e.value.id,
+  };
   return ref
       .watch(_rangeMovementsProvider)
-      .whenData((txs) => applyMovementFilter(txs, filter, accountNames: names));
+      .whenData(
+        (txs) => applyMovementFilter(
+          txs,
+          filter,
+          accountNames: names,
+          wholes: wholes,
+        ),
+      );
 });
 
 /// Every movement, with search, filters, sorting and totals.
@@ -246,6 +259,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
     final notifier = ref.read(movementFilterProvider.notifier);
     final menusInUse =
         filter.accountId != null ||
+        filter.categoryId != null ||
         filter.sort != const MovementFilter().sort ||
         range.preset != RangePreset.thisMonth;
     final isDefault = filter.isDefault && range.preset == RangePreset.thisMonth;
@@ -298,7 +312,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
           );
 
     if (MediaQuery.sizeOf(context).width < fullSideBar) {
-      // Phones and tablets: dates, account and order wait behind one button.
+      // Phones and tablets: dates, account, category and order wait behind one button.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -312,7 +326,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
                 backgroundColor: OrdoColors.accent,
                 child: IconButton(
                   key: const Key('movements.filters'),
-                  tooltip: 'Fechas, cuenta y orden',
+                  tooltip: 'Más filtros',
                   style: IconButton.styleFrom(
                     backgroundColor: OrdoColors.glass,
                     fixedSize: const Size.square(48),
@@ -342,6 +356,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
       children: [
         const _RangeMenu(),
         const _AccountMenu(),
+        const _CategoryMenu(),
         const _SortMenu(),
         ?clear,
       ],
@@ -391,6 +406,7 @@ class _FilterSheet extends StatelessWidget {
         for (final (label, menu) in const [
           ('Fechas', _RangeMenu()),
           ('Cuenta', _AccountMenu()),
+          ('Categoría', _CategoryMenu()),
           ('Orden', _SortMenu()),
         ]) ...[
           Text(label, style: small),
@@ -478,6 +494,35 @@ class _AccountMenu extends ConsumerWidget {
       onSelected: (id) => ref
           .read(movementFilterProvider.notifier)
           .update((f) => f.copyWith(accountId: () => id)),
+    );
+  }
+}
+
+class _CategoryMenu extends ConsumerWidget {
+  const _CategoryMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
+    final id = ref.watch(movementFilterProvider).categoryId;
+    return _MenuPill<String?>(
+      key: const Key('movements.category'),
+      icon: Icons.sell_outlined,
+      label: id == MovementFilter.noCategory
+          ? 'Sin categoría'
+          : categories.where((c) => c.id == id).firstOrNull?.name ??
+                'Todas las categorías',
+      selected: id,
+      options: [
+        (null, 'Todas las categorías'),
+        for (final c in categories.nested)
+          (c.id, c.parentId == null ? c.name : '    ${c.name}'),
+        (MovementFilter.noCategory, 'Sin categoría'),
+      ],
+      onSelected: (id) => ref
+          .read(movementFilterProvider.notifier)
+          .update((f) => f.copyWith(categoryId: () => id)),
     );
   }
 }
@@ -589,7 +634,7 @@ class _MovementsTableState extends ConsumerState<_MovementsTable> {
       return const StateView.empty(
         icon: Icons.search_off,
         title: 'No hay movimientos con estos filtros',
-        detail: 'Prueba con otras fechas u otra cuenta.',
+        detail: 'Prueba con otras fechas, cuenta o categoría.',
       );
     }
     final visible = txs.take(_shown).toList();
@@ -874,15 +919,16 @@ class _MenuPill<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<T>(
+  Widget build(BuildContext context) => PopupMenuButton<int>(
     tooltip: '',
-    initialValue: selected,
-    onSelected: onSelected,
+    // By position: the menu takes a null value for closing it.
+    initialValue: options.indexWhere((o) => o.$1 == selected),
+    onSelected: (i) => onSelected(options[i].$1),
     color: OrdoColors.sheet,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     itemBuilder: (_) => [
-      for (final (value, text) in options)
-        PopupMenuItem(value: value, child: Text(text)),
+      for (final (i, (_, text)) in options.indexed)
+        PopupMenuItem(value: i, child: Text(text)),
     ],
     child: Container(
       height: 46,

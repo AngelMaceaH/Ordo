@@ -108,6 +108,27 @@ void main() {
     );
   });
 
+  testWidgets('a category opens its movements, and can be cleared', (
+    tester,
+  ) async {
+    final container = await open(tester, const Size(1280, 4000));
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byKey(const Key('report.where')),
+            matching: find.byType(InkWell),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(movementFilterProvider).categoryId, isNotNull);
+    await tester.tap(find.byKey(const Key('movements.category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todas las categorías').last);
+    await tester.pumpAndSettle();
+    expect(container.read(movementFilterProvider).categoryId, isNull);
+  });
+
   testWidgets('phones reach it from Movimientos', (tester) async {
     final container = await open(tester, const Size(375, 812));
     container.read(routerProvider).go(AppRoutes.movements);

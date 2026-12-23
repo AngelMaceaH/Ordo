@@ -19,6 +19,7 @@ final class MovementFilter {
     this.query = '',
     this.direction,
     this.accountId,
+    this.categoryId,
     this.sort = MovementSort.newest,
   });
 
@@ -31,23 +32,32 @@ final class MovementFilter {
   /// Only this account; null for all.
   final String? accountId;
 
+  /// Only this category and its parts, or [noCategory]; null for all.
+  final String? categoryId;
+
+  /// Stands for the expenses without a category.
+  static const String noCategory = '';
+
   final MovementSort sort;
 
   bool get isDefault =>
       query.trim().isEmpty &&
       direction == null &&
       accountId == null &&
+      categoryId == null &&
       sort == MovementSort.newest;
 
   MovementFilter copyWith({
     String? query,
     TransactionDirection? Function()? direction,
     String? Function()? accountId,
+    String? Function()? categoryId,
     MovementSort? sort,
   }) => MovementFilter(
     query: query ?? this.query,
     direction: direction == null ? this.direction : direction(),
     accountId: accountId == null ? this.accountId : accountId(),
+    categoryId: categoryId == null ? this.categoryId : categoryId(),
     sort: sort ?? this.sort,
   );
 }
@@ -66,11 +76,13 @@ String foldForSearch(String s) {
 }
 
 /// The [transactions] that match [filter], in its order. [accountNames] maps
-/// account ids to names so the search can find movements by account.
+/// account ids to names so the search can find movements by account, and
+/// [wholes] each category id to the main one it is a part of.
 List<Transaction> applyMovementFilter(
   Iterable<Transaction> transactions,
   MovementFilter filter, {
   Map<String, String> accountNames = const {},
+  Map<String, String> wholes = const {},
 }) {
   final words = foldForSearch(
     filter.query,
@@ -83,6 +95,19 @@ List<Transaction> applyMovementFilter(
     if (filter.accountId != null &&
         t.accountId != filter.accountId &&
         t.toAccountId != filter.accountId) {
+      return false;
+    }
+    final category = filter.categoryId;
+    if (category == MovementFilter.noCategory) {
+      if (t.direction != TransactionDirection.expense ||
+          t.loan != null ||
+          // One of a deleted category has none either.
+          wholes.containsKey(t.categoryId)) {
+        return false;
+      }
+    } else if (category != null &&
+        t.categoryId != category &&
+        wholes[t.categoryId] != category) {
       return false;
     }
     if (words.isEmpty) return true;

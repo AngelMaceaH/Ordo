@@ -6,6 +6,7 @@ import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/frequent_expenses.dart';
 import 'package:ordo/features/finance/domain/money_month.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
@@ -56,6 +57,14 @@ final merchantCategoryProvider = Provider<Map<String, String>>((ref) {
   }
   return result;
 });
+
+/// What the user buys most often, to write it down again in one tap.
+final frequentExpensesProvider = Provider<List<FrequentExpense>>(
+  (ref) => frequentExpenses(
+    ref.watch(recentMovementsProvider).value ?? const [],
+    DateTime.now(),
+  ),
+);
 
 /// Loans, card statements and recurring payments due in the next month.
 final dueSoonProvider = Provider<List<DueItem>>((ref) {

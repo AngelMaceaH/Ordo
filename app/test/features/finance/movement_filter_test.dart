@@ -14,6 +14,7 @@ Transaction _tx(
   String? merchant,
   String? note,
   String? account,
+  String? category,
 }) => Transaction(
   id: id,
   userId: 'u',
@@ -25,6 +26,7 @@ Transaction _tx(
   merchant: merchant,
   note: note,
   accountId: account,
+  categoryId: category,
 );
 
 void main() {
@@ -46,6 +48,30 @@ void main() {
   List<String> ids(MovementFilter f) => [
     for (final t in applyMovementFilter(txs, f, accountNames: names)) t.id,
   ];
+
+  test('a category brings its parts, and none is one too', () {
+    final spent = [
+      _tx('whole', 100, 5, category: 'food'),
+      _tx('part', 100, 4, category: 'home'),
+      _tx('car', 100, 3, category: 'car'),
+      _tx('none', 100, 2),
+      _tx('gone', 100, 1, category: 'deleted'),
+      _tx('salary', 100, 1, d: _inc),
+    ];
+    const wholes = {'food': 'food', 'home': 'food', 'car': 'car'};
+    List<String> of(String id) => [
+      for (final t in applyMovementFilter(
+        spent,
+        MovementFilter(categoryId: id),
+        wholes: wholes,
+      ))
+        t.id,
+    ];
+    expect(of('food'), ['whole', 'part']);
+    expect(of('home'), ['part']);
+    expect(of(MovementFilter.noCategory), ['none', 'gone']);
+    expect(const MovementFilter(categoryId: 'car').isDefault, isFalse);
+  });
 
   test('newest first by default', () {
     expect(ids(const MovementFilter()), ['c', 'd', 'a', 'b']);

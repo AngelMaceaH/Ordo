@@ -10,9 +10,11 @@ import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/frequent_expenses.dart';
 import 'package:ordo/features/finance/domain/personal_loans.dart';
 import 'package:ordo/features/finance/presentation/accounts_page.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
@@ -183,6 +185,63 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     _person.dispose();
     _months.dispose();
     super.dispose();
+  }
+
+  /// Fills everything with [f]; the amount stays selected so that typing
+  /// another one replaces it.
+  void _repeat(FrequentExpense f, List<Account> accounts) => setState(() {
+    final last = f.last;
+    final account = accounts.where((a) => a.id == last.accountId).firstOrNull;
+    if (account != null) {
+      _accountId = account.id;
+      _bank = account.institution ?? cashGroupTitle;
+    }
+    _merchant.text = last.merchant ?? '';
+    _categoryId = last.categoryId;
+    _categoryTouched = last.categoryId != null;
+    final text = (f.usual ?? last.amount).toDecimalString();
+    _amount.value = TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+  });
+
+  /// One row that scrolls, so that the fields stay in sight with the
+  /// keyboard open.
+  List<Widget> _frequent(List<Account> accounts) {
+    if (widget.edit != null ||
+        _isLoan ||
+        widget.amount != null ||
+        _direction != TransactionDirection.expense) {
+      return const [];
+    }
+    final frequent = ref.watch(frequentExpensesProvider);
+    if (frequent.isEmpty) return const [];
+    return [
+      SingleChildScrollView(
+        key: const Key('tx.frequent'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final f in frequent)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  avatar: Icon(
+                    Icons.replay,
+                    size: 16,
+                    color: OrdoColors.accent,
+                  ),
+                  label: Text(transactionTitle(f.last)),
+                  tooltip: 'Repetir ${transactionTitle(f.last)}',
+                  onPressed: () => _repeat(f, accounts),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+    ];
   }
 
   Account? _selected(List<Account> accounts, Currency currency) {
@@ -592,6 +651,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
             }),
           ),
           const SizedBox(height: 16),
+          ..._frequent(all),
           TextFormField(
             key: const Key('tx.amount'),
             controller: _amount,
