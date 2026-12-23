@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -23,8 +24,6 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
-
-String _money(Money m) => m.format(locale: 'es_419');
 
 /// Progress of a goal: the chosen account's balance, or the sum of the
 /// savings accounts in its currency.
@@ -121,6 +120,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
 
     return ShellPage(
       title: 'Plan',
+      amounts: true,
       tabs: planTabs,
       current: AppRoutes.goals,
       action: PageAction(
@@ -261,7 +261,8 @@ class _GoalCard extends ConsumerWidget {
                 Text(goal.name, style: sora(16, FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
-                  '${_money(progress)} de ${_money(goal.target)} · '
+                  '${moneyText(context, progress)} de '
+                  '${moneyText(context, goal.target)} · '
                   '${(share * 100).floor()}%',
                   style: theme.textTheme.bodySmall,
                 ),
@@ -278,7 +279,7 @@ class _GoalCard extends ConsumerWidget {
                   )
                 else if (perMonth != null)
                   Text(
-                    'Ahorra ${_money(perMonth)}/mes hasta '
+                    'Ahorra ${moneyText(context, perMonth)}/mes hasta '
                     '${DateFormat("MMM y", 'es').format(goal.targetDate!)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: OrdoColors.warning,
@@ -287,7 +288,7 @@ class _GoalCard extends ConsumerWidget {
                   )
                 else
                   Text(
-                    'Te faltan ${_money(goal.target - progress)}',
+                    'Te faltan ${moneyText(context, goal.target - progress)}',
                     style: theme.textTheme.bodySmall,
                   ),
               ],

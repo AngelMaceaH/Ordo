@@ -622,8 +622,8 @@ class _BarItem extends StatelessWidget {
   }
 }
 
-/// [SyncStatusChip] only while there is something to say: syncing or
-/// without a connection.
+/// [SyncStatusChip] only while there is something to say: syncing, without a
+/// connection or with a part the server does not take yet.
 class SyncNotice extends ConsumerWidget {
   const SyncNotice({this.compact = false, super.key});
 
@@ -664,11 +664,20 @@ class SyncStatusChip extends ConsumerWidget {
         'Sin conexión',
         OrdoColors.warning,
       ),
+      SyncPhase.partial => (
+        Icons.cloud_upload_outlined,
+        'Falta una parte',
+        OrdoColors.warning,
+      ),
     };
     return Tooltip(
-      message: phase == SyncPhase.failed
-          ? 'Tus datos están guardados en este dispositivo.'
-          : 'Toca para sincronizar',
+      message: switch (phase) {
+        SyncPhase.failed => 'Tus datos están guardados en este dispositivo.',
+        SyncPhase.partial =>
+          'Lo más nuevo se queda en este dispositivo hasta que el servidor '
+              'se actualice.',
+        _ => 'Toca para sincronizar',
+      },
       child: InkWell(
         borderRadius: BorderRadius.circular(OrdoRadius.full),
         onTap: () => ref.read(syncControllerProvider).syncNow(),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/motion.dart';
@@ -48,6 +49,7 @@ class ShellPage extends StatelessWidget {
     this.action,
     this.tabs,
     this.current,
+    this.amounts = false,
     super.key,
   });
 
@@ -58,6 +60,9 @@ class ShellPage extends StatelessWidget {
   /// Views of the section, as (route, label), and which one this is.
   final List<(String, String)>? tabs;
   final String? current;
+
+  /// Whether it shows money, and so the eye that hides it.
+  final bool amounts;
   final List<Widget> children;
 
   @override
@@ -85,6 +90,7 @@ class ShellPage extends StatelessWidget {
                   children: [_Title(title), ?subtitle],
                 ),
               ),
+              if (amounts) const HideAmountsButton(),
               if (action != null) ...[
                 const SizedBox(width: 16),
                 FilledButton.icon(
@@ -101,11 +107,14 @@ class ShellPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: _Title(title, shrinks: action != null)),
+                  Expanded(
+                    child: _Title(title, shrinks: action != null || amounts),
+                  ),
                   if (action != null) ...[
                     const SizedBox(width: 12),
-                    _PhoneAction(action, title: title),
+                    _PhoneAction(action, title: title, amounts: amounts),
                   ],
+                  if (amounts) const HideAmountsButton(),
                   const ChatButton(),
                 ],
               ),
@@ -165,10 +174,17 @@ class _Title extends StatelessWidget {
 /// The action beside the title on a phone; only its icon when the name would
 /// not leave room for the title.
 class _PhoneAction extends StatelessWidget {
-  const _PhoneAction(this.action, {required this.title});
+  const _PhoneAction(
+    this.action, {
+    required this.title,
+    required this.amounts,
+  });
 
   final PageAction action;
   final String title;
+
+  /// Whether the eye is there too.
+  final bool amounts;
 
   /// What the button adds to its name (icon and paddings), the button of the
   /// chat, the gap and the margins of the page.
@@ -194,7 +210,8 @@ class _PhoneAction extends StatelessWidget {
         width(title, theme.headlineMedium) * 0.85 +
             width(action.label, theme.labelLarge) +
             _button +
-            _around <=
+            _around +
+            (amounts ? 48 : 0) <=
         MediaQuery.sizeOf(context).width;
     return fits
         ? FilledButton.icon(

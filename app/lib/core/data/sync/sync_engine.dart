@@ -5,7 +5,14 @@ import 'package:drift/drift.dart';
 import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
 
-enum SyncPhase { idle, syncing, failed }
+enum SyncPhase {
+  idle,
+  syncing,
+  failed,
+
+  /// All that the server knows how to keep is there; the rest waits here.
+  partial,
+}
 
 /// Two-way sync between the local DB and Supabase.
 ///
@@ -112,7 +119,7 @@ final class SyncEngine {
             complete = false;
           }
         }
-        _emit(complete ? SyncPhase.idle : SyncPhase.failed);
+        _emit(complete ? SyncPhase.idle : SyncPhase.partial);
       } on Object {
         // Offline or server unavailable: keep local data, retry later.
         _emit(SyncPhase.failed);

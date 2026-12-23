@@ -422,7 +422,7 @@ void main() {
       await store.put('rewards', {'id': 'r1', 'user_id': _user});
       await engine.sync();
 
-      expect(engine.phase, SyncPhase.failed);
+      expect(engine.phase, SyncPhase.partial);
       expect(remote.docUpserts.map((u) => u.$1), ['rewards']);
       expect((await local('s1')).status, 'pending_review');
       expect((await LocalUserStatsRepository(db).watch().first).totalXp, 120);

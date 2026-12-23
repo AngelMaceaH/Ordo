@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/appearance.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/router.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/features/alerts/domain/system_alerts.dart';
@@ -84,7 +85,9 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
       routerConfig: ref.watch(routerProvider),
       builder: (_, child) => ColoredBox(
         color: OrdoColors.night,
-        child: LockGate(child: child ?? const SizedBox.shrink()),
+        child: AmountPrivacy(
+          child: LockGate(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     );
   }

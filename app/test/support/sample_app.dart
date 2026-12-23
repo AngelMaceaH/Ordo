@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:ordo/app/appearance.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/router.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
@@ -623,7 +624,7 @@ class SampleApp extends StatelessWidget {
       routerConfig: container.read(routerProvider),
       builder: (_, child) => ColoredBox(
         color: OrdoColors.night,
-        child: LockGate(child: child!),
+        child: AmountPrivacy(child: LockGate(child: child!)),
       ),
     ),
   );

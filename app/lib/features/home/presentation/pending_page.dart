@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
@@ -10,7 +12,10 @@ import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
+import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/auth/presentation/session_providers.dart';
+import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
@@ -18,6 +23,7 @@ import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
+import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// What needs the user: movements captured from the banks to confirm or
@@ -31,6 +37,7 @@ class PendingPage extends ConsumerWidget {
     final due = ref.watch(dueSoonProvider);
     return ShellPage(
       title: 'Pendientes',
+      amounts: true,
       children: [
         ResponsiveColumns(
           minWidth: 420,
@@ -92,14 +99,64 @@ class PendingPage extends ConsumerWidget {
                       icon: Icons.event_available_outlined,
                       title: 'Sin pagos en el próximo mes',
                     )
-                  else
+                  else ...[
+                    _BeforePayday(due: due),
                     RowGroup(children: [for (final d in due) DueRow(item: d)]),
+                  ],
                 ],
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// What has to be paid before the next income, next to what there is.
+class _BeforePayday extends ConsumerWidget {
+  const _BeforePayday({required this.due});
+
+  final List<DueItem> due;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency =
+        ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
+    final before = dueBeforeIncome(due, currency);
+    if (before == null || before.total.isZero) return const SizedBox.shrink();
+    final liquid = Money(
+      portfolio(
+        ref.watch(accountsProvider).value ?? const <Account>[],
+        ref.watch(accountBalancesProvider),
+        currency,
+      ).liquid,
+      currency,
+    );
+    final short = liquid.compareTo(before.total) < 0;
+    final theme = Theme.of(context).textTheme;
+    final day = DateFormat("d 'de' MMMM", 'es').format(before.until);
+    return Padding(
+      key: const Key('pending.beforePayday'),
+      padding: const EdgeInsets.only(top: 4, bottom: OrdoSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Por pagar antes del $day', style: theme.bodySmall),
+          Text(
+            moneyText(context, before.total),
+            style: sora(
+              24,
+              FontWeight.w700,
+            ).copyWith(color: short ? OrdoColors.expense : null),
+          ),
+          Text(
+            'Tienes ${moneyText(context, liquid)}'
+            '${short ? ', no alcanza todavía' : ''}.',
+            style: theme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

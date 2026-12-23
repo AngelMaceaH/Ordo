@@ -319,6 +319,26 @@ final class DueItem {
   int daysLeft(DateTime today) => due.difference(_day(today)).inDays;
 }
 
+/// What [due] adds up to before its next income, in [currency], and when that
+/// is. Null without an income to wait for.
+({Money total, DateTime until})? dueBeforeIncome(
+  Iterable<DueItem> due,
+  Currency currency,
+) {
+  final same = due.where((d) => d.amount.currency == currency);
+  final until = same
+      .where((d) => d.income)
+      .map((d) => d.due)
+      .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+  if (until == null) return null;
+  return (
+    total: same
+        .where((d) => !d.income && d.due.isBefore(until))
+        .fold(Money.zero(currency), (sum, d) => sum + d.amount),
+    until: until,
+  );
+}
+
 /// Payments due within [days] days of [today], soonest first.
 /// [loans]: (account, due, installment) of each loan. Cards appear when
 /// something is owed on them ([balances] negative); recurring payments

@@ -36,6 +36,7 @@ class ReportsPage extends ConsumerWidget {
     final phone = MediaQuery.sizeOf(context).width < wideLayout;
     return ShellPage(
       title: phone ? 'Movimientos' : 'Reportes',
+      amounts: true,
       tabs: phone ? movementTabs : null,
       current: AppRoutes.reports,
       children: [

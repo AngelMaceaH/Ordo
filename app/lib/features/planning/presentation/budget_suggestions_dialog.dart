@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
@@ -9,7 +10,8 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
-String _money(int minor) => Money(minor, Currency.hnl).format(locale: 'es_419');
+String _money(BuildContext context, int minor) =>
+    moneyText(context, Money(minor, Currency.hnl));
 
 /// Proposes a budget for every category from the monthly income; nothing is
 /// saved until the user accepts.
@@ -137,10 +139,10 @@ class _BudgetSuggestionsDialogState
       income == 0
           ? 'Escribe tu ingreso para calcular los topes.'
           : left >= 0
-          ? 'Topes: ${_money(total)}. Te quedan ${_money(left)} al mes '
-                'para ahorrar.'
-          : 'Topes: ${_money(total)}. Pasan tu ingreso por '
-                '${_money(-left)}.',
+          ? 'Topes: ${_money(context, total)}. Te quedan '
+                '${_money(context, left)} al mes para ahorrar.'
+          : 'Topes: ${_money(context, total)}. Pasan tu ingreso por '
+                '${_money(context, -left)}.',
       key: const Key('budget.suggestedTotal'),
       style: small?.copyWith(
         color: income > 0 && left < 0 ? OrdoColors.expense : null,
@@ -190,7 +192,7 @@ class _BudgetSuggestionsDialogState
                                 Text(c.name, style: sora(14, FontWeight.w600)),
                                 Text(
                                   switch (typical[c.id]) {
-                                    final v? => 'Gastas ${_money(v)}',
+                                    final v? => 'Gastas ${_money(context, v)}',
                                     null => 'Sin gastos',
                                   },
                                   style: small,

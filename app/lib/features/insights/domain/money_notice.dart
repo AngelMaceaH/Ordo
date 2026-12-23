@@ -126,27 +126,15 @@ ShortBeforePayday? _shortBeforePayday(
   Iterable<DueItem> due,
   Money? liquid,
 ) {
-  if (liquid == null) return null;
-  final payday = due
-      .where((d) => d.income && d.amount.currency == currency)
-      .map((d) => d.due)
-      .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
-  if (payday == null) return null;
-  final total = due
-      .where(
-        (d) =>
-            !d.income &&
-            d.amount.currency == currency &&
-            d.due.isBefore(payday),
-      )
-      .fold(0, (sum, d) => sum + d.amount.minorUnits);
-  final missing = total - liquid.minorUnits;
-  if (total == 0 || missing <= 0) return null;
+  final before = dueBeforeIncome(due, currency);
+  if (liquid == null || before == null) return null;
+  final missing = before.total - liquid;
+  if (before.total.isZero || missing.minorUnits <= 0) return null;
   return ShortBeforePayday(
-    'short:${dayKey(payday)}',
-    due: Money(total, currency),
-    missing: Money(missing, currency),
-    until: payday,
+    'short:${dayKey(before.until)}',
+    due: before.total,
+    missing: missing,
+    until: before.until,
   );
 }
 

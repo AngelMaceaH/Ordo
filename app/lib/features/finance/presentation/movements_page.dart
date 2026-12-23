@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -31,8 +32,6 @@ const List<(String, String)> movementTabs = [
   (AppRoutes.movements, 'Lista'),
   (AppRoutes.reports, 'Reportes'),
 ];
-
-const String _moneyLocale = 'es_419';
 
 /// Ready-made date ranges of the movements page.
 enum RangePreset {
@@ -189,6 +188,7 @@ class MovementsPage extends ConsumerWidget {
     final range = ref.watch(movementRangeProvider);
     return ShellPage(
       title: 'Movimientos',
+      amounts: true,
       tabs: MediaQuery.sizeOf(context).width < wideLayout ? movementTabs : null,
       current: AppRoutes.movements,
       action: PageAction(
@@ -579,28 +579,28 @@ class _Totals extends ConsumerWidget {
       if (shows(TransactionDirection.income))
         StatTile(
           label: 'Ingresos',
-          value: totals.income.format(locale: _moneyLocale),
+          value: moneyText(context, totals.income),
           valueColor: OrdoColors.income,
           caption: '$incomes ${incomes == 1 ? 'ingreso' : 'ingresos'}',
         ),
       if (shows(TransactionDirection.expense))
         StatTile(
           label: 'Gastos',
-          value: totals.expense.format(locale: _moneyLocale),
+          value: moneyText(context, totals.expense),
           caption: '$expenses ${expenses == 1 ? 'gasto' : 'gastos'}',
         ),
       if (direction == TransactionDirection.transfer)
         StatTile(
           label: 'Transferido',
-          value: moved.format(locale: _moneyLocale),
+          value: moneyText(context, moved),
           caption: 'entre tus cuentas',
         ),
       if (direction == null)
         StatTile(
           label: 'Balance',
           value: net.minorUnits < 0
-              ? '-${(-net).format(locale: _moneyLocale)}'
-              : net.format(locale: _moneyLocale),
+              ? '-${moneyText(context, -net)}'
+              : moneyText(context, net),
           valueColor: net.minorUnits < 0 ? OrdoColors.expense : null,
           caption: 'ingresos menos gastos',
         ),

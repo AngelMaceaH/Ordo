@@ -191,15 +191,7 @@ class _Header extends ConsumerWidget {
         .split(RegExp(r'\s+'))
         .first;
     final hello = greeting(now);
-    final hidden = ref.watch(hideAmountsProvider);
-    final eye = IconButton(
-      key: const Key('home.hideAmounts'),
-      tooltip: hidden ? 'Mostrar montos' : 'Ocultar montos',
-      icon: Icon(
-        hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-      ),
-      onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
-    );
+    const eye = HideAmountsButton(key: Key('home.hideAmounts'));
     if (wide) {
       return Row(
         children: [
