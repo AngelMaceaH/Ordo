@@ -173,12 +173,15 @@ class _PersonCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              Text(
-                loan.pending.format(locale: _moneyLocale),
-                style: sora(20, FontWeight.w700).copyWith(
-                  color: loan.isSettled
-                      ? OrdoColors.textMuted
-                      : OrdoColors.mint,
+              const SizedBox(width: 10),
+              RowEnd(
+                child: Text(
+                  loan.pending.format(locale: _moneyLocale),
+                  style: sora(20, FontWeight.w700).copyWith(
+                    color: loan.isSettled
+                        ? OrdoColors.textMuted
+                        : OrdoColors.mint,
+                  ),
                 ),
               ),
             ],
@@ -237,7 +240,7 @@ class _HistoryRow extends ConsumerWidget {
               child: Text(
                 '${DateFormat('d MMM y', 'es').format(tx.occurredAt)} · '
                 '${lent ? (tx.merchant ?? 'Préstamo') : 'Pago'}',
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: small,
               ),

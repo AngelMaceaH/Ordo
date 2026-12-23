@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ordo/app/module.dart';
 
 /// Colors of one appearance (dark or light).
 final class OrdoPalette {
@@ -22,6 +23,7 @@ final class OrdoPalette {
     required this.lavender,
     required this.peach,
     required this.sky,
+    required this.segment,
   });
 
   final Brightness brightness;
@@ -60,6 +62,9 @@ final class OrdoPalette {
   final Color peach;
   final Color sky;
 
+  /// Selected option of a segmented control.
+  final Color segment;
+
   bool get isLight => brightness == Brightness.light;
 
   /// Night: near-black indigo.
@@ -83,6 +88,7 @@ final class OrdoPalette {
     lavender: Color(0xFFC4B5FD),
     peach: Color(0xFFFDBA74),
     sky: Color(0xFF7DD3FC),
+    segment: Color(0xFF3B3A63),
   );
 
   /// Day: white cards on an almost white background.
@@ -106,13 +112,124 @@ final class OrdoPalette {
     lavender: Color(0xFF7C3AED),
     peach: Color(0xFFD2691E),
     sky: Color(0xFF0284C7),
+    segment: Color(0xFFFFFFFF),
   );
+
+  /// Bienestar: green.
+  static const _fitnessDark = OrdoPalette(
+    brightness: Brightness.dark,
+    indigo: Color(0xFF3F7D2A),
+    indigoLight: Color(0xFFA3E07A),
+    mint: Color(0xFF5EEAD4),
+    ink: Color(0xFF12112A),
+    night: Color(0xFF0B120D),
+    sheet: Color(0xFF18241B),
+    text: Color(0xFFF1F8F2),
+    textMuted: Color(0xFFAEC2B3),
+    textFaint: Color(0xFF8FA595),
+    glass: Color(0xFF1E2C22),
+    card: Color(0xFF131D16),
+    glassStrong: Color(0xFF283A2D),
+    glassBorder: Color(0xFF25352A),
+    expense: Color(0xFFFDA4AF),
+    warning: Color(0xFFFCD34D),
+    lavender: Color(0xFFC4B5FD),
+    peach: Color(0xFFFDBA74),
+    sky: Color(0xFF7DD3FC),
+    segment: Color(0xFF345040),
+  );
+
+  /// Bienestar by day.
+  static const _fitnessLight = OrdoPalette(
+    brightness: Brightness.light,
+    indigo: Color(0xFF2F7416),
+    indigoLight: Color(0xFF2F7416),
+    mint: Color(0xFF0B7568),
+    ink: Color(0xFFFFFFFF),
+    night: Color(0xFFF6FAF5),
+    sheet: Color(0xFFFFFFFF),
+    text: Color(0xFF14231A),
+    textMuted: Color(0xFF52655A),
+    textFaint: Color(0xFF586A5E),
+    glass: Color(0xFFE8F1E6),
+    card: Color(0xFFFFFFFF),
+    glassStrong: Color(0xFFDCE9D9),
+    glassBorder: Color(0xFFDFE9DC),
+    expense: Color(0xFFC62840),
+    warning: Color(0xFF8F5B0C),
+    lavender: Color(0xFF7C3AED),
+    peach: Color(0xFFD2691E),
+    sky: Color(0xFF0284C7),
+    segment: Color(0xFFFFFFFF),
+  );
+
+  /// XP: gold.
+  static const _xpDark = OrdoPalette(
+    brightness: Brightness.dark,
+    indigo: Color(0xFF8A5F00),
+    indigoLight: Color(0xFFFFC94D),
+    mint: Color(0xFF5EEAD4),
+    ink: Color(0xFF12112A),
+    night: Color(0xFF141008),
+    sheet: Color(0xFF282013),
+    text: Color(0xFFFBF6EA),
+    textMuted: Color(0xFFC9BDA3),
+    textFaint: Color(0xFFAB9F86),
+    glass: Color(0xFF302717),
+    card: Color(0xFF1F190E),
+    glassStrong: Color(0xFF3F331E),
+    glassBorder: Color(0xFF3A301D),
+    expense: Color(0xFFFDA4AF),
+    warning: Color(0xFFFCD34D),
+    lavender: Color(0xFFC4B5FD),
+    peach: Color(0xFFFDBA74),
+    sky: Color(0xFF7DD3FC),
+    segment: Color(0xFF55452A),
+  );
+
+  /// XP by day.
+  static const _xpLight = OrdoPalette(
+    brightness: Brightness.light,
+    indigo: Color(0xFF855300),
+    indigoLight: Color(0xFF855300),
+    mint: Color(0xFF0B7568),
+    ink: Color(0xFFFFFFFF),
+    night: Color(0xFFFCF9F2),
+    sheet: Color(0xFFFFFFFF),
+    text: Color(0xFF261D0C),
+    textMuted: Color(0xFF6B5C3F),
+    textFaint: Color(0xFF6E6045),
+    glass: Color(0xFFF6EEDC),
+    card: Color(0xFFFFFFFF),
+    glassStrong: Color(0xFFEFE4CB),
+    glassBorder: Color(0xFFECE3CF),
+    expense: Color(0xFFC62840),
+    warning: Color(0xFF8F5B0C),
+    lavender: Color(0xFF7C3AED),
+    peach: Color(0xFFD2691E),
+    sky: Color(0xFF0284C7),
+    segment: Color(0xFFFFFFFF),
+  );
+
+  /// These colors in [module], with the same brightness.
+  OrdoPalette of(AppModule module) => switch (module) {
+    AppModule.finance => isLight ? light : dark,
+    AppModule.fitness => isLight ? _fitnessLight : _fitnessDark,
+    AppModule.xp => isLight ? _xpLight : _xpDark,
+  };
 }
 
-/// Colors of the current appearance. The app swaps [palette] when the mode
-/// changes and rebuilds every widget, so reading these in `build` is enough.
+/// Colors of the current appearance and module. The app swaps [palette] when
+/// the mode changes and rebuilds every widget, so reading these in `build` is
+/// enough.
 abstract final class OrdoColors {
-  static OrdoPalette palette = OrdoPalette.dark;
+  static OrdoPalette _appearance = OrdoPalette.dark;
+
+  /// Whose colors are shown; the shell sets it.
+  static AppModule module = AppModule.finance;
+
+  static OrdoPalette get palette => _appearance.of(module);
+  static set palette(OrdoPalette p) => _appearance = p;
 
   static Color get indigo => palette.indigo;
   static Color get indigoLight => palette.indigoLight;
@@ -138,8 +255,7 @@ abstract final class OrdoColors {
   static Color get skeleton => palette.glassStrong;
 
   /// Selected option of a segmented control.
-  static Color get segment =>
-      palette.isLight ? palette.card : const Color(0xFF3B3A63);
+  static Color get segment => palette.segment;
   static Color get income => palette.mint;
   static Color get expense => palette.expense;
   static Color get warning => palette.warning;
@@ -205,16 +321,12 @@ abstract final class OrdoTheme {
       onSurface: OrdoColors.text,
       onSurfaceVariant: OrdoColors.textMuted,
       surfaceContainerLowest: OrdoColors.night,
-      surfaceContainerLow: p.isLight
-          ? const Color(0xFFF4F6FA)
-          : const Color(0xFF131036),
+      surfaceContainerLow: p.isLight ? OrdoColors.night : OrdoColors.card,
       surfaceContainer: OrdoColors.sheet,
-      surfaceContainerHigh: p.isLight
-          ? const Color(0xFFEEF1F6)
-          : const Color(0xFF1E1A4A),
+      surfaceContainerHigh: p.isLight ? OrdoColors.glass : OrdoColors.sheet,
       surfaceContainerHighest: p.isLight
-          ? const Color(0xFFE4E8EF)
-          : const Color(0xFF262158),
+          ? OrdoColors.glassStrong
+          : OrdoColors.glass,
       outline: OrdoColors.glassBorder,
       outlineVariant: OrdoColors.glassBorder.withValues(alpha: 0.6),
       inverseSurface: OrdoColors.text,

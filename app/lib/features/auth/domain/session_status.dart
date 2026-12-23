@@ -19,6 +19,17 @@ abstract final class AppRoutes {
   static const String recurring = '/recurring';
   static const String goals = '/goals';
   static const String monthClose = '/month-close';
+
+  /// Habits of the day and the weight.
+  static const String fitness = '/fitness';
+  static const String fitnessTraining = '/fitness/training';
+  static const String fitnessSleep = '/fitness/sleep';
+  static const String fitnessFood = '/fitness/food';
+  static const String fitnessProgress = '/fitness/progress';
+
+  /// What the XP buys, and where it came from.
+  static const String rewards = '/xp';
+  static const String level = '/xp/level';
   static const String settings = '/settings';
 
   /// Old address of the capture page, now a section of [settings].

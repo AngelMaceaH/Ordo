@@ -5,6 +5,9 @@ abstract interface class SyncRemote {
   /// failures (network, auth) that should be retried later.
   Future<void> upsertTransactions(List<Map<String, Object?>> rows);
 
+  /// The same for the rows of any other [table].
+  Future<void> upsertRows(String table, List<Map<String, dynamic>> rows);
+
   /// Records the close of a month and returns the row that stays, which may
   /// be another device's. Throws like [upsertTransactions].
   Future<Map<String, dynamic>> recordMonthClose({

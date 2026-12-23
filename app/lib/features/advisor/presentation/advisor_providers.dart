@@ -3,6 +3,7 @@ import 'package:meta/meta.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/advisor/data/supabase_advice_service.dart';
 import 'package:ordo/features/advisor/domain/advice.dart';
+import 'package:ordo/features/advisor/domain/life_facts.dart';
 import 'package:ordo/features/advisor/domain/purchase_check.dart';
 import 'package:ordo/features/advisor/domain/question.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
@@ -10,11 +11,13 @@ import 'package:ordo/features/finance/domain/account_portfolio.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/month_insights.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/domain/report.dart';
 import 'package:ordo/features/reports/domain/report_period.dart';
 import 'package:ordo/features/reports/presentation/report_providers.dart';
+import 'package:ordo/features/rewards/presentation/reward_providers.dart';
 
 /// The user's money: now, these months and ahead.
 final moneyPictureProvider = Provider<AsyncValue<MoneyPicture>>((ref) {
@@ -139,6 +142,17 @@ final moneyPictureProvider = Provider<AsyncValue<MoneyPicture>>((ref) {
   );
 });
 
+/// What the chat knows of the other modules. What did not load is left out:
+/// the rest can still be answered.
+final lifeFactsProvider = Provider<List<String>>(
+  (ref) => lifeFacts(
+    habits: ref.watch(habitProgressProvider).value,
+    stats: ref.watch(userStatsProvider).value,
+    rewards: ref.watch(rewardsProvider).value,
+    plan: ref.watch(trainingPlanProvider).value,
+  ),
+);
+
 final adviceServiceProvider = Provider<AdviceService>(
   (ref) => SupabaseAdviceService(ref.watch(supabaseClientProvider)),
 );
@@ -154,6 +168,7 @@ final class AdvisorTurn {
     required this.question,
     required this.check,
     this.followUp = false,
+    this.canCheck = true,
     this.state = AdviceState.loading,
     this.advice,
   });
@@ -166,6 +181,9 @@ final class AdvisorTurn {
 
   /// Without a price of its own: about the purchase before it.
   final bool followUp;
+
+  /// Whether there is an account to tell if a purchase fits.
+  final bool canCheck;
   final AdviceState state;
 
   /// The AI's words, once [AdviceState.ready].
@@ -198,7 +216,8 @@ class Advisor extends Notifier<List<AdvisorTurn>> {
     final outlook = picture.outlook;
     final read = readQuestion(question, outlook.today);
     final previous = state.where((t) => t.check != null).firstOrNull?.check;
-    final check = read.aboutMoney
+    final canCheck = !outlook.gaps.contains(DataGap.noSpendableAccount);
+    final check = read.general || !canCheck
         ? null
         : read.price != null
         ? checkPurchase(read.price!, outlook, on: read.on)
@@ -217,6 +236,7 @@ class Advisor extends Notifier<List<AdvisorTurn>> {
       question: question,
       check: check,
       followUp: followUp,
+      canCheck: canCheck,
       state: state,
       advice: advice,
     );
@@ -234,7 +254,10 @@ class Advisor extends Notifier<List<AdvisorTurn>> {
             .read(adviceServiceProvider)
             .explain(
               question: question,
-              facts: moneyFacts(picture, check: check, followUp: followUp),
+              facts: [
+                ...moneyFacts(picture, check: check, followUp: followUp),
+                ...ref.read(lifeFactsProvider),
+              ],
               history: history,
             ),
       );

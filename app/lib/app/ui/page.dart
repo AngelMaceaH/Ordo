@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/segmented_tabs.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 
 /// Main action of a page: a button next to the title (smaller on phones,
 /// where the bottom bar's "+" already floats).
@@ -21,6 +23,19 @@ class PageAction {
   final IconData icon;
   final VoidCallback onPressed;
   final Key? key;
+}
+
+/// Opens the chat from a phone's page; bigger screens have it in the side bar.
+class ChatButton extends StatelessWidget {
+  const ChatButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const Key('page.chat'),
+    tooltip: 'Chat',
+    icon: const Icon(Icons.chat_bubble_outline),
+    onPressed: () => context.go(AppRoutes.advisor),
+  );
 }
 
 /// Layout of a signed-in screen: title, optional subtitle, action and the
@@ -50,66 +65,54 @@ class ShellPage extends StatelessWidget {
     final theme = Theme.of(context);
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final action = wide || (this.action?.onPhone ?? false) ? this.action : null;
-    final header = Row(
-      crossAxisAlignment: wide
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                header: true,
-                // Next to a button, smaller rather than cut in two.
-                child: action == null
-                    ? Text(title, style: theme.textTheme.headlineMedium)
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          title,
-                          style: theme.textTheme.headlineMedium,
-                        ),
-                      ),
+    final subtitle = this.subtitle == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              this.subtitle!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: OrdoColors.textMuted,
               ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  subtitle!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: OrdoColors.textMuted,
-                  ),
+            ),
+          );
+    final header = wide
+        ? Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [_Title(title), ?subtitle],
+                ),
+              ),
+              if (action != null) ...[
+                const SizedBox(width: 16),
+                FilledButton.icon(
+                  key: action.key,
+                  onPressed: action.onPressed,
+                  icon: Icon(action.icon, size: 18),
+                  label: Text(action.label),
                 ),
               ],
             ],
-          ),
-        ),
-        if (action != null && wide) ...[
-          const SizedBox(width: 16),
-          FilledButton.icon(
-            key: action.key,
-            onPressed: action.onPressed,
-            icon: Icon(action.icon, size: 18),
-            label: Text(action.label),
-          ),
-        ] else if (action != null) ...[
-          const SizedBox(width: 12),
-          Padding(
-            padding: EdgeInsets.zero,
-            child: FilledButton.icon(
-              key: action.key,
-              onPressed: action.onPressed,
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _Title(title, shrinks: action != null)),
+                  if (action != null) ...[
+                    const SizedBox(width: 12),
+                    _PhoneAction(action, title: title),
+                  ],
+                  const ChatButton(),
+                ],
               ),
-              icon: Icon(action.icon, size: 16),
-              label: Text(action.label),
-            ),
-          ),
-        ],
-      ],
-    );
+              // Under the buttons too, with the whole width.
+              ?subtitle,
+            ],
+          );
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -132,6 +135,88 @@ class ShellPage extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.title, {this.shrinks = false});
+
+  final String title;
+
+  /// Next to a button, a little smaller rather than cut in two.
+  final bool shrinks;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(title, style: Theme.of(context).textTheme.headlineMedium);
+    return Semantics(
+      header: true,
+      child: shrinks
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: text,
+            )
+          : text,
+    );
+  }
+}
+
+/// The action beside the title on a phone; only its icon when the name would
+/// not leave room for the title.
+class _PhoneAction extends StatelessWidget {
+  const _PhoneAction(this.action, {required this.title});
+
+  final PageAction action;
+  final String title;
+
+  /// What the button adds to its name (icon and paddings), the button of the
+  /// chat, the gap and the margins of the page.
+  static const double _button = 50;
+  static const double _around = 48 + 12 + 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double width(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final fits =
+        width(title, theme.headlineMedium) * 0.85 +
+            width(action.label, theme.labelLarge) +
+            _button +
+            _around <=
+        MediaQuery.sizeOf(context).width;
+    return fits
+        ? FilledButton.icon(
+            key: action.key,
+            onPressed: action.onPressed,
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: Icon(action.icon, size: 16),
+            label: Text(action.label),
+          )
+        : IconButton.filled(
+            key: action.key,
+            tooltip: action.label,
+            onPressed: action.onPressed,
+            style: IconButton.styleFrom(
+              backgroundColor: OrdoColors.accent,
+              foregroundColor: OrdoColors.onAccent,
+            ),
+            icon: Icon(action.icon, size: 20),
+          );
   }
 }
 

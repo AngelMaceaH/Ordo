@@ -10,6 +10,7 @@ import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
+import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
@@ -24,7 +25,6 @@ import 'package:ordo/features/finance/presentation/daily_bars.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/finance/presentation/month_switcher.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
-import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/home/presentation/card_room_card.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
@@ -69,27 +69,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.dispose();
   }
 
-  void _celebrate(UserStats? previous, UserStats next) {
-    if (previous == null || next.totalXp <= previous.totalXp) return;
-    final gained = next.totalXp - previous.totalXp;
-    final levelUp = next.progress.level > previous.progress.level;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          levelUp
-              ? '¡Subiste a nivel ${next.progress.level}! +$gained XP'
-              : '+$gained XP',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    ref.listen(
-      userStatsProvider,
-      (prev, next) => next.whenData((s) => _celebrate(prev?.value, s)),
-    );
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final side = wide ? OrdoSpace.lg : 20.0;
     return Scaffold(
@@ -234,13 +215,6 @@ class _Header extends ConsumerWidget {
       ),
       onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
     );
-    // Bigger screens have it in the side bar.
-    final chat = IconButton(
-      key: const Key('home.advisor'),
-      tooltip: 'Chat',
-      icon: const Icon(Icons.chat_bubble_outline),
-      onPressed: () => context.go(AppRoutes.advisor),
-    );
     if (wide) {
       return Row(
         children: [
@@ -301,7 +275,7 @@ class _Header extends ConsumerWidget {
           ),
         ),
         const SyncNotice(compact: true),
-        chat,
+        const ChatButton(),
         eye,
       ],
     );

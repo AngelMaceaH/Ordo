@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/data/local/doc_store.dart';
 import 'package:ordo/core/data/local/local_repositories.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
@@ -32,6 +33,23 @@ final class FakeRemote implements SyncRemote {
       throw const SyncRejected('23514: check violation');
     }
     upserts.add(rows);
+  }
+
+  /// Rows of the other tables, in the order they were sent.
+  final List<(String, Map<String, dynamic>)> docUpserts = [];
+  Future<void> Function()? duringDocs;
+
+  @override
+  Future<void> upsertRows(
+    String table,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (offline) throw Exception('offline');
+    await duringDocs?.call();
+    if (rows.any((r) => rejectIds.contains(r['id']))) {
+      throw const SyncRejected('23514: check violation');
+    }
+    docUpserts.addAll([for (final r in rows) (table, r)]);
   }
 
   /// What the server keeps of each month; the first close wins.
@@ -293,6 +311,84 @@ void main() {
     });
   });
 
+  group('docs edited here', () {
+    late DocStore store;
+    const habit = {'id': 'h1', 'user_id': _user, 'name': 'Correr'};
+    const log = {'id': 'h1:2026-12-22', 'user_id': _user, 'habit_id': 'h1'};
+
+    setUp(() => store = DocStore(db, onLocalChange: () {}));
+
+    Future<List<String>> shown(String kind) =>
+        store.watch(kind, (r) => r['id'] as String).first;
+    Future<List<PendingDocRow>> waiting() => db.select(db.pendingDocs).get();
+
+    test('show offline and are pushed later, habits first', () async {
+      remote.offline = true;
+      await store.put('habit_logs', log);
+      await store.put('habits', habit);
+      await engine.sync();
+      expect(await shown('habits'), ['h1']);
+      expect(await waiting(), hasLength(2));
+
+      remote.offline = false;
+      await engine.sync();
+      expect(remote.docUpserts.map((u) => u.$1), ['habits', 'habit_logs']);
+      expect(remote.docUpserts.first.$2, {...habit, 'deleted_at': null});
+      expect(await waiting(), isEmpty);
+      expect(await shown('habit_logs'), ['h1:2026-12-22']);
+    });
+
+    test('a removal hides the row and reaches the server', () async {
+      await store.put('habit_logs', log);
+      await store.remove('habit_logs', log);
+      expect(await shown('habit_logs'), isEmpty);
+      await engine.sync();
+      expect(remote.docUpserts.single.$2['deleted_at'], isNotNull);
+    });
+
+    test('an edit made during the push is pushed too', () async {
+      await store.put('habits', habit);
+      remote.duringDocs = () async {
+        remote.duringDocs = null;
+        await store.put('habits', {...habit, 'name': 'Nadar'});
+      };
+      await engine.sync();
+      expect(await waiting(), hasLength(1));
+      await engine.sync();
+      expect(remote.docUpserts.last.$2['name'], 'Nadar');
+      expect(await waiting(), isEmpty);
+    });
+
+    test('a refused one is parked without stopping the others', () async {
+      remote.rejectIds = {'bad'};
+      await store.put('habits', {...habit, 'id': 'bad'});
+      await store.put('habits', habit);
+      await engine.sync();
+      expect(engine.phase, SyncPhase.idle);
+      expect(remote.docUpserts.single.$2['id'], 'h1');
+      expect((await waiting()).single.syncError, contains('23514'));
+    });
+
+    test('what the server has does not undo an unpushed edit', () async {
+      remote.rejectIds = {'h1'}; // keeps it waiting through this sync
+      await store.put('habits', {...habit, 'name': 'Nadar'});
+      remote.serverDocs['habits'] = [
+        {...habit, 'deleted_at': null, 'updated_at': '2026-12-20T10:00:00Z'},
+        {
+          ...habit,
+          'id': 'h2',
+          'deleted_at': null,
+          'updated_at': '2026-12-20T10:00:01Z',
+        },
+      ];
+      await engine.sync();
+      final names = await store
+          .watch('habits', (r) => '${r['id']} ${r['name']}')
+          .first;
+      expect(names, unorderedEquals(['h1 Nadar', 'h2 Correr']));
+    });
+  });
+
   group('pull', () {
     test('inserts server rows and never overwrites unpushed edits', () async {
       await repo.save(manual('t1', amount: 777));
@@ -378,6 +474,7 @@ void main() {
         ..stats = {
           'user_id': _user,
           'total_xp': 120,
+          'spent_xp': 50,
           'current_streak': 3,
           'longest_streak': 5,
         };
@@ -385,6 +482,7 @@ void main() {
 
       final stats = await LocalUserStatsRepository(db).watch().first;
       expect(stats.totalXp, 120);
+      expect(stats.balance, 70);
       expect(stats.progress.level, 2);
       final accounts = await LocalAccountRepository(db).watchActive().first;
       expect(accounts.map((a) => a.name), ['Efectivo', 'Préstamo']);

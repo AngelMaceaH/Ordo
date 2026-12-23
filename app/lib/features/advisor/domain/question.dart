@@ -7,7 +7,7 @@ import 'package:ordo/features/finance/domain/movement_filter.dart';
 /// What a question is about, read on the device.
 @immutable
 final class Question {
-  const Question({this.price, this.on, this.aboutMoney = false});
+  const Question({this.price, this.on, this.general = false});
 
   /// What the purchase costs; null when it is not clear.
   final Money? price;
@@ -15,8 +15,9 @@ final class Question {
   /// The later day it is meant for.
   final DateTime? on;
 
-  /// About the user's money in general ("¿cuánto ahorré?"), not a purchase.
-  final bool aboutMoney;
+  /// About how something is going ("¿cuánto ahorré?", "¿cómo van mis
+  /// hábitos?"), not a purchase.
+  final bool general;
 }
 
 const _months = [
@@ -70,6 +71,16 @@ final _money = RegExp(
   r'debo|deudas?|ingresos?|metas?|presupuestos?|saldos?)\b',
 );
 
+final _otherModules = RegExp(
+  r'\b(?:habitos?|bienestar|ejercicios?|rutinas?|entren\w*|'
+  r'peso|sueno|dorm\w*|duerm\w*|animo|nivel|rachas?|recompensas?|'
+  r'canje\w*)\b',
+);
+final _xp = RegExp(r'\bxp\b');
+final _currency = RegExp(
+  r'(?:\bl(?:ps?)?\.?|\$)\s*\d|\d\s*(?:mil|lempiras?|lps?|dolar(?:es)?)\b',
+);
+
 /// Reads [text], asked on [today].
 Question readQuestion(String text, DateTime today) {
   // Same length as [text], so what is found can be cut out of it.
@@ -82,7 +93,13 @@ Question readQuestion(String text, DateTime today) {
   return Question(
     price: priceIn(rest),
     on: on,
-    aboutMoney: !_purchase.hasMatch(folded) && _money.hasMatch(folded),
+    general:
+        // What is paid with XP is not bought with money.
+        _xp.hasMatch(folded) ||
+        !_purchase.hasMatch(folded) &&
+            (_money.hasMatch(folded) ||
+                // "Zapatos para hacer ejercicio de L 1,500" is a purchase.
+                _otherModules.hasMatch(folded) && !_currency.hasMatch(folded)),
   );
 }
 

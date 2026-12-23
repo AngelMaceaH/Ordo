@@ -170,6 +170,7 @@ final class LocalUserStatsRepository implements UserStatsRepository {
                 totalXp: row.totalXp,
                 currentStreak: row.currentStreak,
                 longestStreak: row.longestStreak,
+                spentXp: row.spentXp,
               ),
       );
 }

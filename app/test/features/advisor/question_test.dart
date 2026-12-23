@@ -30,22 +30,27 @@ void main() {
     expect(read('¿y si espero 2 meses?').price, isNull);
   });
 
-  test('tells questions about money from purchases', () {
+  test('tells other questions from purchases', () {
     for (final q in [
       '¿Cúanto ahorré este mes?',
       '¿En qué gasto más?',
       '¿Cuánto debo?',
       '¿Gasté más de 500 en comida?',
+      '¿Cómo van mis hábitos?',
+      '¿Hice 3 días de ejercicio?',
+      '¿Puedo comprar el café con mi XP?',
+      '¿Qué recompensa canjeo?',
     ]) {
-      expect(read(q).aboutMoney, isTrue, reason: q);
+      expect(read(q).general, isTrue, reason: q);
     }
     for (final q in [
       'Unos tenis de L 1,200',
       '¿Cuánto me queda si compro una tele de 8 mil?',
       'Ahora sí, dime si es viable',
+      'Zapatos para hacer ejercicio de L 1,500',
       'Una casa donde la prima son 200,000 lempiras en abril',
     ]) {
-      expect(read(q).aboutMoney, isFalse, reason: q);
+      expect(read(q).general, isFalse, reason: q);
     }
   });
 }

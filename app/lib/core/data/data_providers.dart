@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/core/data/local/app_database.dart';
+import 'package:ordo/core/data/local/doc_store.dart';
 import 'package:ordo/core/data/local/local_repositories.dart';
 import 'package:ordo/core/data/sync/supabase_sync_remote.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
@@ -11,9 +12,13 @@ import 'package:ordo/features/capture/domain/notification_uploader.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/finance/domain/repositories/account_repository.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
+import 'package:ordo/features/fitness/data/local_fitness_repository.dart';
+import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/planning/data/planning_store.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/rewards/data/reward_store.dart';
+import 'package:ordo/features/rewards/domain/reward.dart';
 
 /// Id of the signed-in user. Throws when signed out; user-scoped providers
 /// below are only read from screens behind the session gate.
@@ -65,6 +70,29 @@ final planningRepositoryProvider = Provider<PlanningRepository>(
   (ref) => PlanningStore(
     ref.watch(databaseProvider),
     ref.watch(supabaseClientProvider),
+    refresh: ref.watch(syncControllerProvider).syncNow,
+  ),
+);
+
+final _docStoreProvider = Provider<DocStore>(
+  (ref) => DocStore(
+    ref.watch(databaseProvider),
+    onLocalChange: ref.watch(syncControllerProvider).requestSync,
+  ),
+);
+
+final fitnessRepositoryProvider = Provider<FitnessRepository>(
+  (ref) => LocalFitnessRepository(
+    ref.watch(_docStoreProvider),
+    ref.watch(currentUserIdProvider),
+  ),
+);
+
+final rewardsRepositoryProvider = Provider<RewardsRepository>(
+  (ref) => RewardStore(
+    ref.watch(_docStoreProvider),
+    ref.watch(supabaseClientProvider),
+    ref.watch(currentUserIdProvider),
     refresh: ref.watch(syncControllerProvider).syncNow,
   ),
 );

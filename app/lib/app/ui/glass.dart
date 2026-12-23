@@ -131,6 +131,26 @@ class RowGroup extends StatelessWidget {
   );
 }
 
+/// What ends a row, such as an amount: it shrinks before it leaves the name
+/// without room on a phone.
+class RowEnd extends StatelessWidget {
+  const RowEnd({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width * 0.35,
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: child,
+    ),
+  );
+}
+
 /// A row of a list: optional icon, title, one line of detail and what goes
 /// at the end.
 class ListRow extends StatelessWidget {
@@ -177,7 +197,10 @@ class ListRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            RowEnd(child: trailing!),
+          ],
         ],
       ),
     );

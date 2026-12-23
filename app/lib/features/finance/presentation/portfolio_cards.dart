@@ -246,10 +246,14 @@ class _LegendRow extends StatelessWidget {
             style: sora(13, FontWeight.w600),
           ),
         ),
-        Text(value, style: sora(13, FontWeight.w700)),
+        RowEnd(child: Text(value, style: sora(13, FontWeight.w700))),
         SizedBox(
           width: 44,
-          child: Text(share, textAlign: TextAlign.end, style: small),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(share, style: small),
+          ),
         ),
       ],
     );

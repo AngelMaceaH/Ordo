@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/privacy.dart';
+import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
@@ -42,8 +43,15 @@ class DueRow extends StatelessWidget {
       subtitleColor: !item.income && days <= dueWarningDays
           ? OrdoColors.warning
           : null,
-      trailing: Row(
+      // On a phone the button goes under the amount, both at full size.
+      trailing: Flex(
+        direction: MediaQuery.sizeOf(context).width < wideLayout
+            ? Axis.vertical
+            : Axis.horizontal,
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: MediaQuery.sizeOf(context).width < wideLayout
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.center,
         children: [
           Text(
             item.income ? '+$amount' : amount,

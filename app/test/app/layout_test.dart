@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ordo/app/module.dart';
 import 'package:ordo/app/router.dart';
+import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/module_switcher.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 
 import '../support/sample_app.dart';
@@ -72,7 +75,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the chat is in the side bar, and in Inicio on phones', (
+  testWidgets('the chat is in every module and keeps its colors', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 800);
@@ -84,17 +87,101 @@ void main() {
     await tester.pumpAndSettle();
     final router = container.read(routerProvider);
     String at() => router.routerDelegate.currentConfiguration.uri.path;
-    expect(find.byKey(const Key('home.advisor')), findsNothing);
-    await tester.tap(find.text('Chat'));
-    await tester.pumpAndSettle();
-    expect(at(), AppRoutes.advisor);
+    for (final (size, chat) in [
+      (const Size(1280, 800), find.text('Chat')),
+      (const Size(375, 812), find.byKey(const Key('page.chat'))),
+    ]) {
+      tester.view.physicalSize = size;
+      for (final m in AppModule.values) {
+        router.go(m.home);
+        await tester.pumpAndSettle();
+        await tester.tap(chat);
+        await tester.pumpAndSettle();
+        expect(at(), AppRoutes.advisor);
+        expect(OrdoColors.module, m);
+      }
+    }
+  });
 
-    router.go(AppRoutes.home);
-    tester.view.physicalSize = const Size(375, 812);
+  for (final width in [375.0, 800.0, 1280.0]) {
+    testWidgets('every module can be reached at $width px', (tester) async {
+      tester.view.physicalSize = Size(width, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = sampleContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(SampleApp(container: container));
+      await tester.pumpAndSettle();
+      final router = container.read(routerProvider);
+      String at() => router.routerDelegate.currentConfiguration.uri.path;
+      final accents = <Color>{};
+      final phone = width < wideLayout;
+      for (final m in [...AppModule.values, AppModule.finance]) {
+        if (phone) {
+          expect(find.byKey(Key('module.${m.name}')), findsNothing);
+          await tester.tap(find.byKey(const Key('shell.menu')));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(Key('module.${m.name}')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('module.menu')), findsNothing);
+        expect(at(), m.home);
+        expect(OrdoColors.module, m);
+        accents.add(
+          Theme.of(
+            tester.element(
+              phone
+                  ? find.byKey(const Key('shell.menu'))
+                  : find.byType(ModuleSwitcher),
+            ),
+          ).colorScheme.primary,
+        );
+      }
+      expect(accents, hasLength(3));
+
+      // The settings keep the colors of where they were opened.
+      router.go(AppRoutes.fitness);
+      await tester.pumpAndSettle();
+      router.go(AppRoutes.settings);
+      await tester.pumpAndSettle();
+      expect(OrdoColors.module, AppModule.fitness);
+    });
+  }
+
+  testWidgets('the menu of a small phone hides without leaving the page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = sampleContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(SampleApp(container: container));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home.advisor')));
+    final router = container.read(routerProvider)..go(AppRoutes.fitnessSleep);
     await tester.pumpAndSettle();
-    expect(at(), AppRoutes.advisor);
+    String at() => router.routerDelegate.currentConfiguration.uri.path;
+    final menu = find.byKey(const Key('module.menu'));
+    Future<void> open() async {
+      await tester.tap(find.byKey(const Key('shell.menu')));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(menu), const Size(320, 568));
+    }
+
+    await open();
+    await tester.tap(find.byKey(const Key('module.menu.close')));
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+    // The back of the system.
+    await open();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+    expect(at(), AppRoutes.fitnessSleep);
+    await open();
+    await tester.tap(find.byKey(const Key('module.menu.settings')));
+    await tester.pumpAndSettle();
+    expect(at(), AppRoutes.settings);
   });
 
   testWidgets('phones have four sections and the add button', (tester) async {

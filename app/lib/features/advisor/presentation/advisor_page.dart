@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/shell.dart';
@@ -11,7 +10,6 @@ import 'package:ordo/app/ui/states.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/advisor/domain/purchase_check.dart';
 import 'package:ordo/features/advisor/presentation/advisor_providers.dart';
-import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/presentation/report_providers.dart';
@@ -19,7 +17,7 @@ import 'package:ordo/features/reports/presentation/report_providers.dart';
 /// Longest question; the backend enforces the same.
 const int maxQuestionLength = 300;
 
-/// "Can I buy this?", answered from the user's own numbers.
+/// Answers about any module, and "can I buy this?", from the user's own data.
 class AdvisorPage extends ConsumerStatefulWidget {
   const AdvisorPage({super.key});
 
@@ -73,6 +71,8 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
     final theme = Theme.of(context).textTheme;
     final picture = ref.watch(moneyPictureProvider);
     final turns = ref.watch(advisorProvider);
+    // Loaded by the time something is asked.
+    ref.watch(lifeFactsProvider);
     final side = _wide ? OrdoSpace.lg : 20.0;
     return Scaffold(
       body: SafeArea(
@@ -115,19 +115,6 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
                         title: 'No se pudieron cargar tus datos',
                         onRetry: _retry,
                       ),
-                      AsyncData(:final value)
-                          when value.outlook.gaps.contains(
-                            DataGap.noSpendableAccount,
-                          ) =>
-                        StateView.empty(
-                          icon: Icons.account_balance_outlined,
-                          title: 'Agrega una cuenta de débito o efectivo',
-                          detail:
-                              'Ordo responde según el dinero que tienes para '
-                              'gastar. El ahorro no cuenta.',
-                          actionLabel: 'Ir a Cuentas',
-                          onAction: () => context.go(AppRoutes.accounts),
-                        ),
                       AsyncData() when turns.isEmpty => _welcome(theme),
                       AsyncData() => _conversation(turns),
                       _ => const Align(
@@ -163,8 +150,9 @@ class _AdvisorPageState extends ConsumerState<AdvisorPage> {
           runSpacing: OrdoSpace.xs,
           children: [
             for (final q in const [
-              '¿Cuánto ahorré este mes?',
               '¿En qué gasto más?',
+              '¿Cómo van mis hábitos?',
+              '¿Qué me alcanza con mi XP?',
               '¿Puedo comprar algo de L 1,200?',
             ])
               OutlinedButton(onPressed: () => _ask(q), child: Text(q)),
@@ -244,7 +232,7 @@ class _Composer extends StatelessWidget {
           onEditingComplete: () {},
           onSubmitted: (_) => onSend(),
           decoration: InputDecoration(
-            hintText: 'Pregunta por tu dinero',
+            hintText: 'Pregunta lo que quieras',
             hintStyle: theme.bodyMedium?.copyWith(color: OrdoColors.textMuted),
             counterText: '',
             fillColor: OrdoColors.card,
@@ -464,10 +452,12 @@ class _Advice extends StatelessWidget {
     if (advice == null) {
       return Text(
         turn.state == AdviceState.limit
-            ? 'Ya usaste las preguntas a la IA de hoy. Si me das un precio, '
-                  'te sigo diciendo si te alcanza.'
-            : 'No pude conectar con la IA. Intenta de nuevo, o dame un precio '
-                  'y te digo si te alcanza.',
+            ? 'Ya usaste las preguntas a la IA de hoy.'
+                  '${turn.canCheck ? ' Si me das un precio, te sigo diciendo '
+                            'si te alcanza.' : ''}'
+            : 'No pude conectar con la IA. Intenta de nuevo'
+                  '${turn.canCheck ? ', o dame un precio y te digo si te '
+                            'alcanza' : ''}.',
         style: theme.bodyMedium,
       );
     }
@@ -490,10 +480,11 @@ class _Advice extends StatelessWidget {
   }
 }
 
-/// [text] with every amount hidden.
+/// [text] with every amount of money hidden; the XP stays.
 String maskAmounts(String text) => text.replaceAllMapped(
   RegExp(
-    r'(?:(?:\bL(?:ps?)?\.?|\$)\s*)?\d{1,3}(?:,\d{3})+(?:\.\d+)?|'
+    r'(?:(?:\bL(?:ps?)?\.?|\$)\s*)?\d{1,3}(?:,\d{3})+(?:\.\d+)?'
+    r'(?![\d,.]*\s*XP)|'
     r'(?:\bL(?:ps?)?\.?|\$)\s*\d+(?:\.\d+)?|'
     r'\d+(?:\.\d+)?(?=\s*(?:lempiras|d[oó]lares|mil\b))',
   ),

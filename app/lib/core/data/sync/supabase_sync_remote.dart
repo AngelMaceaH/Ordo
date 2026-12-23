@@ -25,6 +25,10 @@ final class SupabaseSyncRemote implements SyncRemote {
       _write(() => _client.from('transactions').upsert(rows, onConflict: 'id'));
 
   @override
+  Future<void> upsertRows(String table, List<Map<String, dynamic>> rows) =>
+      _write(() => _client.from(table).upsert(rows, onConflict: 'id'));
+
+  @override
   Future<Map<String, dynamic>> recordMonthClose({
     required String month,
     required String closedOn,
@@ -76,7 +80,7 @@ final class SupabaseSyncRemote implements SyncRemote {
   @override
   Future<Map<String, dynamic>?> userStats() => _client
       .from('user_stats')
-      .select('user_id, total_xp, current_streak, longest_streak')
+      .select('user_id, total_xp, spent_xp, current_streak, longest_streak')
       .maybeSingle();
 
   Future<List<Map<String, dynamic>>> _changedSince(

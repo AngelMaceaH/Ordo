@@ -2114,12 +2114,25 @@ class $LocalUserStatsTable extends LocalUserStats
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _spentXpMeta = const VerificationMeta(
+    'spentXp',
+  );
+  @override
+  late final GeneratedColumn<int> spentXp = GeneratedColumn<int>(
+    'spent_xp',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     userId,
     totalXp,
     currentStreak,
     longestStreak,
+    spentXp,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2171,6 +2184,12 @@ class $LocalUserStatsTable extends LocalUserStats
     } else if (isInserting) {
       context.missing(_longestStreakMeta);
     }
+    if (data.containsKey('spent_xp')) {
+      context.handle(
+        _spentXpMeta,
+        spentXp.isAcceptableOrUnknown(data['spent_xp']!, _spentXpMeta),
+      );
+    }
     return context;
   }
 
@@ -2196,6 +2215,10 @@ class $LocalUserStatsTable extends LocalUserStats
         DriftSqlType.int,
         data['${effectivePrefix}longest_streak'],
       )!,
+      spentXp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}spent_xp'],
+      )!,
     );
   }
 
@@ -2210,11 +2233,15 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
   final int totalXp;
   final int currentStreak;
   final int longestStreak;
+
+  /// XP already exchanged for rewards.
+  final int spentXp;
   const UserStatsRow({
     required this.userId,
     required this.totalXp,
     required this.currentStreak,
     required this.longestStreak,
+    required this.spentXp,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2223,6 +2250,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
     map['total_xp'] = Variable<int>(totalXp);
     map['current_streak'] = Variable<int>(currentStreak);
     map['longest_streak'] = Variable<int>(longestStreak);
+    map['spent_xp'] = Variable<int>(spentXp);
     return map;
   }
 
@@ -2232,6 +2260,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       totalXp: Value(totalXp),
       currentStreak: Value(currentStreak),
       longestStreak: Value(longestStreak),
+      spentXp: Value(spentXp),
     );
   }
 
@@ -2245,6 +2274,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       totalXp: serializer.fromJson<int>(json['totalXp']),
       currentStreak: serializer.fromJson<int>(json['currentStreak']),
       longestStreak: serializer.fromJson<int>(json['longestStreak']),
+      spentXp: serializer.fromJson<int>(json['spentXp']),
     );
   }
   @override
@@ -2255,6 +2285,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       'totalXp': serializer.toJson<int>(totalXp),
       'currentStreak': serializer.toJson<int>(currentStreak),
       'longestStreak': serializer.toJson<int>(longestStreak),
+      'spentXp': serializer.toJson<int>(spentXp),
     };
   }
 
@@ -2263,11 +2294,13 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
     int? totalXp,
     int? currentStreak,
     int? longestStreak,
+    int? spentXp,
   }) => UserStatsRow(
     userId: userId ?? this.userId,
     totalXp: totalXp ?? this.totalXp,
     currentStreak: currentStreak ?? this.currentStreak,
     longestStreak: longestStreak ?? this.longestStreak,
+    spentXp: spentXp ?? this.spentXp,
   );
   UserStatsRow copyWithCompanion(LocalUserStatsCompanion data) {
     return UserStatsRow(
@@ -2279,6 +2312,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       longestStreak: data.longestStreak.present
           ? data.longestStreak.value
           : this.longestStreak,
+      spentXp: data.spentXp.present ? data.spentXp.value : this.spentXp,
     );
   }
 
@@ -2288,14 +2322,15 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
           ..write('userId: $userId, ')
           ..write('totalXp: $totalXp, ')
           ..write('currentStreak: $currentStreak, ')
-          ..write('longestStreak: $longestStreak')
+          ..write('longestStreak: $longestStreak, ')
+          ..write('spentXp: $spentXp')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(userId, totalXp, currentStreak, longestStreak);
+      Object.hash(userId, totalXp, currentStreak, longestStreak, spentXp);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2303,7 +2338,8 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
           other.userId == this.userId &&
           other.totalXp == this.totalXp &&
           other.currentStreak == this.currentStreak &&
-          other.longestStreak == this.longestStreak);
+          other.longestStreak == this.longestStreak &&
+          other.spentXp == this.spentXp);
 }
 
 class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
@@ -2311,12 +2347,14 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
   final Value<int> totalXp;
   final Value<int> currentStreak;
   final Value<int> longestStreak;
+  final Value<int> spentXp;
   final Value<int> rowid;
   const LocalUserStatsCompanion({
     this.userId = const Value.absent(),
     this.totalXp = const Value.absent(),
     this.currentStreak = const Value.absent(),
     this.longestStreak = const Value.absent(),
+    this.spentXp = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalUserStatsCompanion.insert({
@@ -2324,6 +2362,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     required int totalXp,
     required int currentStreak,
     required int longestStreak,
+    this.spentXp = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : userId = Value(userId),
        totalXp = Value(totalXp),
@@ -2334,6 +2373,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     Expression<int>? totalXp,
     Expression<int>? currentStreak,
     Expression<int>? longestStreak,
+    Expression<int>? spentXp,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2341,6 +2381,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
       if (totalXp != null) 'total_xp': totalXp,
       if (currentStreak != null) 'current_streak': currentStreak,
       if (longestStreak != null) 'longest_streak': longestStreak,
+      if (spentXp != null) 'spent_xp': spentXp,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2350,6 +2391,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     Value<int>? totalXp,
     Value<int>? currentStreak,
     Value<int>? longestStreak,
+    Value<int>? spentXp,
     Value<int>? rowid,
   }) {
     return LocalUserStatsCompanion(
@@ -2357,6 +2399,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
       totalXp: totalXp ?? this.totalXp,
       currentStreak: currentStreak ?? this.currentStreak,
       longestStreak: longestStreak ?? this.longestStreak,
+      spentXp: spentXp ?? this.spentXp,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2376,6 +2419,9 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     if (longestStreak.present) {
       map['longest_streak'] = Variable<int>(longestStreak.value);
     }
+    if (spentXp.present) {
+      map['spent_xp'] = Variable<int>(spentXp.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2389,6 +2435,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
           ..write('totalXp: $totalXp, ')
           ..write('currentStreak: $currentStreak, ')
           ..write('longestStreak: $longestStreak, ')
+          ..write('spentXp: $spentXp, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2860,6 +2907,363 @@ class LocalDocsCompanion extends UpdateCompanion<DocRow> {
   }
 }
 
+class $PendingDocsTable extends PendingDocs
+    with TableInfo<$PendingDocsTable, PendingDocRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingDocsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stampMeta = const VerificationMeta('stamp');
+  @override
+  late final GeneratedColumn<String> stamp = GeneratedColumn<String>(
+    'stamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncErrorMeta = const VerificationMeta(
+    'syncError',
+  );
+  @override
+  late final GeneratedColumn<String> syncError = GeneratedColumn<String>(
+    'sync_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [kind, id, data, stamp, syncError];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_docs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingDocRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    if (data.containsKey('stamp')) {
+      context.handle(
+        _stampMeta,
+        stamp.isAcceptableOrUnknown(data['stamp']!, _stampMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stampMeta);
+    }
+    if (data.containsKey('sync_error')) {
+      context.handle(
+        _syncErrorMeta,
+        syncError.isAcceptableOrUnknown(data['sync_error']!, _syncErrorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  PendingDocRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingDocRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+      stamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stamp'],
+      )!,
+      syncError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_error'],
+      ),
+    );
+  }
+
+  @override
+  $PendingDocsTable createAlias(String alias) {
+    return $PendingDocsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingDocRow extends DataClass implements Insertable<PendingDocRow> {
+  final String kind;
+  final String id;
+
+  /// The row to upsert as JSON; with `deleted_at` it is a removal.
+  final String data;
+
+  /// New on every edit; guards against dropping one made during a push.
+  final String stamp;
+
+  /// Set when the server refused it; not sent again until edited.
+  final String? syncError;
+  const PendingDocRow({
+    required this.kind,
+    required this.id,
+    required this.data,
+    required this.stamp,
+    this.syncError,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    map['id'] = Variable<String>(id);
+    map['data'] = Variable<String>(data);
+    map['stamp'] = Variable<String>(stamp);
+    if (!nullToAbsent || syncError != null) {
+      map['sync_error'] = Variable<String>(syncError);
+    }
+    return map;
+  }
+
+  PendingDocsCompanion toCompanion(bool nullToAbsent) {
+    return PendingDocsCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      data: Value(data),
+      stamp: Value(stamp),
+      syncError: syncError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncError),
+    );
+  }
+
+  factory PendingDocRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingDocRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      data: serializer.fromJson<String>(json['data']),
+      stamp: serializer.fromJson<String>(json['stamp']),
+      syncError: serializer.fromJson<String?>(json['syncError']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'id': serializer.toJson<String>(id),
+      'data': serializer.toJson<String>(data),
+      'stamp': serializer.toJson<String>(stamp),
+      'syncError': serializer.toJson<String?>(syncError),
+    };
+  }
+
+  PendingDocRow copyWith({
+    String? kind,
+    String? id,
+    String? data,
+    String? stamp,
+    Value<String?> syncError = const Value.absent(),
+  }) => PendingDocRow(
+    kind: kind ?? this.kind,
+    id: id ?? this.id,
+    data: data ?? this.data,
+    stamp: stamp ?? this.stamp,
+    syncError: syncError.present ? syncError.value : this.syncError,
+  );
+  PendingDocRow copyWithCompanion(PendingDocsCompanion data) {
+    return PendingDocRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      data: data.data.present ? data.data.value : this.data,
+      stamp: data.stamp.present ? data.stamp.value : this.stamp,
+      syncError: data.syncError.present ? data.syncError.value : this.syncError,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingDocRow(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data, ')
+          ..write('stamp: $stamp, ')
+          ..write('syncError: $syncError')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, id, data, stamp, syncError);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingDocRow &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.data == this.data &&
+          other.stamp == this.stamp &&
+          other.syncError == this.syncError);
+}
+
+class PendingDocsCompanion extends UpdateCompanion<PendingDocRow> {
+  final Value<String> kind;
+  final Value<String> id;
+  final Value<String> data;
+  final Value<String> stamp;
+  final Value<String?> syncError;
+  final Value<int> rowid;
+  const PendingDocsCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.data = const Value.absent(),
+    this.stamp = const Value.absent(),
+    this.syncError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingDocsCompanion.insert({
+    required String kind,
+    required String id,
+    required String data,
+    required String stamp,
+    this.syncError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       id = Value(id),
+       data = Value(data),
+       stamp = Value(stamp);
+  static Insertable<PendingDocRow> custom({
+    Expression<String>? kind,
+    Expression<String>? id,
+    Expression<String>? data,
+    Expression<String>? stamp,
+    Expression<String>? syncError,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (data != null) 'data': data,
+      if (stamp != null) 'stamp': stamp,
+      if (syncError != null) 'sync_error': syncError,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingDocsCompanion copyWith({
+    Value<String>? kind,
+    Value<String>? id,
+    Value<String>? data,
+    Value<String>? stamp,
+    Value<String?>? syncError,
+    Value<int>? rowid,
+  }) {
+    return PendingDocsCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      data: data ?? this.data,
+      stamp: stamp ?? this.stamp,
+      syncError: syncError ?? this.syncError,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (stamp.present) {
+      map['stamp'] = Variable<String>(stamp.value);
+    }
+    if (syncError.present) {
+      map['sync_error'] = Variable<String>(syncError.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingDocsCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('data: $data, ')
+          ..write('stamp: $stamp, ')
+          ..write('syncError: $syncError, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2869,6 +3273,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalUserStatsTable localUserStats = $LocalUserStatsTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
   late final $LocalDocsTable localDocs = $LocalDocsTable(this);
+  late final $PendingDocsTable pendingDocs = $PendingDocsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2879,6 +3284,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localUserStats,
     syncCursors,
     localDocs,
+    pendingDocs,
   ];
   @override
   DriftDatabaseOptions get options =>
@@ -3844,6 +4250,7 @@ typedef $$LocalUserStatsTableCreateCompanionBuilder =
       required int totalXp,
       required int currentStreak,
       required int longestStreak,
+      Value<int> spentXp,
       Value<int> rowid,
     });
 typedef $$LocalUserStatsTableUpdateCompanionBuilder =
@@ -3852,6 +4259,7 @@ typedef $$LocalUserStatsTableUpdateCompanionBuilder =
       Value<int> totalXp,
       Value<int> currentStreak,
       Value<int> longestStreak,
+      Value<int> spentXp,
       Value<int> rowid,
     });
 
@@ -3881,6 +4289,11 @@ class $$LocalUserStatsTableFilterComposer
 
   ColumnFilters<int> get longestStreak => $composableBuilder(
     column: $table.longestStreak,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get spentXp => $composableBuilder(
+    column: $table.spentXp,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3913,6 +4326,11 @@ class $$LocalUserStatsTableOrderingComposer
     column: $table.longestStreak,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get spentXp => $composableBuilder(
+    column: $table.spentXp,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalUserStatsTableAnnotationComposer
@@ -3939,6 +4357,9 @@ class $$LocalUserStatsTableAnnotationComposer
     column: $table.longestStreak,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get spentXp =>
+      $composableBuilder(column: $table.spentXp, builder: (column) => column);
 }
 
 class $$LocalUserStatsTableTableManager
@@ -3978,12 +4399,14 @@ class $$LocalUserStatsTableTableManager
                 Value<int> totalXp = const Value.absent(),
                 Value<int> currentStreak = const Value.absent(),
                 Value<int> longestStreak = const Value.absent(),
+                Value<int> spentXp = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalUserStatsCompanion(
                 userId: userId,
                 totalXp: totalXp,
                 currentStreak: currentStreak,
                 longestStreak: longestStreak,
+                spentXp: spentXp,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3992,12 +4415,14 @@ class $$LocalUserStatsTableTableManager
                 required int totalXp,
                 required int currentStreak,
                 required int longestStreak,
+                Value<int> spentXp = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalUserStatsCompanion.insert(
                 userId: userId,
                 totalXp: totalXp,
                 currentStreak: currentStreak,
                 longestStreak: longestStreak,
+                spentXp: spentXp,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4351,6 +4776,215 @@ typedef $$LocalDocsTableProcessedTableManager =
       DocRow,
       PrefetchHooks Function()
     >;
+typedef $$PendingDocsTableCreateCompanionBuilder =
+    PendingDocsCompanion Function({
+      required String kind,
+      required String id,
+      required String data,
+      required String stamp,
+      Value<String?> syncError,
+      Value<int> rowid,
+    });
+typedef $$PendingDocsTableUpdateCompanionBuilder =
+    PendingDocsCompanion Function({
+      Value<String> kind,
+      Value<String> id,
+      Value<String> data,
+      Value<String> stamp,
+      Value<String?> syncError,
+      Value<int> rowid,
+    });
+
+class $$PendingDocsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingDocsTable> {
+  $$PendingDocsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PendingDocsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingDocsTable> {
+  $$PendingDocsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PendingDocsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingDocsTable> {
+  $$PendingDocsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+
+  GeneratedColumn<String> get stamp =>
+      $composableBuilder(column: $table.stamp, builder: (column) => column);
+
+  GeneratedColumn<String> get syncError =>
+      $composableBuilder(column: $table.syncError, builder: (column) => column);
+}
+
+class $$PendingDocsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingDocsTable,
+          PendingDocRow,
+          $$PendingDocsTableFilterComposer,
+          $$PendingDocsTableOrderingComposer,
+          $$PendingDocsTableAnnotationComposer,
+          $$PendingDocsTableCreateCompanionBuilder,
+          $$PendingDocsTableUpdateCompanionBuilder,
+          (
+            PendingDocRow,
+            BaseReferences<_$AppDatabase, $PendingDocsTable, PendingDocRow>,
+          ),
+          PendingDocRow,
+          PrefetchHooks Function()
+        > {
+  $$PendingDocsTableTableManager(_$AppDatabase db, $PendingDocsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingDocsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingDocsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingDocsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> kind = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<String> stamp = const Value.absent(),
+                Value<String?> syncError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingDocsCompanion(
+                kind: kind,
+                id: id,
+                data: data,
+                stamp: stamp,
+                syncError: syncError,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String kind,
+                required String id,
+                required String data,
+                required String stamp,
+                Value<String?> syncError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingDocsCompanion.insert(
+                kind: kind,
+                id: id,
+                data: data,
+                stamp: stamp,
+                syncError: syncError,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PendingDocsTable, PendingDocRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PendingDocsTable,
+                    PendingDocRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PendingDocsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingDocsTable,
+      PendingDocRow,
+      $$PendingDocsTableFilterComposer,
+      $$PendingDocsTableOrderingComposer,
+      $$PendingDocsTableAnnotationComposer,
+      $$PendingDocsTableCreateCompanionBuilder,
+      $$PendingDocsTableUpdateCompanionBuilder,
+      (
+        PendingDocRow,
+        BaseReferences<_$AppDatabase, $PendingDocsTable, PendingDocRow>,
+      ),
+      PendingDocRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4365,4 +4999,6 @@ class $AppDatabaseManager {
       $$SyncCursorsTableTableManager(_db, _db.syncCursors);
   $$LocalDocsTableTableManager get localDocs =>
       $$LocalDocsTableTableManager(_db, _db.localDocs);
+  $$PendingDocsTableTableManager get pendingDocs =>
+      $$PendingDocsTableTableManager(_db, _db.pendingDocs);
 }

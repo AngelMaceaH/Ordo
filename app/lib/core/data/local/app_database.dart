@@ -73,6 +73,9 @@ class LocalUserStats extends Table {
   IntColumn get currentStreak => integer()();
   IntColumn get longestStreak => integer()();
 
+  /// XP already exchanged for rewards.
+  IntColumn get spentXp => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column<Object>> get primaryKey => {userId};
 }
@@ -103,6 +106,25 @@ class LocalDocs extends Table {
   Set<Column<Object>> get primaryKey => {kind, id};
 }
 
+/// Rows of [LocalDocs] changed here and not yet accepted by the server.
+@DataClassName('PendingDocRow')
+class PendingDocs extends Table {
+  TextColumn get kind => text()();
+  TextColumn get id => text()();
+
+  /// The row to upsert as JSON; with `deleted_at` it is a removal.
+  TextColumn get data => text()();
+
+  /// New on every edit; guards against dropping one made during a push.
+  TextColumn get stamp => text()();
+
+  /// Set when the server refused it; not sent again until edited.
+  TextColumn get syncError => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {kind, id};
+}
+
 @DriftDatabase(
   tables: [
     LocalTransactions,
@@ -110,6 +132,7 @@ class LocalDocs extends Table {
     LocalUserStats,
     SyncCursors,
     LocalDocs,
+    PendingDocs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -127,7 +150,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -174,6 +197,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 8) {
         await m.addColumn(localAccounts, localAccounts.statementDay);
         await m.createTable(localDocs);
+      }
+      if (from < 9) {
+        await m.addColumn(localUserStats, localUserStats.spentXp);
+        await m.createTable(pendingDocs);
       }
     },
   );

@@ -25,6 +25,8 @@ const List<_Phone> _phones = [
   (size: Size(360, 640), keyboard: 290, text: 1),
   (size: Size(360, 640), keyboard: 290, text: 1.3),
   (size: Size(393, 851), keyboard: 340, text: 1.3),
+  // The biggest letters of Android.
+  (size: Size(360, 780), keyboard: 300, text: 2),
 ];
 
 /// The status bar, and Android's three buttons.
@@ -47,7 +49,7 @@ final List<(String, String, List<Finder>, Finder)> windows = [
   (
     'account',
     AppRoutes.accounts,
-    [find.text('Agregar cuenta')],
+    [_key('accounts.add')],
     _key('account.save'),
   ),
   (
@@ -117,6 +119,49 @@ final List<(String, String, List<Finder>, Finder)> windows = [
     AppRoutes.goals,
     [_key('goal.Fondo de emergencia')],
     _key('goal.save'),
+  ),
+  (
+    'weight',
+    AppRoutes.fitness,
+    [_key('shell.add')],
+    _key('weight.save'),
+  ),
+  (
+    'habit',
+    AppRoutes.fitness,
+    [_key('fitness.addHabit')],
+    _key('habit.save'),
+  ),
+  (
+    'habit amount',
+    AppRoutes.fitness,
+    [_key('fitness.addHabit'), find.text('Por cantidad')],
+    _key('habit.save'),
+  ),
+  (
+    'routine',
+    AppRoutes.fitnessTraining,
+    [_key('training.edit')],
+    _key('training.save'),
+  ),
+  (
+    'edit habit',
+    AppRoutes.fitness,
+    [_key('habit.edit.Ejercicio')],
+    _key('habit.save'),
+  ),
+  (
+    'weight settings',
+    AppRoutes.fitnessProgress,
+    [_key('progress.weightSettings')],
+    _key('weightSettings.save'),
+  ),
+  ('reward', AppRoutes.rewards, [_key('shell.add')], _key('reward.save')),
+  (
+    'redeem',
+    AppRoutes.rewards,
+    [_key('reward.redeem.Café con postre')],
+    _key('reward.redeem.confirm'),
   ),
   (
     'Kash',
@@ -215,6 +260,33 @@ void main() {
       });
     }
 
+    testWidgets('the menu reaches every module at ${_name(phone)}', (
+      tester,
+    ) async {
+      await open(tester, phone);
+      await tester.tap(_key('shell.menu'));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('module.menu.close'), _bottom, 'close');
+      _reachable(tester, _key('module.menu.settings'), _bottom, 'settings');
+      await tester.scrollUntilVisible(
+        _key('module.xp'),
+        100,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+      );
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('module.xp'), _bottom, 'last module');
+    });
+
+    // Nothing is written in it, so without the keyboard.
+    testWidgets('the week can be closed at ${_name(phone)}', (tester) async {
+      final container = await open(tester, phone);
+      container.read(routerProvider).go(AppRoutes.fitnessProgress);
+      await tester.pumpAndSettle();
+      await tester.tap(_key('progress.week'));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('week.done'), _bottom, 'week');
+    });
+
     testWidgets('every page fits ${_name(phone)}', (tester) async {
       final container = await open(tester, phone);
       for (final route in sampleRoutes) {
@@ -223,9 +295,12 @@ void main() {
         expect(tester.takeException(), isNull, reason: route);
         final list = find.byType(Scrollable).hitTestable();
         if (list.evaluate().isNotEmpty) {
-          await tester.drag(list.first, const Offset(0, -6000));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: '$route, its end');
+          // By parts: what is skipped is never laid out.
+          for (var i = 0; i < 8; i++) {
+            await tester.drag(list.first, const Offset(0, -500));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: '$route, below');
+          }
         }
         _keyboard(tester, phone.keyboard);
         await tester.pumpAndSettle();
