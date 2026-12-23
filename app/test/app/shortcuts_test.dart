@@ -48,6 +48,8 @@ void main() {
       expect(find.byType(AddTransactionSheet), findsNothing);
       await press(tester, LogicalKeyboardKey.digit2);
       expect(path(), AppRoutes.fitness);
+      await press(tester, LogicalKeyboardKey.digit4);
+      expect(path(), AppRoutes.life);
       await press(tester, LogicalKeyboardKey.digit1);
       expect(path(), AppRoutes.home);
 

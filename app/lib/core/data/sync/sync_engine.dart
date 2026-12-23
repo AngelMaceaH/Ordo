@@ -63,11 +63,14 @@ final class SyncEngine {
     'daily_checkins',
     'training_plans',
     'rewards',
+    'life_goals',
+    'life_goal_steps',
   ];
 
   static const Map<String, String> _parents = {
     'habit_logs': 'habits',
     'training_plans': 'habits',
+    'life_goal_steps': 'life_goals',
   };
 
   /// Closes made here wait in `local_docs` with their month (`2026-12-01`)

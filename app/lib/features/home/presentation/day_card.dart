@@ -17,11 +17,13 @@ import 'package:ordo/features/fitness/presentation/burst.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/training_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/life/presentation/life_providers.dart';
+import 'package:ordo/features/life/presentation/life_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// The day of the other modules on Inicio, each in its own color: the habits,
-/// marked from here with a tap, the training and the level. Nothing for who
-/// has no habits.
+/// marked from here with a tap, the training, the next step of a goal and the
+/// level. Nothing for who has no habits.
 class DayCard extends ConsumerWidget {
   const DayCard({super.key});
 
@@ -36,6 +38,8 @@ class DayCard extends ConsumerWidget {
     final theme = Theme.of(context).textTheme;
     final green = OrdoColors.palette.of(AppModule.fitness).indigoLight;
     final gold = OrdoColors.palette.of(AppModule.xp).indigoLight;
+    final blue = OrdoColors.palette.of(AppModule.life).indigoLight;
+    final step = ref.watch(stepSoonProvider);
     final share = dayShare(habits, today);
     final left = habits.where((h) => !h.doneOn(today)).length;
     final plan = ref.watch(trainingPlanProvider).value;
@@ -123,6 +127,15 @@ class DayCard extends ConsumerWidget {
                 text: 'Hoy toca: ${workout.focus.label}',
                 detail: '${workout.minutes} min',
                 route: AppRoutes.fitnessTraining,
+              ),
+            if (step != null)
+              _Line(
+                key: const Key('home.day.step'),
+                icon: Icons.flag_outlined,
+                color: blue,
+                text: step.name,
+                detail: stepDay(step.dueOn!, today),
+                route: AppRoutes.life,
               ),
             _Line(
               key: const Key('home.day.level'),

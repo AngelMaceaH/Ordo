@@ -156,6 +156,25 @@ final List<(String, String, List<Finder>, Finder)> windows = [
     [_key('progress.weightSettings')],
     _key('weightSettings.save'),
   ),
+  ('life goal', AppRoutes.life, [_key('shell.add')], _key('life.goal.save')),
+  (
+    'edit life goal',
+    AppRoutes.life,
+    [_key('life.edit.Estudiar diseño')],
+    _key('life.goal.save'),
+  ),
+  (
+    'step',
+    AppRoutes.life,
+    [_key('life.addStep.Estudiar diseño')],
+    _key('life.step.save'),
+  ),
+  (
+    'edit step',
+    AppRoutes.life,
+    [_key('life.step.edit.Inscribirme')],
+    _key('life.step.save'),
+  ),
   ('reward', AppRoutes.rewards, [_key('shell.add')], _key('reward.save')),
   (
     'redeem',

@@ -21,6 +21,12 @@ enum AppModule {
     'Tu nivel y los premios que canjeas',
     Icons.emoji_events_outlined,
     AppRoutes.rewards,
+  ),
+  life(
+    'Metas de vida',
+    'Lo que quieres lograr, paso a paso',
+    Icons.flag_outlined,
+    AppRoutes.life,
   );
 
   const AppModule(this.label, this.about, this.icon, this.home);
@@ -44,6 +50,7 @@ enum AppModule {
     AppRoutes.fitnessFood ||
     AppRoutes.fitnessProgress => fitness,
     AppRoutes.rewards || AppRoutes.level => xp,
+    AppRoutes.life || AppRoutes.lifeDone => life,
     _ => finance,
   };
 }

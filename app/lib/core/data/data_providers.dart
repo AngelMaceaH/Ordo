@@ -15,6 +15,8 @@ import 'package:ordo/features/finance/domain/repositories/transaction_repository
 import 'package:ordo/features/fitness/data/local_fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/life/data/local_life_repository.dart';
+import 'package:ordo/features/life/domain/life_goal.dart';
 import 'package:ordo/features/planning/data/planning_store.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/rewards/data/reward_store.dart';
@@ -83,6 +85,13 @@ final _docStoreProvider = Provider<DocStore>(
 
 final fitnessRepositoryProvider = Provider<FitnessRepository>(
   (ref) => LocalFitnessRepository(
+    ref.watch(_docStoreProvider),
+    ref.watch(currentUserIdProvider),
+  ),
+);
+
+final lifeRepositoryProvider = Provider<LifeRepository>(
+  (ref) => LocalLifeRepository(
     ref.watch(_docStoreProvider),
     ref.watch(currentUserIdProvider),
   ),

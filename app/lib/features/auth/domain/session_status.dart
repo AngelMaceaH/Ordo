@@ -33,6 +33,10 @@ abstract final class AppRoutes {
   /// What the XP buys, and where it came from.
   static const String rewards = '/xp';
   static const String level = '/xp/level';
+
+  /// Goals that are neither money nor health.
+  static const String life = '/life';
+  static const String lifeDone = '/life/done';
   static const String settings = '/settings';
 
   /// Old address of the capture page, now a section of [settings].

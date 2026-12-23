@@ -14,6 +14,7 @@ Ordo es una aplicación personal para organizar finanzas, metas y hábitos. Esta
 - **Recordatorios de tomar agua (si el usuario los activa en ese dispositivo).** El horario elegido se queda en el dispositivo. El aviso muestra cuánta agua lleva el usuario ese día.
 - **Cálculo del sueño (solo Android, si el usuario da el acceso).** Con el permiso de datos de uso, Ordo mira cuándo se encendió, apagó, bloqueó y desbloqueó la pantalla en los últimos días para calcular cuánto durmió el usuario. Android incluye en esa lista las apps abiertas; Ordo las descarta sin leerlas ni guardarlas. Las horas de uso no salen del teléfono: solo se guardan los minutos dormidos, como si el usuario los anotara.
 - **Hábitos, peso y recompensas:** los hábitos que el usuario crea y los días que marca, su rutina de ejercicio (objetivo, días, duración, lugar y nivel), los pesos que registra, su peso meta, cuánto durmió y cómo se sintió cada día, y las recompensas que define y canjea. El peso, el sueño y el ánimo son datos de salud: solo se usan para mostrarle al usuario su propio progreso.
+- **Metas de vida:** las metas que el usuario escribe, por qué le importan, sus pasos y sus fechas. No se envían al Chat.
 
 Ordo no lee el correo personal de ningún usuario. Solo lee lo que el usuario decide reenviar a la bandeja de Ordo.
 

@@ -22,6 +22,7 @@ import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/gamification/presentation/xp_watcher.dart';
+import 'package:ordo/features/life/presentation/goal_sheet.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
 import 'package:ordo/features/rewards/presentation/reward_sheet.dart';
 import 'package:ordo/features/updates/presentation/update_prompt.dart';
@@ -145,6 +146,21 @@ const _xpSections = [
   ),
 ];
 
+const _lifeSections = [
+  _Dest(
+    [AppRoutes.life],
+    'Metas',
+    Icons.flag_outlined,
+    Icons.flag,
+  ),
+  _Dest(
+    [AppRoutes.lifeDone],
+    'Logradas',
+    Icons.verified_outlined,
+    Icons.verified,
+  ),
+];
+
 /// In every module. On phones each page has it in its header, and no section
 /// of the bar is marked while it is open.
 const _chat = _Dest(
@@ -160,6 +176,7 @@ List<_Dest> _sectionsOf(AppModule module) => [
     AppModule.finance => _financeSections,
     AppModule.fitness => _fitnessSections,
     AppModule.xp => _xpSections,
+    AppModule.life => _lifeSections,
   },
   _chat,
 ];
@@ -185,6 +202,10 @@ List<_Dest> _phoneSectionsOf(AppModule module) => [
         'Nueva recompensa',
         (context) => unawaited(showRewardSheet(context)),
       ),
+      AppModule.life => (
+        'Nueva meta de vida',
+        (context) => unawaited(showGoalSheet(context)),
+      ),
     };
 
 /// Where there is always a keyboard.
@@ -197,6 +218,7 @@ const List<(String, String)> keyboardShortcuts = [
   ('Ctrl + 1', 'Control Monetario'),
   ('Ctrl + 2', 'Bienestar'),
   ('Ctrl + 3', 'Recompensas'),
+  ('Ctrl + 4', 'Metas de vida'),
 ];
 
 /// Navigation frame around the signed-in screens, in the colors of the
@@ -245,6 +267,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         context.go(AppRoutes.fitness);
       case LogicalKeyboardKey.digit3:
         context.go(AppRoutes.rewards);
+      case LogicalKeyboardKey.digit4:
+        context.go(AppRoutes.life);
       default:
         return false;
     }

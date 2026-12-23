@@ -39,6 +39,7 @@ import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/life/domain/life_goal.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
@@ -83,6 +84,8 @@ const List<String> sampleRoutes = [
   AppRoutes.fitnessProgress,
   AppRoutes.rewards,
   AppRoutes.level,
+  AppRoutes.life,
+  AppRoutes.lifeDone,
   AppRoutes.settings,
 ];
 
@@ -309,6 +312,97 @@ final class _Planning implements PlanningRepository {
   Future<Map<String, int>> xpEarned(DateTime from, DateTime to) async => {
     'income_logged': 180,
   };
+}
+
+/// In-memory goals of life.
+final class FakeLife implements LifeRepository {
+  FakeLife({bool empty = false}) {
+    if (empty) return;
+    final today = dayOf(DateTime.now());
+    goals = [
+      LifeGoal(
+        id: 'l1',
+        name: 'Estudiar diseño',
+        icon: 'school',
+        why: 'Quiero hacer mis propios proyectos.',
+        targetOn: addDays(today, 200),
+        createdAt: today,
+      ),
+      LifeGoal(
+        id: 'l2',
+        name: 'Viaje a Roatán',
+        icon: 'travel',
+        createdAt: today,
+      ),
+      LifeGoal(
+        id: 'l3',
+        name: 'Sacar la licencia',
+        icon: 'directions_car',
+        doneOn: addDays(today, -10),
+        createdAt: today,
+      ),
+    ];
+    steps = [
+      GoalStep(
+        id: 's1',
+        goalId: 'l1',
+        name: 'Comparar tres cursos',
+        doneOn: addDays(today, -2),
+      ),
+      GoalStep(
+        id: 's2',
+        goalId: 'l1',
+        name: 'Inscribirme',
+        position: 1,
+        dueOn: addDays(today, 1),
+      ),
+      GoalStep(
+        id: 's3',
+        goalId: 'l2',
+        name: 'Elegir las fechas',
+        doneOn: today,
+      ),
+    ];
+  }
+
+  List<LifeGoal> goals = [];
+  List<GoalStep> steps = [];
+  final _changed = StreamController<void>.broadcast();
+
+  Stream<T> _watch<T>(T Function() read) async* {
+    yield read();
+    yield* _changed.stream.map((_) => read());
+  }
+
+  @override
+  Stream<List<LifeGoal>> watchGoals() => _watch(() => [...goals]);
+  @override
+  Stream<List<GoalStep>> watchSteps() => _watch(() => [...steps]);
+
+  @override
+  Future<void> saveGoal(LifeGoal goal) async {
+    goals = [...goals.where((g) => g.id != goal.id), goal];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> saveStep(GoalStep step) async {
+    steps = [...steps.where((s) => s.id != step.id), step];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeStep(GoalStep step) async {
+    steps = [...steps.where((s) => s.id != step.id)];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeGoal(GoalPlan plan) async {
+    goals = [...goals.where((g) => g.id != plan.goal.id)];
+    steps = [...steps.where((s) => s.goalId != plan.goal.id)];
+    _changed.add(null);
+  }
 }
 
 /// In-memory habits and weight.
@@ -557,6 +651,7 @@ ProviderContainer sampleContainer({
   PhoneActivity? activity,
   WaterReminder? water,
   PaymentReminder? payments,
+  FakeLife? life,
   Map<String, Money>? balances,
 }) => ProviderContainer(
   overrides: [
@@ -591,6 +686,7 @@ ProviderContainer sampleContainer({
     fitnessRepositoryProvider.overrideWithValue(
       fitness ?? FakeFitness(empty: empty),
     ),
+    lifeRepositoryProvider.overrideWithValue(life ?? FakeLife(empty: empty)),
     rewardsRepositoryProvider.overrideWithValue(
       rewards ?? FakeRewards(empty: empty),
     ),
