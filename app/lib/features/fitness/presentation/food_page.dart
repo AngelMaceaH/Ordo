@@ -18,6 +18,7 @@ import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/habit_card.dart';
 import 'package:ordo/features/fitness/presentation/habit_sheet.dart';
 import 'package:ordo/features/fitness/presentation/water_glass.dart';
+import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 
 /// The water of the day and what the user wants to eat better. Without
 /// calories.
@@ -49,6 +50,8 @@ class FoodPage extends ConsumerWidget {
                       const SizedBox(height: OrdoSpace.sm),
                       AmountDays(progress: water, color: OrdoColors.sky),
                     ],
+                    const SizedBox(height: OrdoSpace.sm),
+                    const WaterReminderCard(),
                   ],
                 ],
               );

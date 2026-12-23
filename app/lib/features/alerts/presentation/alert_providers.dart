@@ -98,7 +98,9 @@ final alertResolverProvider = Provider<Future<void> Function(AlertClick)>(
     await switch (click.action) {
       AlertAction.confirm => repo.confirm(id),
       AlertAction.discard => repo.delete(id),
-      AlertAction.open => Future<void>.value(),
+      AlertAction.open ||
+      AlertAction.openWater ||
+      AlertAction.drinkWater => Future<void>.value(),
     };
   },
 );

@@ -17,14 +17,22 @@ final class ChannelSystemAlerts implements SystemAlerts {
 
   final _clicks = StreamController<AlertClick>.broadcast();
 
-  /// `confirm:<id>`, `discard:<id>` or empty for the notification itself.
+  /// `confirm:<id>`, `discard:<id>` or empty for the notification itself;
+  /// `water` and `water:drink` for the one of the water.
   static AlertClick parseClick(String arguments) {
+    if (arguments == 'water') {
+      return (action: AlertAction.openWater, movementId: null);
+    }
+    if (arguments == 'water:drink') {
+      return (action: AlertAction.drinkWater, movementId: null);
+    }
     final [name, ...rest] = arguments.split(':');
     final action = AlertAction.values.asNameMap()[name];
-    if (action == null || rest.isEmpty) {
+    if (action != AlertAction.confirm && action != AlertAction.discard ||
+        rest.isEmpty) {
       return (action: AlertAction.open, movementId: null);
     }
-    return (action: action, movementId: rest.join(':'));
+    return (action: action!, movementId: rest.join(':'));
   }
 
   @override
@@ -36,6 +44,19 @@ final class ChannelSystemAlerts implements SystemAlerts {
         'title': alert.title,
         'body': alert.body,
         'id': ?alert.movementId,
+      }) ??
+      false;
+
+  @override
+  Future<bool> remindWater({
+    required String title,
+    required String body,
+    required String button,
+  }) async =>
+      await _channel.invokeMethod<bool>('show', {
+        'title': title,
+        'body': body,
+        'water': button,
       }) ??
       false;
 

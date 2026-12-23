@@ -31,11 +31,13 @@ import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
 import 'package:ordo/features/fitness/domain/sleep_night.dart';
 import 'package:ordo/features/fitness/domain/training_plan.dart';
+import 'package:ordo/features/fitness/domain/water_reminder.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/fitness/presentation/bedtime_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
+import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
@@ -550,6 +552,7 @@ ProviderContainer sampleContainer({
   HabitReminder? reminder,
   BedtimeReminder? bedtime,
   PhoneActivity? activity,
+  WaterReminder? water,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -589,6 +592,7 @@ ProviderContainer sampleContainer({
     habitReminderProvider.overrideWithValue(reminder),
     bedtimeReminderProvider.overrideWithValue(bedtime),
     phoneActivityProvider.overrideWithValue(activity),
+    waterReminderProvider.overrideWithValue(water),
     syncFirstProvider.overrideWithValue(() async {}),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     if (!week) pendingWeekProvider.overrideWithValue(null),

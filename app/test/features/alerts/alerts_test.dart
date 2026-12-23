@@ -31,6 +31,13 @@ final class _FakeAlerts implements SystemAlerts {
   }
 
   @override
+  Future<bool> remindWater({
+    required String title,
+    required String body,
+    required String button,
+  }) async => works;
+
+  @override
   Stream<AlertClick> get clicks => const Stream.empty();
 }
 
@@ -141,6 +148,15 @@ void main() {
     expect(ChannelSystemAlerts.parseClick(''), open);
     expect(ChannelSystemAlerts.parseClick('confirm'), open);
     expect(ChannelSystemAlerts.parseClick('other:1'), open);
+    expect(ChannelSystemAlerts.parseClick('openWater:1'), open);
+    expect(ChannelSystemAlerts.parseClick('water'), (
+      action: AlertAction.openWater,
+      movementId: null,
+    ));
+    expect(ChannelSystemAlerts.parseClick('water:drink'), (
+      action: AlertAction.drinkWater,
+      movementId: null,
+    ));
     expect(ChannelSystemAlerts.parseClick('confirm:a-1'), (
       action: AlertAction.confirm,
       movementId: 'a-1',

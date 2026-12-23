@@ -9,7 +9,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** Bridge to `HabitReminder` and `BedtimeReminder` in Dart. */
+/** Bridge to `HabitReminder`, `BedtimeReminder` and `WaterReminder` in Dart. */
 class ReminderChannelHandler(private val activity: Activity) : MethodChannel.MethodCallHandler {
     /** What to turn on once the user answers Android's question. */
     private var asking: Pair<() -> Unit, MethodChannel.Result>? = null
@@ -45,6 +45,38 @@ class ReminderChannelHandler(private val activity: Activity) : MethodChannel.Met
             }
             "turnOffBedtime" -> {
                 BedtimeReminder.turnOff(activity)
+                result.success(null)
+            }
+            "water" -> result.success(
+                WaterReminder.times(activity)?.let { mapOf("from" to it.from, "to" to it.to, "every" to it.every) },
+            )
+            "setWater" -> {
+                val times = WaterTimes(
+                    call.argument<Int>("from")!!,
+                    call.argument<Int>("to")!!,
+                    call.argument<Int>("every")!!,
+                )
+                turnOn(result) { WaterReminder.turnOn(activity, times) }
+            }
+            "turnOffWater" -> {
+                WaterReminder.turnOff(activity)
+                result.success(null)
+            }
+            "tellWater" -> {
+                WaterReminder.tell(
+                    activity,
+                    call.argument<String>("day")!!,
+                    call.argument<Int>("amount")!!,
+                    call.argument<Int>("goal")!!,
+                    call.argument<Int>("step")!!,
+                    call.argument<String>("unit")!!,
+                    call.argument<String>("button")!!,
+                )
+                result.success(null)
+            }
+            "waterAnswered" -> result.success(WaterReminder.drunk(activity))
+            "forgetWater" -> {
+                WaterReminder.forgetDrunk(activity, call.arguments<Map<String, Int>>()!!)
                 result.success(null)
             }
             else -> result.notImplemented()
