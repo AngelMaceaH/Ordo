@@ -3,16 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ordo/app/module.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/app_footer.dart';
+import 'package:ordo/app/ui/module_switcher.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
+import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
+import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/gamification/presentation/xp_watcher.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
+import 'package:ordo/features/rewards/presentation/reward_sheet.dart';
 import 'package:ordo/features/updates/presentation/update_prompt.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
@@ -47,7 +53,7 @@ class _Dest {
   final String? parent;
 }
 
-const _destinations = [
+const _financeSections = [
   _Dest(
     [AppRoutes.home, AppRoutes.pending],
     'Inicio',
@@ -84,113 +90,228 @@ const _destinations = [
     Icons.track_changes_outlined,
     Icons.track_changes,
   ),
+];
+
+const _fitnessSections = [
   _Dest(
-    [AppRoutes.advisor],
-    'Chat',
-    Icons.chat_bubble_outline,
-    Icons.chat_bubble,
-    parent: AppRoutes.home,
+    [AppRoutes.fitness],
+    'Hoy',
+    Icons.check_circle_outline,
+    Icons.check_circle,
+  ),
+  _Dest(
+    [AppRoutes.fitnessProgress],
+    'Progreso',
+    Icons.show_chart,
+    Icons.show_chart,
   ),
 ];
 
+const _xpSections = [
+  _Dest(
+    [AppRoutes.rewards],
+    'Canjear',
+    Icons.redeem_outlined,
+    Icons.redeem,
+  ),
+  _Dest(
+    [AppRoutes.level],
+    'Nivel',
+    Icons.military_tech_outlined,
+    Icons.military_tech,
+  ),
+];
+
+/// In every module. On phones each page has it in its header, and no section
+/// of the bar is marked while it is open.
+const _chat = _Dest(
+  [AppRoutes.advisor],
+  'Chat',
+  Icons.chat_bubble_outline,
+  Icons.chat_bubble,
+  parent: AppRoutes.advisor,
+);
+
+List<_Dest> _sectionsOf(AppModule module) => [
+  ...switch (module) {
+    AppModule.finance => _financeSections,
+    AppModule.fitness => _fitnessSections,
+    AppModule.xp => _xpSections,
+  },
+  _chat,
+];
+
 /// The sections of the phone's bar.
-final List<_Dest> _phoneDestinations = [
-  for (final d in _destinations)
+List<_Dest> _phoneSectionsOf(AppModule module) => [
+  for (final d in _sectionsOf(module))
     if (d.parent == null) d,
 ];
 
-/// Navigation frame around the signed-in screens.
-class AppShell extends StatelessWidget {
+/// What the phone's "+" does in each module.
+(String, void Function(BuildContext)) _addIn(AppModule module) =>
+    switch (module) {
+      AppModule.finance => (
+        'Registrar movimiento',
+        (context) => unawaited(showAddTransactionSheet(context)),
+      ),
+      AppModule.fitness => (
+        'Registrar peso',
+        (context) => unawaited(showWeightSheet(context)),
+      ),
+      AppModule.xp => (
+        'Nueva recompensa',
+        (context) => unawaited(showRewardSheet(context)),
+      ),
+    };
+
+/// Navigation frame around the signed-in screens, in the colors of the
+/// module they belong to.
+class AppShell extends StatefulWidget {
   const AppShell({required this.location, required this.child, super.key});
 
   final String location;
   final Widget child;
 
   @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  /// The settings and the chat keep the module they were opened from.
+  late AppModule _module = AppModule.of(widget.location) ?? AppModule.finance;
+
+  @override
+  void didUpdateWidget(AppShell old) {
+    super.didUpdateWidget(old);
+    _module = AppModule.of(widget.location) ?? _module;
+  }
+
+  @override
+  void dispose() {
+    // Signed out: the login has the app's own colors.
+    OrdoColors.module = AppModule.finance;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Before anything below reads a color.
+    OrdoColors.module = _module;
+    final location = widget.location;
     final width = MediaQuery.sizeOf(context).width;
     // -1 on the settings, which open from the profile.
     final wide = width >= wideLayout;
-    var index = _destinations.indexWhere((d) => d.paths.contains(location));
+    final sections = _sectionsOf(_module);
+    final phoneSections = _phoneSectionsOf(_module);
+    var index = sections.indexWhere((d) => d.paths.contains(location));
     if (!wide && index >= 0) {
-      final path = _destinations[index].parent ?? location;
-      index = _phoneDestinations.indexWhere((d) => d.paths.contains(path));
+      final path = sections[index].parent ?? location;
+      index = phoneSections.indexWhere((d) => d.paths.contains(path));
     }
     // Its place, and the bar's, is for the page while writing.
     final writing = MediaQuery.viewInsetsOf(context).bottom > 0;
-    // The bars live outside the pages' Scaffolds; ink needs a Material.
-    return Material(
-      type: MaterialType.transparency,
-      child: MonthCloseWatcher(
-        child: UpdateWatcher(
-          quiet: location == AppRoutes.home,
-          child: wide
-              ? Row(
-                  children: [
-                    _SideBar(
-                      index: index,
-                      full: width >= fullSideBar,
-                      inSettings: location == AppRoutes.settings,
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: MediaQuery.removePadding(
-                              context: context,
-                              removeBottom: true,
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: location == AppRoutes.reports
-                                        ? maxReportWidth
-                                        : maxContentWidth,
-                                  ),
-                                  child: child,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (!writing) const AppFooter(),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  children: [
-                    Expanded(
-                      child: MediaQuery.removePadding(
-                        context: context,
-                        removeBottom: true,
-                        child: child,
-                      ),
-                    ),
-                    if (!writing) ...[
-                      // The bar below keeps clear of the system's buttons.
-                      MediaQuery.removePadding(
-                        context: context,
-                        removeBottom: true,
-                        child: const AppFooter(),
-                      ),
-                      _BottomBar(index: index),
-                    ],
-                  ],
-                ),
+    return Theme(
+      data: OrdoTheme.of(OrdoColors.palette),
+      // The bars live outside the pages' Scaffolds; ink needs a Material.
+      child: Material(
+        color: OrdoColors.night,
+        child: ReminderWatcher(
+          child: XpWatcher(
+            child: MonthCloseWatcher(
+              child: UpdateWatcher(
+                quiet: location == AppRoutes.home,
+                child: wide
+                    ? _wide(width, index, writing: writing)
+                    : _phone(index, writing: writing),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+
+  Widget _wide(double width, int index, {required bool writing}) => Row(
+    children: [
+      _SideBar(
+        key: ValueKey(_module),
+        module: _module,
+        index: index,
+        full: width >= fullSideBar,
+        inSettings: widget.location == AppRoutes.settings,
+      ),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: widget.location == AppRoutes.reports
+                          ? maxReportWidth
+                          : maxContentWidth,
+                    ),
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ),
+            if (!writing) const AppFooter(),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _phone(int index, {required bool writing}) => Column(
+    children: [
+      if (!writing)
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: ModuleSwitcher(
+              current: _module,
+              shape: SwitcherShape.strip,
+            ),
+          ),
+        ),
+      Expanded(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: !writing,
+          removeBottom: true,
+          child: widget.child,
+        ),
+      ),
+      if (!writing) ...[
+        // The bar below keeps clear of the system's buttons.
+        MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: const AppFooter(),
+        ),
+        _BottomBar(key: ValueKey(_module), module: _module, index: index),
+      ],
+    ],
+  );
 }
 
 class _SideBar extends ConsumerWidget {
   const _SideBar({
+    required this.module,
     required this.index,
     required this.full,
     required this.inSettings,
+    super.key,
   });
+
+  final AppModule module;
 
   final int index;
 
@@ -232,7 +353,12 @@ class _SideBar extends ConsumerWidget {
                     else
                       const Center(child: OrdoMark(size: 34)),
                     const SizedBox(height: OrdoSpace.md),
-                    for (final (i, d) in _destinations.indexed)
+                    ModuleSwitcher(
+                      current: module,
+                      shape: full ? SwitcherShape.rows : SwitcherShape.icons,
+                    ),
+                    const SizedBox(height: OrdoSpace.sm),
+                    for (final (i, d) in _sectionsOf(module).indexed)
                       _SideItem(dest: d, selected: i == index, full: full),
                     const Spacer(),
                     const SizedBox(height: OrdoSpace.sm),
@@ -369,17 +495,20 @@ class _ProfileButton extends StatelessWidget {
   }
 }
 
-/// Phone navigation: the four sections and a "+" in the middle that
-/// registers a movement.
+/// Phone navigation: the module's sections and a "+" in the middle for what
+/// is written down most in it.
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.index});
+  const _BottomBar({required this.module, required this.index, super.key});
 
+  final AppModule module;
   final int index;
 
   @override
   Widget build(BuildContext context) {
+    final sections = _phoneSectionsOf(module);
+    final (addLabel, add) = _addIn(module);
     Widget tab(int i) {
-      final d = _phoneDestinations[i];
+      final d = sections[i];
       return Expanded(
         child: _BarItem(
           label: d.label,
@@ -399,26 +528,24 @@ class _BottomBar extends StatelessWidget {
           height: 68,
           child: Row(
             children: [
-              tab(0),
-              tab(1),
+              for (var i = 0; i < sections.length ~/ 2; i++) tab(i),
               Expanded(
                 child: Center(
                   child: IconButton.filled(
                     key: const Key('shell.add'),
-                    tooltip: 'Registrar movimiento',
+                    tooltip: addLabel,
                     style: IconButton.styleFrom(
                       backgroundColor: OrdoColors.accent,
                       foregroundColor: OrdoColors.onAccent,
                       fixedSize: const Size.square(50),
                     ),
-                    onPressed: () =>
-                        unawaited(showAddTransactionSheet(context)),
+                    onPressed: () => add(context),
                     icon: const Icon(Icons.add, size: 26),
                   ),
                 ),
               ),
-              tab(2),
-              tab(3),
+              for (var i = sections.length ~/ 2; i < sections.length; i++)
+                tab(i),
             ],
           ),
         ),

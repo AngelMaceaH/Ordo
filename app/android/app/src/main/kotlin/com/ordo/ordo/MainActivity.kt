@@ -19,9 +19,17 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private val reminder = ReminderChannelHandler(this)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NotificationChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
         UpdateChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        reminder.register(flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        reminder.onPermissionResult(requestCode)
     }
 }

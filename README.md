@@ -1,6 +1,6 @@
 # Ordo
 
-Organizador personal de vida con un toque gamificado. v1: finanzas con captura automática de gastos + XP, niveles y rachas.
+Organizador personal de vida con un toque gamificado. Tres módulos, cada uno con su color: Control Monetario (con captura automática de gastos), Bienestar (hábitos y peso) y Recompensas (nivel y premios que se canjean con el XP ganado en los otros dos).
 
 ## Estructura
 

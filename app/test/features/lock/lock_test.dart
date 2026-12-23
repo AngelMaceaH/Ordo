@@ -214,6 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     final choice = find.byKey(const Key('lock.enabled'));
     await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
     await tester.tap(choice);
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(choice).value, isTrue);

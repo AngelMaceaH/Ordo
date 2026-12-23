@@ -46,7 +46,7 @@ final class MoneyPicture {
   final List<GoalStatus> goals;
 }
 
-/// The backend's limits on facts.
+/// Most facts about money; the backend takes 90 with those of the rest.
 const int _maxFacts = 60;
 const int _maxFact = 200;
 
@@ -97,9 +97,9 @@ List<String> moneyFacts(
     for (final d in o.dues.take(14)) _dueFact(d, _day(d.due), _money(d.amount)),
     for (final b in o.budgets)
       b.left.isNegative
-          ? 'Presupuesto de ${_clean(b.category)} este mes: pasado por '
+          ? 'Presupuesto de ${cleanName(b.category)} este mes: pasado por '
                 '${_money(b.left.abs())}'
-          : 'Presupuesto de ${_clean(b.category)} este mes: quedan '
+          : 'Presupuesto de ${cleanName(b.category)} este mes: quedan '
                 '${_money(b.left)}',
   ].take(_maxFacts).toList();
 }
@@ -161,7 +161,7 @@ List<String> _monthFacts(String name, Report r) {
     if (r.startsLate)
       '$name está incompleto: sus registros empiezan el ${_day(since)}',
     for (final c in r.categories.take(5))
-      '$name gastó en ${_clean(c.label)}: ${_money(c.toDate ?? c.total)}',
+      '$name gastó en ${cleanName(c.label)}: ${_money(c.toDate ?? c.total)}',
   ];
 }
 
@@ -185,14 +185,16 @@ List<String> _forecastFacts(MoneyOutlook o) {
 
 String _goalFact(GoalStatus g) {
   final goal = g.goal;
-  return 'Meta ${_clean(goal.name)}: lleva ${_money(g.now)} de '
+  return 'Meta ${cleanName(goal.name)}: lleva ${_money(g.now)} de '
       '${_money(goal.target)}'
       '${goal.targetDate == null ? '' : ', para ${_month(goal.targetDate!)}'}'
       '${g.perMonth == null ? '' : ', necesita ${_money(g.perMonth!)} al mes'}';
 }
 
 String? _gapFact(DataGap g) => switch (g) {
-  DataGap.noSpendableAccount => null,
+  DataGap.noSpendableAccount =>
+    'Aviso: no tiene cuentas de débito ni efectivo en Ordo, así que no se '
+        'puede calcular si le alcanza una compra. Se agregan en Cuentas',
   DataGap.otherCurrency => 'Aviso: hay pagos en otra moneda sin sumar',
   DataGap.balanceNotSet => 'Aviso: hay cuentas sin saldo inicial',
   DataGap.pendingReview => 'Aviso: hay movimientos por revisar',
@@ -211,11 +213,12 @@ String _dueFact(DueItem d, String day, String amount) =>
 String _label(DueItem d) => switch (d.kind) {
   DueKind.card => 'tarjeta de crédito',
   DueKind.loan => 'cuota de préstamo',
-  DueKind.recurring => _clean(d.label),
+  DueKind.recurring => cleanName(d.label),
 };
 
-/// [text] without account or card numbers, short enough for a fact.
-String _clean(String text) {
+/// [text], written by the user, without account or card numbers and short
+/// enough for a fact.
+String cleanName(String text) {
   final s = text.replaceAll(RegExp(r'\d[\d\s-]{2,}\d'), '').trim();
   const most = _maxFact ~/ 4;
   return s.length > most ? s.substring(0, most) : s;

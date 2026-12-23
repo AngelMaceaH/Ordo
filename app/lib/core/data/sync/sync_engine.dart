@@ -35,13 +35,25 @@ final class SyncEngine {
   static const String _txCursor = 'transactions';
   static const String _accountCursor = 'accounts';
 
-  /// Tables mirrored into `local_docs` (pull only).
+  /// Tables mirrored into `local_docs`.
   static const List<String> docTables = [
     'categories',
     'budgets',
     'recurring_payments',
     'savings_goals',
     monthCloses,
+    ...editableDocs,
+    'reward_redemptions',
+  ];
+
+  /// Those also edited offline through `pending_docs`, each after the ones
+  /// it refers to.
+  static const List<String> editableDocs = [
+    'habits',
+    'habit_logs',
+    'weight_logs',
+    'fitness_settings',
+    'rewards',
   ];
 
   /// Closes made here wait in `local_docs` with their month (`2026-12-01`)
@@ -76,6 +88,7 @@ final class SyncEngine {
       try {
         await _push();
         await _pushCloses();
+        await _pushDocs();
         await _pullTransactions();
         await _pullAccounts();
         for (final table in docTables) {
@@ -129,6 +142,47 @@ final class SyncEngine {
       }
     }
   }
+
+  Future<void> _pushDocs() async {
+    final p = _db.pendingDocs;
+    for (final table in editableDocs) {
+      final rows = await (_db.select(
+        p,
+      )..where((r) => r.kind.equals(table) & r.syncError.isNull())).get();
+      for (var i = 0; i < rows.length; i += pushBatchSize) {
+        final batch = rows.skip(i).take(pushBatchSize).toList();
+        try {
+          await _pushDocBatch(table, batch);
+        } on SyncRejected {
+          for (final row in batch) {
+            try {
+              await _pushDocBatch(table, [row]);
+            } on SyncRejected catch (e) {
+              await (_db.update(p)..where((r) => _sameEdit(r, row))).write(
+                PendingDocsCompanion(syncError: Value(e.message)),
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  Future<void> _pushDocBatch(String table, List<PendingDocRow> batch) async {
+    await _remote.upsertRows(table, [
+      for (final row in batch) jsonDecode(row.data) as Map<String, dynamic>,
+    ]);
+    await _db.transaction(() async {
+      for (final row in batch) {
+        await (_db.delete(
+          _db.pendingDocs,
+        )..where((r) => _sameEdit(r, row))).go();
+      }
+    });
+  }
+
+  static Expression<bool> _sameEdit($PendingDocsTable r, PendingDocRow row) =>
+      r.kind.equals(row.kind) & r.id.equals(row.id) & r.stamp.equals(row.stamp);
 
   Future<void> _pushCloses() async {
     final d = _db.localDocs;
@@ -270,33 +324,50 @@ final class SyncEngine {
     }),
   );
 
-  /// Soft-deleted rows (`deleted_at` set) are removed locally.
+  /// Soft-deleted rows (`deleted_at` set) are removed locally. Those edited
+  /// here since are left alone.
   Future<void> _pullDocs(String table) => _pullPaged(
     cursorKey: 'doc:$table',
     fetch: (since) =>
         _remote.rowsChangedSince(table, since, limit: pullPageSize),
-    apply: (rows) => _db.batch((b) {
-      for (final row in rows) {
-        final id = row['id'] as String;
-        if (row['deleted_at'] != null) {
-          b.deleteWhere(
-            _db.localDocs,
-            (d) => d.kind.equals(table) & d.id.equals(id),
-          );
-        } else {
-          b.insert(
-            _db.localDocs,
-            LocalDocsCompanion.insert(
-              kind: table,
-              id: id,
-              data: jsonEncode(row),
-            ),
-            mode: InsertMode.insertOrReplace,
-          );
-        }
-      }
+    apply: (rows) => _db.transaction(() async {
+      final edited = {
+        for (final r in await (_db.select(
+          _db.pendingDocs,
+        )..where((r) => r.kind.equals(table))).get())
+          r.id,
+      };
+      await _db.batch((b) => _applyDocs(b, table, rows, edited));
     }),
   );
+
+  void _applyDocs(
+    Batch b,
+    String table,
+    List<Map<String, dynamic>> rows,
+    Set<String> edited,
+  ) {
+    for (final row in rows) {
+      final id = row['id'] as String;
+      if (edited.contains(id)) continue;
+      if (row['deleted_at'] != null) {
+        b.deleteWhere(
+          _db.localDocs,
+          (d) => d.kind.equals(table) & d.id.equals(id),
+        );
+      } else {
+        b.insert(
+          _db.localDocs,
+          LocalDocsCompanion.insert(
+            kind: table,
+            id: id,
+            data: jsonEncode(row),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+    }
+  }
 
   Future<void> _pullStats() async {
     final row = await _remote.userStats();
@@ -309,6 +380,7 @@ final class SyncEngine {
             totalXp: (row['total_xp'] as num).toInt(),
             currentStreak: (row['current_streak'] as num).toInt(),
             longestStreak: (row['longest_streak'] as num).toInt(),
+            spentXp: Value((row['spent_xp'] as num?)?.toInt() ?? 0),
           ),
         );
   }

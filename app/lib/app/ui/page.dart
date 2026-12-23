@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/app/ui/segmented_tabs.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 
 /// Main action of a page: a button next to the title (smaller on phones,
 /// where the bottom bar's "+" already floats).
@@ -21,6 +23,19 @@ class PageAction {
   final IconData icon;
   final VoidCallback onPressed;
   final Key? key;
+}
+
+/// Opens the chat from a phone's page; bigger screens have it in the side bar.
+class ChatButton extends StatelessWidget {
+  const ChatButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const Key('page.chat'),
+    tooltip: 'Chat',
+    icon: const Icon(Icons.chat_bubble_outline),
+    onPressed: () => context.go(AppRoutes.advisor),
+  );
 }
 
 /// Layout of a signed-in screen: title, optional subtitle, action and the
@@ -108,6 +123,7 @@ class ShellPage extends StatelessWidget {
             ),
           ),
         ],
+        if (!wide) const ChatButton(),
       ],
     );
     return Scaffold(

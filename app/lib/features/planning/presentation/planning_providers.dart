@@ -306,6 +306,19 @@ IconData categoryIcon(String key) => switch (key) {
   'loan' => Icons.request_quote_outlined,
   'percent' => Icons.percent,
   'emergency' => Icons.emergency_outlined,
+  'water' => Icons.water_drop_outlined,
+  'book' => Icons.menu_book_outlined,
+  'run' => Icons.directions_run,
+  'bike' => Icons.directions_bike,
+  'walk' => Icons.directions_walk,
+  'sleep' => Icons.bedtime_outlined,
+  'meditate' => Icons.self_improvement,
+  'fruit' => Icons.eco_outlined,
+  'no_smoking' => Icons.smoke_free,
+  'clean' => Icons.cleaning_services_outlined,
+  'game' => Icons.sports_esports_outlined,
+  'coffee' => Icons.local_cafe_outlined,
+  'music' => Icons.headphones_outlined,
   _ => Icons.sell_outlined,
 };
 
@@ -335,6 +348,38 @@ const pickableIcons = [
   'loan',
   'percent',
   'emergency',
+];
+
+const habitIcons = [
+  'fitness',
+  'run',
+  'bike',
+  'walk',
+  'water',
+  'fruit',
+  'sleep',
+  'meditate',
+  'book',
+  'school',
+  'no_smoking',
+  'clean',
+  'medical',
+  'pets',
+];
+
+const rewardIcons = [
+  'redeem',
+  'coffee',
+  'restaurant',
+  'fastfood',
+  'movie',
+  'game',
+  'music',
+  'checkroom',
+  'devices',
+  'travel',
+  'sleep',
+  'celebration',
 ];
 
 /// The budgets each month closed with.

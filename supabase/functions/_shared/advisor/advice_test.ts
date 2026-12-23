@@ -35,6 +35,17 @@ Deno.test("allows one simple operation on known amounts", async () => {
   }
 });
 
+Deno.test("XP is checked like money", async () => {
+  const req: AdviceRequest = {
+    question: "¿Qué me alcanza con mi XP?",
+    facts: ["XP para canjear: 500 XP", "Recompensa Cine: 800 XP, le faltan 300 XP"],
+    history: [],
+  };
+  const answer = "Con tus 500 XP aún no te alcanza el cine: te faltan 300 XP.";
+  assertEquals(await explain(req, says(answer)), answer);
+  await assertRejects(() => explain(req, says("Tienes 730 XP.")), Error, "unknown amounts");
+});
+
 Deno.test("asks again once when the amounts are made up", async () => {
   const replies = ["Tienes L777.77.", "Hoy puedes gastar hasta L1,200.50."];
   let calls = 0;
@@ -70,7 +81,7 @@ Deno.test("rejects payloads out of bounds", () => {
       { facts: ["a"] },
       { question: "a", facts: [] },
       { question: "a".repeat(301), facts: ["a"] },
-      { question: "a", facts: Array(61).fill("a") },
+      { question: "a", facts: Array(91).fill("a") },
       { question: "a", facts: [1] },
       { question: "a", facts: ["a"], history: Array(4).fill({ question: "a", answer: "b" }) },
     ]

@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ordo/app/router.dart';
+import 'package:ordo/core/util/dates.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/fitness/domain/habit_reminder.dart';
+
+import '../../support/sample_app.dart';
+
+final class _Reminder implements HabitReminder {
+  _Reminder({this.allowed = true});
+
+  final bool allowed;
+  ReminderTime? at;
+  final quiet = <DateTime?>[];
+
+  @override
+  Future<ReminderTime?> time() async => at;
+  @override
+  Future<bool> set(ReminderTime time) async {
+    if (allowed) at = time;
+    return allowed;
+  }
+
+  @override
+  Future<void> turnOff() async => at = null;
+  @override
+  Future<void> setQuietThrough(DateTime? day) async => quiet.add(day);
+}
+
+void main() {
+  setUpAll(loadSampleApp);
+  final today = dayOf(DateTime.now());
+
+  Future<void> open(
+    WidgetTester tester,
+    FakeFitness fitness, {
+    String route = AppRoutes.fitness,
+    HabitReminder? reminder,
+  }) async {
+    tester.view.physicalSize = const Size(375, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = sampleContainer(fitness: fitness, reminder: reminder);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(SampleApp(container: container));
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go(route);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('one tap marks a habit and another unmarks it', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    expect(find.text('0 de 3 hechos'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('habit.Ejercicio')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 de 3 hechos'), findsOneWidget);
+    expect(fitness.marks['h0'], contains(today));
+    await tester.tap(find.byKey(const Key('habit.Ejercicio')));
+    await tester.pumpAndSettle();
+    expect(fitness.marks['h0'], isNot(contains(today)));
+  });
+
+  testWidgets('yesterday can still be marked', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    await tester.tap(find.text('Ayer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('habit.Leer o estudiar')));
+    await tester.pumpAndSettle();
+    expect(fitness.marks['h2'], {addDays(today, -1)});
+  });
+
+  testWidgets('a new user starts with three habits in one tap', (tester) async {
+    final fitness = FakeFitness(empty: true);
+    await open(tester, fitness);
+    await tester.tap(find.text('Empezar con estos'));
+    await tester.pumpAndSettle();
+    expect(fitness.habits.map((h) => h.weeklyTarget), [3, 7, 4]);
+    expect(find.text('Tomar agua'), findsOneWidget);
+  });
+
+  testWidgets('the weight opens with the last one and saves today', (
+    tester,
+  ) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    await tester.tap(find.byKey(const Key('shell.add')));
+    await tester.pumpAndSettle();
+    expect(find.text('176.7'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('weight.field')), '3');
+    await tester.tap(find.byKey(const Key('weight.save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe tu peso en lb'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('weight.field')), '175,2');
+    await tester.tap(find.byKey(const Key('weight.save')));
+    await tester.pumpAndSettle();
+    expect(fitness.weights.last.day, today);
+    expect(find.text('175.2 lb'), findsOneWidget);
+  });
+
+  testWidgets('the eye hides the weight on both pages', (tester) async {
+    await open(tester, FakeFitness());
+    await tester.tap(find.byKey(const Key('fitness.hide')));
+    await tester.pumpAndSettle();
+    final weight = find.textContaining(RegExp(r'\d lb'));
+    expect(weight, findsNothing);
+    await tester.tap(find.text('Progreso'));
+    await tester.pumpAndSettle();
+    expect(weight, findsNothing);
+    expect(find.text('Tu peso está oculto'), findsOneWidget);
+  });
+
+  testWidgets('the unit changes everywhere', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness, route: AppRoutes.fitnessProgress);
+    await tester.tap(find.byKey(const Key('progress.weightSettings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kilos'));
+    await tester.pumpAndSettle();
+    expect(find.text('77.0'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('weightSettings.save')));
+    await tester.pumpAndSettle();
+    expect(find.text('80.2 kg'), findsWidgets);
+  });
+
+  testWidgets('the reminder is offered, and rests when all is done', (
+    tester,
+  ) async {
+    final reminder = _Reminder();
+    final fitness = FakeFitness();
+    await open(tester, fitness, reminder: reminder);
+    expect(reminder.quiet.last, isNull);
+    await tester.tap(find.byKey(const Key('reminder.on')));
+    await tester.pumpAndSettle();
+    expect(reminder.at, (hour: 20, minute: 0));
+    expect(find.byKey(const Key('reminder.time')), findsOneWidget);
+    for (final h in ['Ejercicio', 'Tomar agua', 'Leer o estudiar']) {
+      await tester.tap(find.byKey(Key('habit.$h')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('¡Todo listo!'), findsOneWidget);
+    expect(reminder.quiet.last, isNotNull);
+  });
+
+  testWidgets('without permission it says how to give it', (tester) async {
+    await open(tester, FakeFitness(), reminder: _Reminder(allowed: false));
+    await tester.tap(find.byKey(const Key('reminder.on')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Permite las notificaciones'), findsOneWidget);
+    expect(find.byKey(const Key('reminder.time')), findsNothing);
+  });
+}

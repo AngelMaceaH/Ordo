@@ -831,8 +831,14 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
 
 /// Grid of [pickableIcons].
 class IconPicker extends StatelessWidget {
-  const IconPicker({required this.value, required this.onChanged, super.key});
+  const IconPicker({
+    required this.value,
+    required this.onChanged,
+    this.icons = pickableIcons,
+    super.key,
+  });
 
+  final List<String> icons;
   final String value;
   final ValueChanged<String> onChanged;
 
@@ -841,7 +847,7 @@ class IconPicker extends StatelessWidget {
     spacing: 6,
     runSpacing: 6,
     children: [
-      for (final key in pickableIcons)
+      for (final key in icons)
         IconButton(
           isSelected: key == value,
           style: IconButton.styleFrom(

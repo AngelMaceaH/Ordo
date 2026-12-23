@@ -119,6 +119,37 @@ final List<(String, String, List<Finder>, Finder)> windows = [
     _key('goal.save'),
   ),
   (
+    'weight',
+    AppRoutes.fitness,
+    [_key('shell.add')],
+    _key('weight.save'),
+  ),
+  (
+    'habit',
+    AppRoutes.fitness,
+    [_key('fitness.addHabit')],
+    _key('habit.save'),
+  ),
+  (
+    'edit habit',
+    AppRoutes.fitness,
+    [_key('habit.edit.Ejercicio')],
+    _key('habit.save'),
+  ),
+  (
+    'weight settings',
+    AppRoutes.fitnessProgress,
+    [_key('progress.weightSettings')],
+    _key('weightSettings.save'),
+  ),
+  ('reward', AppRoutes.rewards, [_key('shell.add')], _key('reward.save')),
+  (
+    'redeem',
+    AppRoutes.rewards,
+    [_key('reward.redeem.Café con postre')],
+    _key('reward.redeem.confirm'),
+  ),
+  (
     'Kash',
     AppRoutes.settings,
     [find.text('Agrega tu usuario de Kash')],

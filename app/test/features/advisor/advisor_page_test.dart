@@ -80,7 +80,7 @@ void main() {
     expect(facts, contains(startsWith('Este mes, hasta hoy tuvo ingresos')));
     expect(facts, contains(startsWith('El mes pasado')));
     expect(facts.where((f) => f.contains('900,000')), isEmpty);
-    expect(facts.length, lessThanOrEqualTo(60));
+    expect(facts.length, lessThanOrEqualTo(90));
     expect(facts.every((f) => f.length <= 200), isTrue);
   });
 
@@ -110,9 +110,39 @@ void main() {
     expect(find.text('No sé'), findsOneWidget);
   });
 
-  testWidgets('asks for an account when there is none', (tester) async {
-    await open(tester, empty: true);
-    expect(find.text('Ir a Cuentas'), findsOneWidget);
+  testWidgets('without accounts it still talks, with no verdicts', (
+    tester,
+  ) async {
+    final ai = _FakeAdvice(() async => 'Aún no tienes hábitos.');
+    await open(tester, empty: true, advice: ai);
+    await ask(tester, '¿Cómo van mis hábitos?');
+    expect(find.text('Aún no tienes hábitos.'), findsOneWidget);
+    await ask(tester, 'Un carro de L 900,000');
+    expect(find.byKey(const Key('advisor.details')), findsNothing);
+    expect(
+      ai.asked.last.facts,
+      contains(startsWith('Aviso: no tiene cuentas de débito')),
+    );
+  });
+
+  testWidgets('knows the habits and the rewards, not the weight', (
+    tester,
+  ) async {
+    final ai = _FakeAdvice(() async => 'Vas bien.');
+    await open(tester, advice: ai);
+    await ask(tester, 'Un carro de L 900,000');
+    await ask(tester, '¿Cómo van mis hábitos?');
+    final facts = ai.asked.last.facts;
+    expect(facts, contains(startsWith('Hábito Tomar agua: ')));
+    expect(facts, contains('Recompensa Café con postre: 150 XP, le alcanza'));
+    expect(
+      facts,
+      contains('Recompensa Noche de cine: 800 XP, le faltan 300 XP'),
+    );
+    expect(facts.where((f) => f.contains('900,000')), isEmpty);
+    expect(facts.where((f) => RegExp(r'\d (lb|kg)').hasMatch(f)), isEmpty);
+    expect(facts.length, lessThanOrEqualTo(90));
+    expect(facts.every((f) => f.length <= 200), isTrue);
   });
 
   testWidgets('adds the explanation and follows the conversation', (
@@ -196,6 +226,10 @@ void main() {
     expect(
       maskAmounts(r'Tienes L1,200.50, 500 lempiras y $60 en 31 días.'),
       r'Tienes L ••••, L •••• lempiras y $ •••• en 31 días.',
+    );
+    expect(
+      maskAmounts('Tienes 1,250 XP y 1,250,000 XP, y ahorraste 1,250.'),
+      'Tienes 1,250 XP y 1,250,000 XP, y ahorraste L ••••.',
     );
   });
 }

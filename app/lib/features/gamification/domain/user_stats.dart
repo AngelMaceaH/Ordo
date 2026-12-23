@@ -7,6 +7,7 @@ final class UserStats {
     required this.totalXp,
     required this.currentStreak,
     required this.longestStreak,
+    this.spentXp = 0,
   });
 
   static const UserStats empty = UserStats(
@@ -18,6 +19,12 @@ final class UserStats {
   final int totalXp;
   final int currentStreak;
   final int longestStreak;
+
+  /// XP already exchanged for rewards. The level does not go down with it.
+  final int spentXp;
+
+  /// XP left to exchange.
+  int get balance => totalXp - spentXp;
 
   LevelProgress get progress => LevelCurve.progressFor(totalXp);
 }

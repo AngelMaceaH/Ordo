@@ -10,6 +10,7 @@ import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/advisor/domain/advice.dart';
 import 'package:ordo/features/advisor/presentation/advisor_providers.dart';
 import 'package:ordo/features/auth/domain/auth_repository.dart';
@@ -22,6 +23,11 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/fitness/domain/fitness_repository.dart';
+import 'package:ordo/features/fitness/domain/habit.dart';
+import 'package:ordo/features/fitness/domain/habit_reminder.dart';
+import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
@@ -31,6 +37,7 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
+import 'package:ordo/features/rewards/domain/reward.dart';
 import 'package:ordo/features/updates/domain/update_ports.dart';
 import 'package:ordo/features/updates/presentation/update_providers.dart';
 
@@ -56,6 +63,10 @@ const List<String> sampleRoutes = [
   AppRoutes.recurring,
   AppRoutes.goals,
   AppRoutes.monthClose,
+  AppRoutes.fitness,
+  AppRoutes.fitnessProgress,
+  AppRoutes.rewards,
+  AppRoutes.level,
   AppRoutes.settings,
 ];
 
@@ -281,6 +292,151 @@ final class _Planning implements PlanningRepository {
   };
 }
 
+/// In-memory habits and weight.
+final class FakeFitness implements FitnessRepository {
+  FakeFitness({bool empty = false}) {
+    if (empty) return;
+    final today = dayOf(DateTime.now());
+    for (final (i, h) in starterHabits.indexed) {
+      habits.add(
+        Habit(
+          id: 'h$i',
+          name: h.name,
+          icon: h.icon,
+          weeklyTarget: h.weeklyTarget,
+        ),
+      );
+    }
+    marks['h0'] = {for (var d = 7; d < 60; d += 2) addDays(today, -d)};
+    marks['h1'] = {for (var d = 1; d < 40; d++) addDays(today, -d)};
+    weights.addAll([
+      for (var w = 10; w >= 1; w--)
+        WeightEntry(day: addDays(today, -7 * w), grams: 80000 + w * 150),
+    ]);
+  }
+
+  final habits = <Habit>[];
+  final marks = <String, Set<DateTime>>{};
+  final weights = <WeightEntry>[];
+  FitnessSettings settings = const FitnessSettings(targetGrams: 77000);
+  final _changed = StreamController<void>.broadcast();
+
+  Stream<T> _watch<T>(T Function() read) async* {
+    yield read();
+    yield* _changed.stream.map((_) => read());
+  }
+
+  @override
+  Stream<List<Habit>> watchHabits() => _watch(() => [...habits]);
+  @override
+  Stream<Map<String, Set<DateTime>>> watchMarks() => _watch(
+    () => {
+      for (final e in marks.entries) e.key: {...e.value},
+    },
+  );
+  @override
+  Stream<List<WeightEntry>> watchWeights() => _watch(
+    () => [...weights]..sort((a, b) => a.day.compareTo(b.day)),
+  );
+  @override
+  Stream<FitnessSettings> watchSettings() => _watch(() => settings);
+
+  @override
+  Future<void> saveHabit(Habit habit) async {
+    final at = habits.indexWhere((h) => h.id == habit.id);
+    at < 0 ? habits.add(habit) : habits[at] = habit;
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeHabit(Habit habit) async {
+    habits.removeWhere((h) => h.id == habit.id);
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> mark(String habitId, DateTime day, {required bool done}) async {
+    final days = marks[habitId] ??= {};
+    done ? days.add(day) : days.remove(day);
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> saveWeight(WeightEntry entry) async {
+    weights
+      ..removeWhere((w) => w.day == entry.day)
+      ..add(entry);
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeWeight(WeightEntry entry) async {
+    weights.removeWhere((w) => w.day == entry.day);
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> saveSettings(FitnessSettings settings) async {
+    this.settings = settings;
+    _changed.add(null);
+  }
+}
+
+/// In-memory rewards; [outcome] is what the server answers.
+final class FakeRewards implements RewardsRepository {
+  FakeRewards({bool empty = false}) {
+    if (empty) return;
+    rewards.addAll(const [
+      Reward(id: 'r1', name: 'Café con postre', icon: 'coffee', cost: 150),
+      Reward(id: 'r2', name: 'Noche de cine', icon: 'movie', cost: 800),
+    ]);
+    taken.add(
+      Redemption(
+        id: 't1',
+        name: 'Helado',
+        icon: 'redeem',
+        cost: 100,
+        at: DateTime(2026, 12, 20),
+      ),
+    );
+  }
+
+  final rewards = <Reward>[];
+  final taken = <Redemption>[];
+  final redeemed = <(String, String)>[];
+  RedeemOutcome outcome = RedeemOutcome.done;
+  final _changed = StreamController<void>.broadcast();
+
+  @override
+  Stream<List<Reward>> watchRewards() async* {
+    yield [...rewards];
+    yield* _changed.stream.map((_) => [...rewards]);
+  }
+
+  @override
+  Stream<List<Redemption>> watchRedemptions() => Stream.value([...taken]);
+
+  @override
+  Future<void> save(Reward reward) async {
+    rewards
+      ..removeWhere((r) => r.id == reward.id)
+      ..add(reward);
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> remove(Reward reward) async {
+    rewards.removeWhere((r) => r.id == reward.id);
+    _changed.add(null);
+  }
+
+  @override
+  Future<RedeemOutcome> redeem(Reward reward, String redemptionId) async {
+    redeemed.add((reward.id, redemptionId));
+    return outcome;
+  }
+}
+
 /// The AI out of reach.
 final class NoAdvice implements AdviceService {
   const NoAdvice();
@@ -306,6 +462,9 @@ ProviderContainer sampleContainer({
   DeviceAuth? deviceAuth,
   UpdateInstaller? installer,
   ReleaseSource? releases,
+  FakeFitness? fitness,
+  FakeRewards? rewards,
+  HabitReminder? reminder,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -336,6 +495,13 @@ ProviderContainer sampleContainer({
       FakeTransactions(movements ?? (empty ? const [] : sampleMovements())),
     ),
     planningRepositoryProvider.overrideWithValue(_Planning(empty: empty)),
+    fitnessRepositoryProvider.overrideWithValue(
+      fitness ?? FakeFitness(empty: empty),
+    ),
+    rewardsRepositoryProvider.overrideWithValue(
+      rewards ?? FakeRewards(empty: empty),
+    ),
+    habitReminderProvider.overrideWithValue(reminder),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
