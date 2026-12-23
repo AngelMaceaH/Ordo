@@ -52,27 +52,11 @@ La app queda en `app/build/windows/x64/runner/Release/`. Copia esa carpeta compl
 
 **Android**
 
-Crea una sola vez tu llave de firma y guárdala fuera del repo. Todas las actualizaciones deben firmarse con la misma llave.
-
 ```powershell
-keytool -genkey -v -keystore $env:USERPROFILE\ordo-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias ordo
+./tool/publish_android.ps1 -Notes 'Lo nuevo de esta versión.'
 ```
 
-Luego crea `app/android/key.properties` (Git lo ignora):
-
-```properties
-storeFile=C:/Users/<tu usuario>/ordo-release.jks
-storePassword=<tu contraseña>
-keyAlias=ordo
-keyPassword=<tu contraseña>
-```
-
-```powershell
-cd app
-flutter build apk --release --dart-define-from-file=env/local.json
-```
-
-El APK queda en `app/build/app/outputs/flutter-apk/app-release.apk`. Pásalo al teléfono y ábrelo; Android pedirá permitir apps de origen desconocido. Sin `key.properties` el APK se firma con la llave de depuración de esta PC, que sirve para probar.
+Compila la app y la publica; los teléfonos que ya la tienen ofrecen actualizarse. La primera vez se instala a mano el APK que queda en `app/build/app/outputs/flutter-apk/app-release.apk`. La firma, la seguridad y los detalles están en [docs/android-updates.md](docs/android-updates.md).
 
 Para regenerar los íconos desde `branding/`: `python tool/make_icons.py`.
 

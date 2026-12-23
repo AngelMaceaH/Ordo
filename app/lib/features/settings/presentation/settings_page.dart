@@ -17,6 +17,8 @@ import 'package:ordo/features/capture/presentation/notification_settings.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/lock/presentation/lock_settings.dart';
+import 'package:ordo/features/updates/presentation/update_providers.dart';
+import 'package:ordo/features/updates/presentation/update_settings.dart';
 
 /// The app's settings in one place: profile, automatic capture, Kash users
 /// and sync.
@@ -29,6 +31,7 @@ class SettingsPage extends ConsumerWidget {
     final notifications = ref.watch(deviceNotificationsProvider) != null;
     final alerts = ref.watch(systemAlertsProvider) != null;
     final lock = ref.watch(deviceAuthProvider) != null;
+    final updates = ref.watch(updateInstallerProvider) != null;
     return ShellPage(
       title: 'Configuración',
       children: [
@@ -43,6 +46,7 @@ class SettingsPage extends ConsumerWidget {
             6,
             1.6,
             1.6,
+            if (updates) 1.6,
           ],
           items: [
             const _Section(
@@ -103,6 +107,8 @@ class SettingsPage extends ConsumerWidget {
               title: 'Sincronización',
               child: _SyncCard(),
             ),
+            if (updates)
+              const _Section(title: 'Versión', child: UpdateSettings()),
           ],
         ),
       ],

@@ -12,6 +12,7 @@ import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
+import 'package:ordo/features/updates/presentation/update_prompt.dart';
 
 /// Width from which the app shows a side bar instead of a bottom bar.
 const double wideLayout = 640;
@@ -118,43 +119,46 @@ class AppShell extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: MonthCloseWatcher(
-        child: wide
-            ? Row(
-                children: [
-                  _SideBar(
-                    index: index,
-                    full: width >= fullSideBar,
-                    inSettings: location == AppRoutes.settings,
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: location == AppRoutes.reports
-                              ? maxReportWidth
-                              : maxContentWidth,
+        child: UpdateWatcher(
+          quiet: location == AppRoutes.home,
+          child: wide
+              ? Row(
+                  children: [
+                    _SideBar(
+                      index: index,
+                      full: width >= fullSideBar,
+                      inSettings: location == AppRoutes.settings,
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: location == AppRoutes.reports
+                                ? maxReportWidth
+                                : maxContentWidth,
+                          ),
+                          child: child,
                         ),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
                         child: child,
                       ),
                     ),
-                  ),
-                ],
-              )
-            : Column(
-                children: [
-                  Expanded(
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeBottom: true,
-                      child: child,
-                    ),
-                  ),
-                  // Its place is for the page while writing.
-                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                    _BottomBar(index: index),
-                ],
-              ),
+                    // Its place is for the page while writing.
+                    if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                      _BottomBar(index: index),
+                  ],
+                ),
+        ),
       ),
     );
   }

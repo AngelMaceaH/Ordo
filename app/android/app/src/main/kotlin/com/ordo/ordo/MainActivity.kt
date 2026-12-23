@@ -22,5 +22,6 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NotificationChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        UpdateChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
     }
 }
