@@ -558,12 +558,14 @@ void main() {
           'spent_xp': 50,
           'current_streak': 3,
           'longest_streak': 5,
+          'last_activity_date': '2026-12-22',
         };
       await engine.sync();
 
       final stats = await LocalUserStatsRepository(db).watch().first;
       expect(stats.totalXp, 120);
       expect(stats.balance, 70);
+      expect(stats.lastActivity, DateTime(2026, 12, 22));
       expect(stats.progress.level, 2);
       final accounts = await LocalAccountRepository(db).watchActive().first;
       expect(accounts.map((a) => a.name), ['Efectivo', 'Préstamo']);

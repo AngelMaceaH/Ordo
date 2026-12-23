@@ -69,10 +69,12 @@ class BedtimeReminder : BroadcastReceiver() {
             save(context, state)
             val first = BedtimePlan.tick(times, state.copy(using = false), now, screenOn = true)
             schedule(context, first.nextAt, first.wakes)
+            SleepWidget().refresh(context)
         }
 
         fun turnOff(context: Context) {
             prefs(context).edit().clear().apply()
+            SleepWidget().refresh(context)
             context.getSystemService(AlarmManager::class.java).cancel(broadcast(context, ACTION_TICK))
             NotificationManagerCompat.from(context).cancel(ID)
         }

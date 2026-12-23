@@ -171,6 +171,7 @@ final class LocalUserStatsRepository implements UserStatsRepository {
                 currentStreak: row.currentStreak,
                 longestStreak: row.longestStreak,
                 spentXp: row.spentXp,
+                lastActivity: DateTime.tryParse(row.lastActivity ?? ''),
               ),
       );
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets, with the colors of their modules in app/lib/app/theme.dart. -->
+<resources>
+    <color name="widget_card">#FFFFFFFF</color>
+    <color name="widget_text">#FF15152B</color>
+    <color name="widget_muted">#FF5A5D75</color>
+    <color name="widget_accent">#FF4338CA</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_expense">#FFC62840</color>
+    <color name="widget_fitness_card">#FFFFFFFF</color>
+    <color name="widget_fitness_text">#FF14231A</color>
+    <color name="widget_fitness_muted">#FF52655A</color>
+    <color name="widget_fitness_accent">#FF2F7416</color>
+    <color name="widget_fitness_on_accent">#FFFFFFFF</color>
+    <color name="widget_fitness_track">#FFDCE9D9</color>
+    <color name="widget_xp_card">#FFFFFFFF</color>
+    <color name="widget_xp_text">#FF261D0C</color>
+    <color name="widget_xp_muted">#FF6B5C3F</color>
+    <color name="widget_xp_accent">#FF855300</color>
+    <color name="widget_xp_track">#FFEFE4CB</color>
+</resources>

@@ -76,6 +76,9 @@ class LocalUserStats extends Table {
   /// XP already exchanged for rewards.
   IntColumn get spentXp => integer().withDefault(const Constant(0))();
 
+  /// The last day with XP, as "YYYY-MM-DD".
+  TextColumn get lastActivity => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {userId};
 }
@@ -150,7 +153,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -201,6 +204,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 9) {
         await m.addColumn(localUserStats, localUserStats.spentXp);
         await m.createTable(pendingDocs);
+      }
+      if (from < 10) {
+        await m.addColumn(localUserStats, localUserStats.lastActivity);
       }
     },
   );

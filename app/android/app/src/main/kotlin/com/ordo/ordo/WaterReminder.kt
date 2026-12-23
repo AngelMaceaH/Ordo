@@ -28,6 +28,9 @@ data class WaterTimes(val from: Int, val to: Int, val every: Int) {
     }
 }
 
+/** The water of today, with the glasses the app does not know about yet. */
+data class WaterCount(val amount: Int, val goal: Int, val unit: String, val button: String)
+
 /** When the next one comes. The same rule as `nextWater` in Dart. */
 object WaterPlan {
     /** An alarm may come this late and still be of its time. */
@@ -57,14 +60,13 @@ object WaterPlan {
 /**
  * Reminds to drink water, also with Ordo closed. It waits after each glass
  * and is quiet for the day once the goal is met. The glasses marked in the
- * notification wait here until the app writes them down.
+ * notification or in the widget wait here until the app writes them down.
  */
 class WaterReminder : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val times = times(context) ?: return
         val now = Calendar.getInstance()
         when (intent.action) {
-            ACTION_REMIND -> if (WaterPlan.inTime(times, now) && goal(context) > 0 && !done(context)) {
+            ACTION_REMIND -> if (times(context)?.let { WaterPlan.inTime(it, now) } == true && goal(context) > 0 && !done(context)) {
                 show(context, now)
                 setLast(context)
             }
@@ -74,6 +76,7 @@ class WaterReminder : BroadcastReceiver() {
                 saveDrunk(context, drunk)
                 setLast(context)
                 NotificationManagerCompat.from(context).cancel(ID)
+                WaterWidget().refresh(context)
             }
         }
         // Also after a restart, an update or a change of the clock.
@@ -144,9 +147,24 @@ class WaterReminder : BroadcastReceiver() {
             if (amount > before) setLast(context)
             if (amount > before || goal == 0 || done(context)) NotificationManagerCompat.from(context).cancel(ID)
             schedule(context)
+            WaterWidget().refresh(context)
         }
 
-        /** Glasses marked in the notification, by day. */
+        /** Null when it is not counted, or nobody is signed in. */
+        fun today(context: Context): WaterCount? {
+            val p = prefs(context)
+            val goal = goal(context)
+            return if (goal <= 0) {
+                null
+            } else {
+                WaterCount(amount(context), goal, p.getString("unit", "")!!, p.getString("button", "Ya tomé")!!)
+            }
+        }
+
+        /** Marks a glass, also with the reminders off. */
+        fun drink(context: Context): PendingIntent = broadcast(context, ACTION_DRINK)
+
+        /** Glasses marked with the app closed, by day. */
         fun drunk(context: Context): Map<String, Int> = prefs(context).getStringSet("drunk", emptySet())!!
             .associate { it.substringBefore('=') to it.substringAfter('=').toInt() }
 
@@ -158,6 +176,7 @@ class WaterReminder : BroadcastReceiver() {
             )
             // Until now they counted twice, which can look like the goal is met.
             schedule(context)
+            WaterWidget().refresh(context)
         }
 
         private fun saveDrunk(context: Context, all: Map<String, Int>) =

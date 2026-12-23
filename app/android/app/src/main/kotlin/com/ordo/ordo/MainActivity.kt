@@ -1,5 +1,6 @@
 package com.ordo.ordo
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -10,6 +11,8 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recreated by Android, it was already opened.
+        if (savedInstanceState == null) widgets.onIntent(intent)
         // No picture of the user's money among the recent apps. Before
         // Android 13 that also means no screenshots.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -19,7 +22,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        widgets.onIntent(intent)
+    }
+
     private val reminder = ReminderChannelHandler(this)
+    private val widgets = WidgetChannelHandler(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -27,6 +36,7 @@ class MainActivity : FlutterFragmentActivity() {
         UpdateChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
         ScreenActivity(this).register(flutterEngine.dartExecutor.binaryMessenger)
         reminder.register(flutterEngine.dartExecutor.binaryMessenger)
+        widgets.register(flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

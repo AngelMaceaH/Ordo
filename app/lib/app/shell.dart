@@ -22,6 +22,7 @@ import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/gamification/presentation/xp_watcher.dart';
+import 'package:ordo/features/home_widgets/presentation/widget_opener.dart';
 import 'package:ordo/features/life/presentation/goal_sheet.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
 import 'package:ordo/features/rewards/presentation/reward_sheet.dart';
@@ -315,11 +316,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: SleepWatcher(
             child: XpWatcher(
               child: MonthCloseWatcher(
-                child: UpdateWatcher(
-                  quiet: location == AppRoutes.home,
-                  child: wide
-                      ? _wide(width, index, writing: writing)
-                      : _phone(index, writing: writing),
+                child: WidgetOpener(
+                  child: UpdateWatcher(
+                    quiet: location == AppRoutes.home,
+                    child: wide
+                        ? _wide(width, index, writing: writing)
+                        : _phone(index, writing: writing),
+                  ),
                 ),
               ),
             ),

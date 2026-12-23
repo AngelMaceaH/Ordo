@@ -39,6 +39,8 @@ import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/home_widgets/domain/home_widgets.dart';
+import 'package:ordo/features/home_widgets/presentation/home_widget_providers.dart';
 import 'package:ordo/features/life/domain/life_goal.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
@@ -651,6 +653,7 @@ ProviderContainer sampleContainer({
   PhoneActivity? activity,
   WaterReminder? water,
   PaymentReminder? payments,
+  HomeWidgets? widgets,
   FakeLife? life,
   Map<String, Money>? balances,
 }) => ProviderContainer(
@@ -695,6 +698,7 @@ ProviderContainer sampleContainer({
     phoneActivityProvider.overrideWithValue(activity),
     waterReminderProvider.overrideWithValue(water),
     paymentReminderProvider.overrideWithValue(payments),
+    homeWidgetsProvider.overrideWithValue(widgets),
     syncFirstProvider.overrideWithValue(() async {}),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     if (!week) pendingWeekProvider.overrideWithValue(null),
@@ -716,7 +720,12 @@ ProviderContainer sampleContainer({
       (_) => Stream.value(
         empty
             ? UserStats.empty
-            : const UserStats(totalXp: 500, currentStreak: 4, longestStreak: 9),
+            : UserStats(
+                totalXp: 500,
+                currentStreak: 4,
+                longestStreak: 9,
+                lastActivity: dayOf(DateTime.now()),
+              ),
       ),
     ),
   ],
