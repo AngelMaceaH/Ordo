@@ -312,7 +312,7 @@ class _FilterBarState extends ConsumerState<_FilterBar> {
           );
 
     if (MediaQuery.sizeOf(context).width < fullSideBar) {
-      // Phones and tablets: dates, account, category and order wait behind one button.
+      // Phones and tablets: the rest of the filters wait behind one button.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

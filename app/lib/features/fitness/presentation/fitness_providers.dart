@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/appearance.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/util/dates.dart';
+import 'package:ordo/features/fitness/domain/achievement.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/training_plan.dart';
@@ -76,6 +77,19 @@ final weekSummaryProvider = Provider.family<WeekSummary?, DateTime>((
     checkins: checkins,
     weights: weights,
   );
+});
+
+/// Empty while loading and until something is written down.
+final achievementsProvider = Provider<List<Achievement>>((ref) {
+  final habits = ref.watch(habitProgressProvider).value;
+  final checkins = ref.watch(checkinsProvider).value;
+  if (habits == null || checkins == null) return const [];
+  final all = achievementsOf(
+    habits,
+    checkins,
+    routineId: ref.watch(trainingPlanProvider).value?.habitId,
+  );
+  return all.any((a) => a.count > 0) ? all : const [];
 });
 
 const _seenKey = 'ordo.weekSeen';

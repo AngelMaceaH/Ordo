@@ -16,6 +16,7 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/achievements_card.dart';
 import 'package:ordo/features/fitness/presentation/day_bars.dart';
 import 'package:ordo/features/fitness/presentation/fitness_page.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
@@ -64,7 +65,7 @@ class ProgressPage extends ConsumerWidget {
                 caption: 'cumplidas',
               ),
               StatTile(
-                label: 'Mejor racha',
+                label: 'Racha actual',
                 value: '$best ${best == 1 ? 'semana' : 'semanas'}',
                 caption: 'seguidas',
               ),
@@ -90,6 +91,7 @@ class ProgressPage extends ConsumerWidget {
             actionLabel: 'Ir a Hoy',
             onAction: () => context.go(AppRoutes.fitness),
           ),
+        const AchievementsCard(),
         const _Section(
           'Ejercicio y peso',
           area: HabitArea.exercise,
