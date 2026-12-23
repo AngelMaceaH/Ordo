@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -19,8 +20,6 @@ import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
-String _money(Money m) => m.format(locale: 'es_419');
-
 /// Payments and incomes that repeat every month.
 class RecurringPage extends ConsumerWidget {
   const RecurringPage({super.key});
@@ -32,6 +31,7 @@ class RecurringPage extends ConsumerWidget {
     final names = {for (final a in accounts) a.id: a.name};
     return ShellPage(
       title: 'Plan',
+      amounts: true,
       tabs: planTabs,
       current: AppRoutes.recurring,
       action: PageAction(
@@ -94,7 +94,7 @@ class _Summary extends StatelessWidget {
         children: [
           Text('Pagas cada mes', style: small),
           Text(
-            _money(Money(monthly, Currency.hnl)),
+            moneyText(context, Money(monthly, Currency.hnl)),
             style: sora(28, FontWeight.w600),
           ),
           const SizedBox(height: 4),
@@ -138,7 +138,7 @@ class _RecurringRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(
-            '${r.isIncome ? '+' : ''}${_money(r.amount)}',
+            '${r.isIncome ? '+' : ''}${moneyText(context, r.amount)}',
             style: sora(
               14,
               FontWeight.w600,
@@ -161,24 +161,38 @@ Future<void> _editRecurring(BuildContext context, RecurringPayment? r) =>
       builder: (_) => _RecurringDialog(existing: r),
     );
 
+/// Adds a fixed payment that starts from [draft], whose id is not used.
+Future<void> showRecurringDialog(
+  BuildContext context, {
+  required RecurringPayment draft,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RecurringDialog(draft: draft),
+);
+
 class _RecurringDialog extends ConsumerStatefulWidget {
-  const _RecurringDialog({this.existing});
+  const _RecurringDialog({this.existing, this.draft});
 
   final RecurringPayment? existing;
+
+  /// What a new one starts with.
+  final RecurringPayment? draft;
+
+  RecurringPayment? get start => existing ?? draft;
 
   @override
   ConsumerState<_RecurringDialog> createState() => _RecurringDialogState();
 }
 
 class _RecurringDialogState extends ConsumerState<_RecurringDialog> {
-  late final _name = TextEditingController(text: widget.existing?.name);
+  late final _name = TextEditingController(text: widget.start?.name);
   late final _amount = TextEditingController(
-    text: widget.existing?.amount.toDecimalString(),
+    text: widget.start?.amount.toDecimalString(),
   );
-  late bool _income = widget.existing?.isIncome ?? false;
-  late int _day = widget.existing?.dayOfMonth ?? DateTime.now().day;
-  late String? _accountId = widget.existing?.accountId;
-  late String? _categoryId = widget.existing?.categoryId;
+  late bool _income = widget.start?.isIncome ?? false;
+  late int _day = widget.start?.dayOfMonth ?? DateTime.now().day;
+  late String? _accountId = widget.start?.accountId;
+  late String? _categoryId = widget.start?.categoryId;
   late bool _active = widget.existing?.active ?? true;
   String? _error;
   bool _saving = false;

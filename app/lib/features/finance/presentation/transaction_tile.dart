@@ -98,7 +98,7 @@ class TransactionAmount extends StatelessWidget {
   Widget build(BuildContext context) {
     final amount = masked(
       tx.amount.format(locale: _moneyLocale),
-      hidden: hidden,
+      hidden: hidden || AmountPrivacy.hidden(context),
       symbol: tx.amount.currency.symbol,
     );
     // Muted when it doesn't count as this month's spending or earning.

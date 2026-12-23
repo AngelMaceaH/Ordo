@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -24,8 +25,6 @@ import 'package:ordo/features/planning/domain/planning_logic.dart';
 import 'package:ordo/features/planning/presentation/budget_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
-String _money(Money m) => m.format(locale: 'es_419');
-
 /// Progress of a goal: the chosen account's balance, or the sum of the
 /// savings accounts in its currency.
 Money goalProgress(
@@ -37,14 +36,24 @@ Money goalProgress(
   if (id != null) {
     return balances[id] ?? Money(0, g.target.currency);
   }
-  var minor = 0;
-  for (final a in accounts) {
-    if (a.kind == AccountKind.savings && a.currency == g.target.currency) {
-      minor += balances[a.id]?.minorUnits ?? 0;
-    }
-  }
-  return Money(minor, g.target.currency);
+  return Money(
+    goalAccounts(g, accounts).fold(
+      0,
+      (sum, id) => sum + (balances[id]?.minorUnits ?? 0),
+    ),
+    g.target.currency,
+  );
 }
+
+/// The accounts whose money counts for [g].
+Set<String> goalAccounts(SavingsGoal g, List<Account> accounts) => {
+  if (g.accountId case final id?)
+    id
+  else
+    for (final a in accounts)
+      if (a.kind == AccountKind.savings && a.currency == g.target.currency)
+        a.id,
+};
 
 /// Savings goals, streaks and challenges: where XP for good money habits
 /// comes from.
@@ -121,6 +130,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
 
     return ShellPage(
       title: 'Plan',
+      amounts: true,
       tabs: planTabs,
       current: AppRoutes.goals,
       action: PageAction(
@@ -154,6 +164,13 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                 _GoalCard(
                   goal: g,
                   progress: goalProgress(g, accounts, balances),
+                  arrival: reachesTarget(
+                    target: g.target,
+                    saved: goalProgress(g, accounts, balances),
+                    accountIds: goalAccounts(g, accounts),
+                    transactions: recent,
+                    today: now,
+                  ),
                   accountName: accounts
                       .where((a) => a.id == g.accountId)
                       .firstOrNull
@@ -219,11 +236,15 @@ class _GoalCard extends ConsumerWidget {
   const _GoalCard({
     required this.goal,
     required this.progress,
+    this.arrival,
     this.accountName,
   });
 
   final SavingsGoal goal;
   final Money progress;
+
+  /// Month it is reached at the pace of the last months; null when unknown.
+  final DateTime? arrival;
   final String? accountName;
 
   @override
@@ -261,7 +282,8 @@ class _GoalCard extends ConsumerWidget {
                 Text(goal.name, style: sora(16, FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
-                  '${_money(progress)} de ${_money(goal.target)} · '
+                  '${moneyText(context, progress)} de '
+                  '${moneyText(context, goal.target)} · '
                   '${(share * 100).floor()}%',
                   style: theme.textTheme.bodySmall,
                 ),
@@ -278,7 +300,7 @@ class _GoalCard extends ConsumerWidget {
                   )
                 else if (perMonth != null)
                   Text(
-                    'Ahorra ${_money(perMonth)}/mes hasta '
+                    'Ahorra ${moneyText(context, perMonth)}/mes hasta '
                     '${DateFormat("MMM y", 'es').format(goal.targetDate!)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: OrdoColors.warning,
@@ -287,8 +309,21 @@ class _GoalCard extends ConsumerWidget {
                   )
                 else
                   Text(
-                    'Te faltan ${_money(goal.target - progress)}',
+                    'Te faltan ${moneyText(context, goal.target - progress)}',
                     style: theme.textTheme.bodySmall,
+                  ),
+                if (arrival case final at? when !reached)
+                  Text(
+                    'A tu ritmo llegas en '
+                    '${DateFormat("MMMM 'de' y", 'es').format(at)}',
+                    key: Key('goal.arrival.${goal.name}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color:
+                          goal.targetDate != null &&
+                              at.isAfter(goal.targetDate!)
+                          ? OrdoColors.warning
+                          : OrdoColors.income,
+                    ),
                   ),
               ],
             ),

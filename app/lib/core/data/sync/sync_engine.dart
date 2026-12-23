@@ -5,7 +5,14 @@ import 'package:drift/drift.dart';
 import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
 
-enum SyncPhase { idle, syncing, failed }
+enum SyncPhase {
+  idle,
+  syncing,
+  failed,
+
+  /// All that the server knows how to keep is there; the rest waits here.
+  partial,
+}
 
 /// Two-way sync between the local DB and Supabase.
 ///
@@ -56,7 +63,15 @@ final class SyncEngine {
     'daily_checkins',
     'training_plans',
     'rewards',
+    'life_goals',
+    'life_goal_steps',
   ];
+
+  static const Map<String, String> _parents = {
+    'habit_logs': 'habits',
+    'training_plans': 'habits',
+    'life_goal_steps': 'life_goals',
+  };
 
   /// Closes made here wait in `local_docs` with their month (`2026-12-01`)
   /// as id, and get the server's id once pushed.
@@ -66,6 +81,7 @@ final class SyncEngine {
       StreamController<SyncPhase>.broadcast();
   SyncPhase _current = SyncPhase.idle;
   Future<void>? _running;
+  bool _retried = false;
   bool _rerun = false;
 
   SyncPhase get phase => _current;
@@ -88,16 +104,25 @@ final class SyncEngine {
       _rerun = false;
       _emit(SyncPhase.syncing);
       try {
-        await _push();
-        await _pushCloses();
-        await _pushDocs();
-        await _pullTransactions();
-        await _pullAccounts();
-        for (final table in docTables) {
-          await _pullDocs(table);
+        await _retryRejected();
+        // What the server does not have yet stops only its own step.
+        var complete = true;
+        for (final step in [
+          _push,
+          _pushCloses,
+          _pushDocs,
+          _pullTransactions,
+          _pullAccounts,
+          for (final table in docTables) () => _pullDocs(table),
+          _pullStats,
+        ]) {
+          try {
+            await step();
+          } on SyncUnsupported {
+            complete = false;
+          }
         }
-        await _pullStats();
-        _emit(SyncPhase.idle);
+        _emit(complete ? SyncPhase.idle : SyncPhase.partial);
       } on Object {
         // Offline or server unavailable: keep local data, retry later.
         _emit(SyncPhase.failed);
@@ -114,6 +139,18 @@ final class SyncEngine {
   // ---------------------------------------------------------------------------
   // Push
   // ---------------------------------------------------------------------------
+
+  /// Gives what the server rejected another chance each time the app opens:
+  /// what was wrong may have been fixed on its side.
+  Future<void> _retryRejected() async {
+    if (_retried) return;
+    await (_db.update(_db.localTransactions)
+          ..where((r) => r.syncError.isNotNull()))
+        .write(const LocalTransactionsCompanion(syncError: Value(null)));
+    await (_db.update(_db.pendingDocs)..where((r) => r.syncError.isNotNull()))
+        .write(const PendingDocsCompanion(syncError: Value(null)));
+    _retried = true;
+  }
 
   Future<void> _push() async {
     final t = _db.localTransactions;
@@ -147,23 +184,37 @@ final class SyncEngine {
 
   Future<void> _pushDocs() async {
     final p = _db.pendingDocs;
+    final missing = <String>{};
+    SyncUnsupported? unsupported;
     for (final table in editableDocs) {
-      final rows = await (_db.select(
-        p,
-      )..where((r) => r.kind.equals(table) & r.syncError.isNull())).get();
-      for (var i = 0; i < rows.length; i += pushBatchSize) {
-        final batch = rows.skip(i).take(pushBatchSize).toList();
-        try {
-          await _pushDocBatch(table, batch);
-        } on SyncRejected {
-          for (final row in batch) {
-            try {
-              await _pushDocBatch(table, [row]);
-            } on SyncRejected catch (e) {
-              await (_db.update(p)..where((r) => _sameEdit(r, row))).write(
-                PendingDocsCompanion(syncError: Value(e.message)),
-              );
-            }
+      // Without their habit the server would reject them for good.
+      if (missing.contains(_parents[table])) continue;
+      try {
+        await _pushDocsOf(p, table);
+      } on SyncUnsupported catch (e) {
+        missing.add(table);
+        unsupported = e;
+      }
+    }
+    if (unsupported != null) throw unsupported;
+  }
+
+  Future<void> _pushDocsOf($PendingDocsTable p, String table) async {
+    final rows = await (_db.select(
+      p,
+    )..where((r) => r.kind.equals(table) & r.syncError.isNull())).get();
+    for (var i = 0; i < rows.length; i += pushBatchSize) {
+      final batch = rows.skip(i).take(pushBatchSize).toList();
+      try {
+        await _pushDocBatch(table, batch);
+      } on SyncRejected {
+        for (final row in batch) {
+          try {
+            await _pushDocBatch(table, [row]);
+          } on SyncRejected catch (e) {
+            await (_db.update(p)..where((r) => _sameEdit(r, row))).write(
+              PendingDocsCompanion(syncError: Value(e.message)),
+            );
           }
         }
       }

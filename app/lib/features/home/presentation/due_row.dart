@@ -33,7 +33,7 @@ class DueRow extends StatelessWidget {
     final days = item.daysLeft(DateTime.now());
     final amount = masked(
       item.amount.format(locale: 'es_419'),
-      hidden: hidden,
+      hidden: hidden || AmountPrivacy.hidden(context),
       symbol: item.amount.currency.symbol,
     );
     final card = item.kind == DueKind.card;

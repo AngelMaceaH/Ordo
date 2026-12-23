@@ -193,6 +193,63 @@ void main() {
     expect(r.refFor(DateTime(2026, 3)), 'recurring:r:2026-03');
   });
 
+  group('when the savings reach a goal', () {
+    final today = DateTime(2026, 12, 20);
+    Transaction move(int daysAgo, int minor, {bool out = false}) => Transaction(
+      id: '$daysAgo-$minor',
+      userId: 'u',
+      direction: TransactionDirection.transfer,
+      amount: Money(minor, Currency.hnl),
+      occurredAt: today.subtract(Duration(days: daysAgo)),
+      source: TransactionSource.manual,
+      status: TransactionStatus.confirmed,
+      accountId: out ? 'savings' : 'debit',
+      toAccountId: out ? 'debit' : 'savings',
+    );
+    DateTime? at(List<Transaction> txs, {int saved = 0}) => reachesTarget(
+      target: const Money(120000, Currency.hnl),
+      saved: Money(saved, Currency.hnl),
+      accountIds: const {'savings'},
+      transactions: txs,
+      today: today,
+    );
+
+    test('keeps the pace, less what was taken out', () {
+      final txs = [
+        move(80, 40000),
+        move(50, 30000),
+        move(10, 10000, out: true),
+      ];
+      // 60,000 in the 80 days known: 120,000 more take 160.
+      expect(at(txs), DateTime(2027, 5));
+      expect(at(txs, saved: 60000), DateTime(2027, 3));
+    });
+
+    test('savings that just began are spread over all that is known', () {
+      final lunch = Transaction(
+        id: 'lunch',
+        userId: 'u',
+        direction: TransactionDirection.expense,
+        amount: const Money(500, Currency.usd),
+        occurredAt: today.subtract(const Duration(days: 60)),
+        source: TransactionSource.manual,
+        status: TransactionStatus.confirmed,
+        accountId: 'card',
+      );
+      // 60,000 in 60 days: 120,000 more take 120.
+      expect(at([lunch, move(10, 60000)]), DateTime(2027, 4));
+    });
+
+    test('says nothing without a pace', () {
+      expect(at([]), isNull);
+      expect(at([move(10, 40000)]), isNull);
+      expect(at([move(80, 100), move(40, 5000, out: true)]), isNull);
+      expect(at([move(80, 1)]), isNull);
+      expect(at([move(200, 90000)]), isNull);
+      expect(at([move(80, 40000)], saved: 120000), isNull);
+    });
+  });
+
   test('monthlyToReach rounds up', () {
     expect(
       monthlyToReach(

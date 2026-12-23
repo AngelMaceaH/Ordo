@@ -19,6 +19,9 @@ using namespace winrt::Windows::UI::Notifications;
 constexpr wchar_t kAppId[] = L"Ordo.Ordo";
 constexpr wchar_t kAppKey[] = L"Software\\Classes\\AppUserModelId\\Ordo.Ordo";
 
+// What Windows gives back when the reminder to drink water is clicked.
+constexpr char kOpenWater[] = "water";
+
 LSTATUS SetText(const wchar_t* name, const std::wstring& value) {
   return ::RegSetKeyValueW(
       HKEY_CURRENT_USER, kAppKey, name, REG_SZ, value.c_str(),
@@ -80,7 +83,7 @@ ToastAlerts::ToastAlerts(flutter::BinaryMessenger* messenger, HWND window)
     try {
       result->Success(EncodableValue(
           Show(Text(*arguments, "title"), Text(*arguments, "body"),
-               Text(*arguments, "id"))));
+               Text(*arguments, "id"), Text(*arguments, "water"))));
     } catch (const winrt::hresult_error& e) {
       result->Error("toast", winrt::to_string(e.message()));
     }
@@ -90,7 +93,7 @@ ToastAlerts::ToastAlerts(flutter::BinaryMessenger* messenger, HWND window)
 ToastAlerts::~ToastAlerts() { channel_->SetMethodCallHandler(nullptr); }
 
 bool ToastAlerts::Show(const std::string& title, const std::string& body,
-                       const std::string& id) {
+                       const std::string& id, const std::string& water) {
   RegisterApp();
   const auto notifier = ToastNotificationManager::CreateToastNotifier(kAppId);
   if (TurnedOff(notifier)) return false;
@@ -107,6 +110,14 @@ bool ToastAlerts::Show(const std::string& title, const std::string& body,
     const auto actions = xml.CreateElement(L"actions");
     AddButton(xml, actions, L"Confirmar", "confirm:" + id);
     AddButton(xml, actions, L"Descartar", "discard:" + id);
+    xml.DocumentElement().AppendChild(actions);
+  }
+
+  if (!water.empty()) {
+    xml.DocumentElement().SetAttribute(L"launch",
+                                       winrt::to_hstring(kOpenWater));
+    const auto actions = xml.CreateElement(L"actions");
+    AddButton(xml, actions, winrt::to_hstring(water).c_str(), "water:drink");
     xml.DocumentElement().AppendChild(actions);
   }
 
@@ -128,7 +139,7 @@ void ToastAlerts::OnActivated(LPARAM lparam) {
   const std::unique_ptr<std::string> action(
       reinterpret_cast<std::string*>(lparam));
   if (!action) return;
-  if (action->empty()) BringToFront(window_);
+  if (action->empty() || *action == kOpenWater) BringToFront(window_);
   channel_->InvokeMethod("activated",
                          std::make_unique<EncodableValue>(*action));
 }

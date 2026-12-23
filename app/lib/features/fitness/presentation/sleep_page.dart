@@ -22,6 +22,7 @@ import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/habit_card.dart';
 import 'package:ordo/features/fitness/presentation/night_sky.dart';
 import 'package:ordo/features/fitness/presentation/sleep_chart.dart';
+import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 
 /// Last night, the ones before and what helps to sleep.
 class SleepPage extends ConsumerStatefulWidget {
@@ -119,6 +120,7 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           log,
+                          SleepDetectionCard(day: day),
                           const SizedBox(height: OrdoSpace.sm),
                           const BedtimeCard(),
                           const SizedBox(height: OrdoSpace.lg),
@@ -134,6 +136,7 @@ class _SleepPageState extends ConsumerState<SleepPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     log,
+                    SleepDetectionCard(day: day),
                     const SizedBox(height: OrdoSpace.sm),
                     const BedtimeCard(),
                     const SizedBox(height: OrdoSpace.sm),

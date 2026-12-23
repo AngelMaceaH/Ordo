@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
@@ -25,8 +26,6 @@ import 'package:ordo/features/planning/domain/planning_repository.dart';
 import 'package:ordo/features/planning/presentation/budget_suggestions_dialog.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
-
-String _money(Money m) => m.format(locale: 'es_419');
 
 /// Runs a planning change, telling the user when it fails.
 Future<bool> runPlanning(
@@ -52,6 +51,10 @@ const List<(String, String)> planTabs = [
   (AppRoutes.recurring, 'Pagos fijos'),
   (AppRoutes.goals, 'Metas'),
 ];
+
+/// Budgets are always in lempiras.
+String _lempiras(BuildContext context, int minor) =>
+    moneyText(context, Money(minor, Currency.hnl));
 
 /// This month's spending by category against each budget.
 class BudgetPage extends ConsumerWidget {
@@ -87,6 +90,7 @@ class BudgetPage extends ConsumerWidget {
 
     return ShellPage(
       title: 'Plan',
+      amounts: true,
       tabs: planTabs,
       current: AppRoutes.budget,
       action: PageAction(
@@ -226,7 +230,7 @@ class _Overview extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    _money(Money(left.abs(), Currency.hnl)),
+                    _lempiras(context, left.abs()),
                     style: sora(
                       28,
                       FontWeight.w600,
@@ -234,8 +238,8 @@ class _Overview extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${_money(Money(spent, Currency.hnl))} de '
-                  '${_money(Money(budget, Currency.hnl))}',
+                  '${_lempiras(context, spent)} de '
+                  '${_lempiras(context, budget)}',
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -380,9 +384,12 @@ class _CategoryRow extends ConsumerWidget {
                         limit == null
                             ? (spent == 0
                                   ? 'Sin gastos'
-                                  : _money(Money(spent, Currency.hnl)))
-                            : '${_money(Money(spent, Currency.hnl))} de '
-                                  '${_money(Money(limit, Currency.hnl))}',
+                                  : moneyText(
+                                      context,
+                                      Money(spent, Currency.hnl),
+                                    ))
+                            : '${_lempiras(context, spent)} de '
+                                  '${_lempiras(context, limit)}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -443,7 +450,7 @@ class _UncategorizedRow extends StatelessWidget {
               child: Text(
                 '${items.length} '
                 '${items.length == 1 ? 'gasto' : 'gastos'} sin categoría '
-                '(${_money(Money(total, Currency.hnl))}). Toca para '
+                '(${_lempiras(context, total)}). Toca para '
                 'clasificarlos.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -519,9 +526,9 @@ class _CategoryMovementsDialog extends ConsumerWidget {
                     child: Text(
                       '${items.length} '
                       '${items.length == 1 ? 'gasto' : 'gastos'} este mes · '
-                      '${_money(Money(total, Currency.hnl))}'
+                      '${_lempiras(context, total)}'
                       '${limit == null ? '' : ' de '
-                                '${_money(Money(limit, Currency.hnl))}'}',
+                                '${_lempiras(context, limit)}'}',
                       style: small,
                     ),
                   ),

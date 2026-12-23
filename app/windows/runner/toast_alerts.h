@@ -26,9 +26,10 @@ class ToastAlerts {
 
  private:
   // With an |id| the notification has buttons to confirm or discard it.
+  // With |water| it is the reminder to drink, and that is its button.
   // False when the user or the system has notifications turned off.
   bool Show(const std::string& title, const std::string& body,
-            const std::string& id);
+            const std::string& id, const std::string& water);
 
   HWND window_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

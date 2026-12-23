@@ -7,6 +7,7 @@ import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/finance/domain/frequent_expenses.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
@@ -75,6 +76,7 @@ Future<_Repo> _pump(
   WidgetTester tester, {
   Transaction? edit,
   List<Category> categories = const [],
+  List<FrequentExpense> frequent = const [],
 }) async {
   await initializeDateFormatting('es');
   final repo = _Repo();
@@ -87,6 +89,7 @@ Future<_Repo> _pump(
         profileProvider.overrideWith((_) async => null),
         categoriesProvider.overrideWith((_) => Stream.value(categories)),
         merchantCategoryProvider.overrideWithValue(const {}),
+        frequentExpensesProvider.overrideWithValue(frequent),
       ],
       child: MaterialApp(
         home: Scaffold(body: AddTransactionSheet(edit: edit)),
@@ -98,6 +101,72 @@ Future<_Repo> _pump(
 }
 
 void main() {
+  testWidgets('repeating a purchase in dollars asks for its amount', (
+    tester,
+  ) async {
+    final last = Transaction(
+      id: 'old',
+      userId: 'u1',
+      direction: TransactionDirection.expense,
+      amount: const Money(1500, Currency.usd),
+      occurredAt: DateTime(2026, 12, 20),
+      source: TransactionSource.email,
+      status: TransactionStatus.confirmed,
+      merchant: 'STEAM',
+      accountId: 'bac',
+    );
+    final repo = await _pump(
+      tester,
+      frequent: [FrequentExpense(last: last, times: 3, usual: last.amount)],
+    );
+    await tester.tap(find.text('Gasto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(find.text('15.00'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('tx.save')));
+    await tester.tap(find.byKey(const Key('tx.save')));
+    await tester.pumpAndSettle();
+    expect(repo.saved, isEmpty);
+  });
+
+  testWidgets('a frequent expense is repeated in one tap', (tester) async {
+    final last = Transaction(
+      id: 'old',
+      userId: 'u1',
+      direction: TransactionDirection.expense,
+      amount: const Money(12000, Currency.hnl),
+      occurredAt: DateTime(2026, 12, 20),
+      source: TransactionSource.email,
+      status: TransactionStatus.confirmed,
+      merchant: 'ESPRESSO AMERICANO',
+      accountId: 'fico',
+      categoryId: 'me',
+      externalRef: 'mail-1',
+    );
+    final repo = await _pump(
+      tester,
+      categories: _categories,
+      frequent: [FrequentExpense(last: last, times: 5, usual: null)],
+    );
+    expect(find.byKey(const Key('tx.frequent')), findsNothing);
+    await tester.tap(find.text('Gasto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Espresso Americano'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('tx.save')));
+    await tester.tap(find.byKey(const Key('tx.save')));
+    await tester.pumpAndSettle();
+    final saved = repo.saved.single;
+    expect(saved.id, isNot('old'));
+    expect(saved.amount, last.amount);
+    expect(saved.merchant, last.merchant);
+    expect(saved.accountId, 'fico');
+    expect(saved.categoryId, 'me');
+    expect(saved.source, TransactionSource.manual);
+    expect(saved.externalRef, isNull);
+  });
+
   for (final width in [375.0, 800.0]) {
     testWidgets('picks category, subcategory and bank at $width px', (
       tester,

@@ -27,9 +27,12 @@ import 'package:ordo/features/finance/presentation/month_switcher.dart';
 import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/home/presentation/card_room_card.dart';
+import 'package:ordo/features/home/presentation/day_card.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
+import 'package:ordo/features/insights/presentation/notices_card.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
+import 'package:ordo/features/planning/presentation/payday_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/presentation/reports_page.dart';
 
@@ -45,32 +48,11 @@ String greeting(DateTime now) => switch (now.hour) {
 
 /// How the user is doing at a glance: net worth, the month, what needs them
 /// and the latest movements. The detail lives in each section.
-class HomePage extends ConsumerStatefulWidget {
+class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
-  ConsumerState<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends ConsumerState<HomePage> {
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () => ref.read(syncControllerProvider).syncNow(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final side = wide ? OrdoSpace.lg : 20.0;
     return Scaffold(
@@ -118,12 +100,14 @@ class _TwoColumns extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _NetWorth(large: true),
+              const PaydayCardLink(),
               const SizedBox(height: OrdoSpace.lg),
               FadeSlideIn.nth(
                 1,
                 child: _MonthCard(bars: true, barHeight: big ? 200 : 120),
               ),
               const CardRoomCard(),
+              const NoticesCard(),
               if (big) ...[const SizedBox(height: OrdoSpace.sm), overview],
             ],
           ),
@@ -134,6 +118,7 @@ class _TwoColumns extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              FadeSlideIn.nth(2, child: const DayCard()),
               FadeSlideIn.nth(2, child: _Pending(upcoming: big ? 4 : 2)),
               const SizedBox(height: OrdoSpace.lg),
               FadeSlideIn.nth(3, child: _Recent(count: big ? 10 : 4)),
@@ -165,10 +150,13 @@ class _OneColumn extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _NetWorth(large: pairs),
+      const PaydayCardLink(),
       const SizedBox(height: OrdoSpace.md),
       FadeSlideIn.nth(1, child: _MonthCard(bars: pairs)),
       const CardRoomCard(),
+      NoticesCard(most: pairs ? 3 : 2),
       const SizedBox(height: OrdoSpace.md),
+      FadeSlideIn.nth(2, child: const DayCard()),
       if (pairs)
         const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,15 +194,7 @@ class _Header extends ConsumerWidget {
         .split(RegExp(r'\s+'))
         .first;
     final hello = greeting(now);
-    final hidden = ref.watch(hideAmountsProvider);
-    final eye = IconButton(
-      key: const Key('home.hideAmounts'),
-      tooltip: hidden ? 'Mostrar montos' : 'Ocultar montos',
-      icon: Icon(
-        hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-      ),
-      onPressed: () => ref.read(hideAmountsProvider.notifier).toggle(),
-    );
+    const eye = HideAmountsButton(key: Key('home.hideAmounts'));
     if (wide) {
       return Row(
         children: [

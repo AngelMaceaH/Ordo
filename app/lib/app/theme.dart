@@ -211,11 +211,60 @@ final class OrdoPalette {
     segment: Color(0xFFFFFFFF),
   );
 
+  /// Metas de vida: sky blue.
+  static const _lifeDark = OrdoPalette(
+    brightness: Brightness.dark,
+    indigo: Color(0xFF1B6A9E),
+    indigoLight: Color(0xFF7CCBFF),
+    mint: Color(0xFF5EEAD4),
+    ink: Color(0xFF12112A),
+    night: Color(0xFF0A1118),
+    sheet: Color(0xFF172430),
+    text: Color(0xFFF0F6FB),
+    textMuted: Color(0xFFA9BBCB),
+    textFaint: Color(0xFF8DA1B3),
+    glass: Color(0xFF1C2B39),
+    card: Color(0xFF121C26),
+    glassStrong: Color(0xFF263A4C),
+    glassBorder: Color(0xFF223342),
+    expense: Color(0xFFFDA4AF),
+    warning: Color(0xFFFCD34D),
+    lavender: Color(0xFFC4B5FD),
+    peach: Color(0xFFFDBA74),
+    sky: Color(0xFF7DD3FC),
+    segment: Color(0xFF33506A),
+  );
+
+  /// Metas de vida by day.
+  static const _lifeLight = OrdoPalette(
+    brightness: Brightness.light,
+    indigo: Color(0xFF0B5F99),
+    indigoLight: Color(0xFF0B5F99),
+    mint: Color(0xFF0B7568),
+    ink: Color(0xFFFFFFFF),
+    night: Color(0xFFF5F9FC),
+    sheet: Color(0xFFFFFFFF),
+    text: Color(0xFF12202C),
+    textMuted: Color(0xFF4F6273),
+    textFaint: Color(0xFF556878),
+    glass: Color(0xFFE5F0F8),
+    card: Color(0xFFFFFFFF),
+    glassStrong: Color(0xFFD7E6F2),
+    glassBorder: Color(0xFFDCE8F1),
+    expense: Color(0xFFC62840),
+    warning: Color(0xFF8F5B0C),
+    lavender: Color(0xFF7C3AED),
+    peach: Color(0xFFD2691E),
+    sky: Color(0xFF0284C7),
+    segment: Color(0xFFFFFFFF),
+  );
+
   /// These colors in [module], with the same brightness.
   OrdoPalette of(AppModule module) => switch (module) {
     AppModule.finance => isLight ? light : dark,
     AppModule.fitness => isLight ? _fitnessLight : _fitnessDark,
     AppModule.xp => isLight ? _xpLight : _xpDark,
+    AppModule.life => isLight ? _lifeLight : _lifeDark,
   };
 }
 

@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/motion.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/features/finance/domain/account_portfolio.dart';
-
-const _moneyLocale = 'es_419';
 
 List<Color> get _palette => [
   OrdoColors.mint,
@@ -19,8 +18,8 @@ List<Color> get _palette => [
   OrdoColors.expense,
 ];
 
-String _money(int minor, Currency c) =>
-    Money(minor, c).format(locale: _moneyLocale);
+String _money(BuildContext context, int minor, Currency c) =>
+    moneyText(context, Money(minor, c));
 
 String _percent(int part, int whole) =>
     whole == 0 ? '0%' : '${(part * 100 / whole).round()}%';
@@ -52,7 +51,7 @@ class WhereYourMoneyCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: FittedBox(
               child: Text(
-                _money(p.assets, p.currency),
+                _money(context, p.assets, p.currency),
                 style: sora(16, FontWeight.w700),
               ),
             ),
@@ -68,7 +67,7 @@ class WhereYourMoneyCard extends StatelessWidget {
             child: _LegendRow(
               color: color,
               label: name,
-              value: _money(minor, p.currency),
+              value: _money(context, minor, p.currency),
               share: _percent(minor, p.assets),
             ),
           ),
@@ -146,7 +145,7 @@ class CompositionCard extends StatelessWidget {
                   child: Text(title, style: sora(13, FontWeight.w600)),
                 ),
                 Text(
-                  _money(total, p.currency),
+                  _money(context, total, p.currency),
                   style: sora(13, FontWeight.w700).copyWith(color: color),
                 ),
               ],
@@ -180,7 +179,7 @@ class CompositionCard extends StatelessWidget {
                 child: _LegendRow(
                   color: _colors[h]!,
                   label: _labels[h]!,
-                  value: _money(p.of(h), p.currency),
+                  value: _money(context, p.of(h), p.currency),
                   share: _percent(p.of(h), h.isDebt ? p.debts : p.assets),
                 ),
               ),
@@ -202,7 +201,7 @@ class CompositionCard extends StatelessWidget {
                 ),
                 const SizedBox(width: OrdoSpace.xs),
                 Text(
-                  _money(p.of(Holding.contributions), p.currency),
+                  _money(context, p.of(Holding.contributions), p.currency),
                   style: sora(13, FontWeight.w700),
                 ),
               ],

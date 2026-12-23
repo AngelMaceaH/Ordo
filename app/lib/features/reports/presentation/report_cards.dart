@@ -496,7 +496,14 @@ class _WhereCardState extends ConsumerState<WhereCard> {
         );
     ref.read(movementFilterProvider.notifier)
       ..reset()
-      ..update((f) => f.copyWith(query: s.label));
+      ..update(
+        (f) => _by == _By.category
+            ? f.copyWith(
+                categoryId: () => s.id,
+                direction: () => TransactionDirection.expense,
+              )
+            : f.copyWith(query: s.label),
+      );
     context.go(AppRoutes.movements);
   }
 
@@ -543,7 +550,8 @@ class _WhereCardState extends ConsumerState<WhereCard> {
                 ].join(' · '),
                 share: top <= 0 ? 0 : s.total.minorUnits / top,
               );
-              return _by == _By.merchant && s.label != 'Sin nombre'
+              return _by == _By.category ||
+                      _by == _By.merchant && s.label != 'Sin nombre'
                   ? InkWell(
                       borderRadius: BorderRadius.circular(OrdoRadius.sm),
                       onTap: () => _open(s),

@@ -137,7 +137,7 @@ void main() {
           ).colorScheme.primary,
         );
       }
-      expect(accents, hasLength(3));
+      expect(accents, hasLength(AppModule.values.length));
 
       // The settings keep the colors of where they were opened.
       router.go(AppRoutes.fitness);

@@ -22,4 +22,7 @@ DateTime addDays(DateTime d, int days) =>
     DateTime(d.year, d.month, d.day + days);
 
 /// The Monday of the week of [d].
-DateTime mondayOf(DateTime d) => addDays(dayOf(d), 1 - d.weekday);
+DateTime mondayOf(DateTime d) {
+  final day = dayOf(d);
+  return addDays(day, 1 - day.weekday);
+}

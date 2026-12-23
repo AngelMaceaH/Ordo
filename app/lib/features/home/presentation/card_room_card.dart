@@ -5,6 +5,7 @@ import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// What is left to spend with the credit card without touching the savings.
@@ -28,6 +29,8 @@ class CardRoomCard extends ConsumerWidget {
     final until = payday == null
         ? ''
         : ' hasta el ${DateFormat("d 'de' MMMM", 'es').format(payday)}';
+    // The payday itself already has its own money.
+    final days = payday == null ? 0 : daysBetween(DateTime.now(), payday);
     final owed = 'Debes ${money(room.debt)} de ${money(room.limit)}.';
     return Padding(
       padding: const EdgeInsets.only(top: OrdoSpace.md),
@@ -53,6 +56,12 @@ class CardRoomCard extends ConsumerWidget {
                 ),
               ),
             ),
+            if (!over && days > 1 && room.left > 0)
+              Text(
+                'Unos ${money(room.left ~/ days)} al día por $days días.',
+                key: const Key('home.cardRoom.daily'),
+                style: small,
+              ),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(OrdoRadius.full),

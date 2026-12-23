@@ -277,6 +277,42 @@ void main() {
     expect(fitness.habits.single.dailyAmount, 8);
   });
 
+  testWidgets('a new level is told in Hoy until Progreso is seen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'ordo.achievements': ['streak:9', 'days:1', 'exercise:9', 'sleep:9'],
+    });
+    final fitness = FakeFitness()..checkins.clear();
+    fitness.logs.remove('h1');
+    final container = sampleContainer(fitness: fitness);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(SampleApp(container: container));
+    await tester.pumpAndSettle();
+    final router = container.read(routerProvider)..go(AppRoutes.fitness);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fitness.newAchievement')), findsNothing);
+    // 27 days so far; the second level takes 30.
+    final today = dayOf(DateTime.now());
+    for (var d = 0; d < 3; d++) {
+      await fitness.setAmount(fitness.habits[2], addDays(today, -d * 2), 20);
+    }
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Nuevo logro: Constancia, nivel 2'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('fitness.newAchievement')));
+    await tester.pumpAndSettle();
+    expect(find.text('¡Nuevo nivel!'), findsOneWidget);
+    router.go(AppRoutes.fitness);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fitness.newAchievement')), findsNothing);
+  });
+
   testWidgets('the week that ended is shown once', (tester) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;

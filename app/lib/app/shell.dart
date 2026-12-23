@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ordo/app/module.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/app_footer.dart';
 import 'package:ordo/app/ui/module_menu.dart';
@@ -15,9 +18,11 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/finance/presentation/add_transaction_sheet.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
+import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
 import 'package:ordo/features/gamification/presentation/xp_watcher.dart';
+import 'package:ordo/features/life/presentation/goal_sheet.dart';
 import 'package:ordo/features/planning/presentation/month_close_celebration.dart';
 import 'package:ordo/features/rewards/presentation/reward_sheet.dart';
 import 'package:ordo/features/updates/presentation/update_prompt.dart';
@@ -56,7 +61,7 @@ class _Dest {
 
 const _financeSections = [
   _Dest(
-    [AppRoutes.home, AppRoutes.pending],
+    [AppRoutes.home, AppRoutes.pending, AppRoutes.payday],
     'Inicio',
     Icons.home_outlined,
     Icons.home_rounded,
@@ -141,6 +146,21 @@ const _xpSections = [
   ),
 ];
 
+const _lifeSections = [
+  _Dest(
+    [AppRoutes.life],
+    'Metas',
+    Icons.flag_outlined,
+    Icons.flag,
+  ),
+  _Dest(
+    [AppRoutes.lifeDone],
+    'Logradas',
+    Icons.verified_outlined,
+    Icons.verified,
+  ),
+];
+
 /// In every module. On phones each page has it in its header, and no section
 /// of the bar is marked while it is open.
 const _chat = _Dest(
@@ -156,6 +176,7 @@ List<_Dest> _sectionsOf(AppModule module) => [
     AppModule.finance => _financeSections,
     AppModule.fitness => _fitnessSections,
     AppModule.xp => _xpSections,
+    AppModule.life => _lifeSections,
   },
   _chat,
 ];
@@ -181,23 +202,78 @@ List<_Dest> _phoneSectionsOf(AppModule module) => [
         'Nueva recompensa',
         (context) => unawaited(showRewardSheet(context)),
       ),
+      AppModule.life => (
+        'Nueva meta de vida',
+        (context) => unawaited(showGoalSheet(context)),
+      ),
     };
+
+/// Where there is always a keyboard.
+bool get hasShortcuts => defaultTargetPlatform == TargetPlatform.windows;
+
+/// Each combination and what it does, as the settings list them.
+const List<(String, String)> keyboardShortcuts = [
+  ('Ctrl + N', 'Registrar en el módulo abierto'),
+  ('Ctrl + H', 'Ocultar o mostrar los montos'),
+  ('Ctrl + 1', 'Control Monetario'),
+  ('Ctrl + 2', 'Bienestar'),
+  ('Ctrl + 3', 'Recompensas'),
+  ('Ctrl + 4', 'Metas de vida'),
+];
 
 /// Navigation frame around the signed-in screens, in the colors of the
 /// module they belong to.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.location, required this.child, super.key});
 
   final String location;
   final Widget child;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   /// The settings and the chat keep the module they were opened from.
   late AppModule _module = AppModule.of(widget.location) ?? AppModule.finance;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  /// See [keyboardShortcuts]. Not through the focus: nothing has it until a
+  /// field is tapped.
+  bool _onKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (!hasShortcuts ||
+        event is! KeyDownEvent ||
+        !keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isShiftPressed ||
+        // A window is open.
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return false;
+    }
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.keyN:
+        _addIn(_module).$2(context);
+      case LogicalKeyboardKey.keyH:
+        unawaited(ref.read(hideAmountsProvider.notifier).toggle());
+      case LogicalKeyboardKey.digit1:
+        context.go(AppRoutes.home);
+      case LogicalKeyboardKey.digit2:
+        context.go(AppRoutes.fitness);
+      case LogicalKeyboardKey.digit3:
+        context.go(AppRoutes.rewards);
+      case LogicalKeyboardKey.digit4:
+        context.go(AppRoutes.life);
+      default:
+        return false;
+    }
+    return true;
+  }
 
   @override
   void didUpdateWidget(AppShell old) {
@@ -207,6 +283,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     // Signed out: the login has the app's own colors.
     OrdoColors.module = AppModule.finance;
     super.dispose();
@@ -235,13 +312,15 @@ class _AppShellState extends State<AppShell> {
       child: Material(
         color: OrdoColors.night,
         child: ReminderWatcher(
-          child: XpWatcher(
-            child: MonthCloseWatcher(
-              child: UpdateWatcher(
-                quiet: location == AppRoutes.home,
-                child: wide
-                    ? _wide(width, index, writing: writing)
-                    : _phone(index, writing: writing),
+          child: SleepWatcher(
+            child: XpWatcher(
+              child: MonthCloseWatcher(
+                child: UpdateWatcher(
+                  quiet: location == AppRoutes.home,
+                  child: wide
+                      ? _wide(width, index, writing: writing)
+                      : _phone(index, writing: writing),
+                ),
               ),
             ),
           ),
@@ -622,8 +701,8 @@ class _BarItem extends StatelessWidget {
   }
 }
 
-/// [SyncStatusChip] only while there is something to say: syncing or
-/// without a connection.
+/// [SyncStatusChip] only while there is something to say: syncing, without a
+/// connection or with a part the server does not take yet.
 class SyncNotice extends ConsumerWidget {
   const SyncNotice({this.compact = false, super.key});
 
@@ -664,11 +743,20 @@ class SyncStatusChip extends ConsumerWidget {
         'Sin conexión',
         OrdoColors.warning,
       ),
+      SyncPhase.partial => (
+        Icons.cloud_upload_outlined,
+        'Falta una parte',
+        OrdoColors.warning,
+      ),
     };
     return Tooltip(
-      message: phase == SyncPhase.failed
-          ? 'Tus datos están guardados en este dispositivo.'
-          : 'Toca para sincronizar',
+      message: switch (phase) {
+        SyncPhase.failed => 'Tus datos están guardados en este dispositivo.',
+        SyncPhase.partial =>
+          'Lo más nuevo se queda en este dispositivo hasta que el servidor '
+              'se actualice.',
+        _ => 'Toca para sincronizar',
+      },
       child: InkWell(
         borderRadius: BorderRadius.circular(OrdoRadius.full),
         onTap: () => ref.read(syncControllerProvider).syncNow(),

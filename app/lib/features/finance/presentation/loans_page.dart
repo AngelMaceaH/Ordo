@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -39,6 +40,7 @@ class LoansPage extends ConsumerWidget {
     final loans = ref.watch(personalLoansProvider);
     return ShellPage(
       title: 'Cuentas',
+      amounts: true,
       tabs: accountTabs,
       current: AppRoutes.loans,
       action: PageAction(
@@ -107,8 +109,7 @@ class _Totals extends StatelessWidget {
     final lent = sum((l) => l.lent.minorUnits);
     final repaid = sum((l) => l.repaid.minorUnits);
     final owing = same.where((l) => !l.isSettled).length;
-    String money(int minor) =>
-        Money(minor, currency).format(locale: _moneyLocale);
+    String money(int minor) => moneyText(context, Money(minor, currency));
     final tiles = [
       StatTile(
         label: 'Te deben',
@@ -176,7 +177,7 @@ class _PersonCard extends ConsumerWidget {
               const SizedBox(width: 10),
               RowEnd(
                 child: Text(
-                  loan.pending.format(locale: _moneyLocale),
+                  moneyText(context, loan.pending),
                   style: sora(20, FontWeight.w700).copyWith(
                     color: loan.isSettled
                         ? OrdoColors.textMuted
@@ -198,8 +199,8 @@ class _PersonCard extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Te devolvió ${loan.repaid.format(locale: _moneyLocale)} de '
-            '${loan.lent.format(locale: _moneyLocale)}',
+            'Te devolvió ${moneyText(context, loan.repaid)} de '
+            '${moneyText(context, loan.lent)}',
             style: theme.textTheme.bodySmall,
           ),
           if (!loan.isSettled) _DueLine(loan: loan),
@@ -247,7 +248,7 @@ class _HistoryRow extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${lent ? '' : '-'}${tx.amount.format(locale: _moneyLocale)}',
+              '${lent ? '' : '-'}${moneyText(context, tx.amount)}',
               style: sora(13, FontWeight.w600),
             ),
             PopupMenuButton<bool>(

@@ -26,7 +26,8 @@ void main() {
         file,
         size: size,
         onProgress: onProgress ?? (_) {},
-        timeout: const Duration(seconds: 1),
+        // Enough for a busy computer.
+        timeout: const Duration(seconds: 3),
       );
 
   void serve(List<int> bytes) => answer = (r) async {

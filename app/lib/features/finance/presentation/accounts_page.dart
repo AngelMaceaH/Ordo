@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
@@ -25,8 +26,6 @@ import 'package:ordo/features/finance/presentation/portfolio_cards.dart';
 final accountEditorProvider = Provider<AccountEditor>(
   (ref) => SupabaseAccountEditor(ref.watch(supabaseClientProvider)),
 );
-
-const _moneyLocale = 'es_419';
 
 /// Group title for accounts without an institution.
 const cashGroupTitle = 'Efectivo y otras';
@@ -75,6 +74,7 @@ class AccountsPage extends ConsumerWidget {
     final balances = ref.watch(accountBalancesProvider);
     return ShellPage(
       title: 'Cuentas',
+      amounts: true,
       tabs: accountTabs,
       current: AppRoutes.accounts,
       action: PageAction(
@@ -188,7 +188,7 @@ class _InstitutionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        _signed(total),
+                        _signed(context, total),
                         style: sora(16, FontWeight.w600).copyWith(
                           color: total.minorUnits < 0
                               ? OrdoColors.expense
@@ -207,7 +207,7 @@ class _InstitutionCard extends StatelessWidget {
               for (final a in accounts)
                 _AccountTile(
                   account: a,
-                  subtitle: _subtitle(a, byId, balances[a.id]),
+                  subtitle: _subtitle(context, a, byId, balances[a.id]),
                   balance: balances[a.id],
                 ),
             ],
@@ -287,7 +287,7 @@ class _AccountTile extends StatelessWidget {
                             builder: (_, t, child) =>
                                 Opacity(opacity: t, child: child),
                             child: Text(
-                              _signed(b),
+                              _signed(context, b),
                               style: sora(14, FontWeight.w600).copyWith(
                                 color: b.minorUnits < 0
                                     ? OrdoColors.expense
@@ -317,9 +317,9 @@ class _AccountTile extends StatelessWidget {
 }
 
 /// Signed amount: debts show a minus sign.
-String _signed(Money m) => m.minorUnits < 0
-    ? '-${Money(-m.minorUnits, m.currency).format(locale: _moneyLocale)}'
-    : m.format(locale: _moneyLocale);
+String _signed(BuildContext context, Money m) => m.minorUnits < 0
+    ? '-${moneyText(context, Money(-m.minorUnits, m.currency))}'
+    : moneyText(context, m);
 
 /// Money the user owns but can't use.
 bool _locked(Account a) => Holding.of(a.kind).isLocked;
@@ -354,28 +354,28 @@ class _NetWorthStrip extends ConsumerWidget {
     final w = worth[main] ?? NetWorth(Money.zero(main), Money.zero(main));
     final others = [
       for (final e in worth.entries)
-        if (e.key != main) '${e.key.code} ${_signed(e.value.net)}',
+        if (e.key != main) '${e.key.code} ${_signed(context, e.value.net)}',
     ].join(' · ');
     final tiles = [
       StatTile(
         key: const Key('accounts.net'),
         label: 'Patrimonio neto',
-        value: _signed(w.net),
+        value: _signed(context, w.net),
         valueColor: w.net.minorUnits < 0 ? OrdoColors.expense : null,
         caption: others.isEmpty ? 'lo que tienes menos lo que debes' : others,
       ),
       StatTile(
         key: const Key('accounts.assets'),
         label: 'Lo que tienes',
-        value: _signed(w.assets),
+        value: _signed(context, w.assets),
         caption: 'débito, ahorro y efectivo',
       ),
       StatTile(
         key: const Key('accounts.debts'),
         label: 'Lo que debes',
         value: w.debts.minorUnits == 0
-            ? _signed(w.debts)
-            : '-${w.debts.format(locale: _moneyLocale)}',
+            ? _signed(context, w.debts)
+            : '-${moneyText(context, w.debts)}',
         valueColor: w.debts.minorUnits == 0 ? null : OrdoColors.expense,
         caption: switch (portfolio.debtRatio) {
           final r? when w.debts.minorUnits > 0 =>
@@ -420,12 +420,17 @@ class _CushionTile extends ConsumerWidget {
           : '${months.toStringAsFixed(1)} ${months == 1 ? 'mes' : 'meses'}',
       caption: spend == null
           ? 'aún no hay gastos para medirlo'
-          : 'gastas ${spend.format(locale: _moneyLocale)} al mes$share',
+          : 'gastas ${moneyText(context, spend)} al mes$share',
     );
   }
 }
 
-String _subtitle(Account a, Map<String, Account> byId, Money? balance) {
+String _subtitle(
+  BuildContext context,
+  Account a,
+  Map<String, Account> byId,
+  Money? balance,
+) {
   final parts = <String>[accountKindLabel(a.kind), a.currency.code];
   if (a.matchLast4.isNotEmpty) {
     parts.add(a.matchLast4.map((d) => '••$d').join(', '));
@@ -434,13 +439,13 @@ String _subtitle(Account a, Map<String, Account> byId, Money? balance) {
   if (a.kind == AccountKind.loan && installment != null) {
     final from = byId[a.payFromAccountId]?.name;
     parts.add(
-      'Cuota ${installment.format(locale: _moneyLocale)} el día ${a.paymentDay}'
+      'Cuota ${moneyText(context, installment)} el día ${a.paymentDay}'
       '${from == null ? '' : ' desde $from'}',
     );
   }
   if (_locked(a) && balance != null && balance.minorUnits > 0) {
     parts.add(
-      'Te prestan hasta ${loanAgainst(balance).format(locale: _moneyLocale)} '
+      'Te prestan hasta ${moneyText(context, loanAgainst(balance))} '
       '($contributionLoanPercent%)',
     );
   }

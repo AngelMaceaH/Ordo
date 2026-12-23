@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:ordo/app/appearance.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/router.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/core/data/data_providers.dart';
@@ -28,18 +29,25 @@ import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
+import 'package:ordo/features/fitness/domain/sleep_night.dart';
 import 'package:ordo/features/fitness/domain/training_plan.dart';
+import 'package:ordo/features/fitness/domain/water_reminder.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/fitness/presentation/bedtime_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
+import 'package:ordo/features/fitness/presentation/sleep_detection.dart';
+import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
+import 'package:ordo/features/life/domain/life_goal.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
+import 'package:ordo/features/planning/domain/payment_reminder.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/payment_reminder_card.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
 import 'package:ordo/features/rewards/domain/reward.dart';
@@ -68,6 +76,7 @@ const List<String> sampleRoutes = [
   AppRoutes.recurring,
   AppRoutes.goals,
   AppRoutes.monthClose,
+  AppRoutes.payday,
   AppRoutes.fitness,
   AppRoutes.fitnessTraining,
   AppRoutes.fitnessSleep,
@@ -75,6 +84,8 @@ const List<String> sampleRoutes = [
   AppRoutes.fitnessProgress,
   AppRoutes.rewards,
   AppRoutes.level,
+  AppRoutes.life,
+  AppRoutes.lifeDone,
   AppRoutes.settings,
 ];
 
@@ -214,8 +225,11 @@ final class FakeTransactions implements TransactionRepository {
     _saved.add(null);
   }
 
+  final confirmed = <String>[];
+
   @override
-  Future<void> confirm(String transactionId) async {}
+  Future<void> confirm(String transactionId) async =>
+      confirmed.add(transactionId);
   @override
   Future<void> delete(String transactionId) async {}
 }
@@ -298,6 +312,97 @@ final class _Planning implements PlanningRepository {
   Future<Map<String, int>> xpEarned(DateTime from, DateTime to) async => {
     'income_logged': 180,
   };
+}
+
+/// In-memory goals of life.
+final class FakeLife implements LifeRepository {
+  FakeLife({bool empty = false}) {
+    if (empty) return;
+    final today = dayOf(DateTime.now());
+    goals = [
+      LifeGoal(
+        id: 'l1',
+        name: 'Estudiar diseño',
+        icon: 'school',
+        why: 'Quiero hacer mis propios proyectos.',
+        targetOn: addDays(today, 200),
+        createdAt: today,
+      ),
+      LifeGoal(
+        id: 'l2',
+        name: 'Viaje a Roatán',
+        icon: 'travel',
+        createdAt: today,
+      ),
+      LifeGoal(
+        id: 'l3',
+        name: 'Sacar la licencia',
+        icon: 'directions_car',
+        doneOn: addDays(today, -10),
+        createdAt: today,
+      ),
+    ];
+    steps = [
+      GoalStep(
+        id: 's1',
+        goalId: 'l1',
+        name: 'Comparar tres cursos',
+        doneOn: addDays(today, -2),
+      ),
+      GoalStep(
+        id: 's2',
+        goalId: 'l1',
+        name: 'Inscribirme',
+        position: 1,
+        dueOn: addDays(today, 1),
+      ),
+      GoalStep(
+        id: 's3',
+        goalId: 'l2',
+        name: 'Elegir las fechas',
+        doneOn: today,
+      ),
+    ];
+  }
+
+  List<LifeGoal> goals = [];
+  List<GoalStep> steps = [];
+  final _changed = StreamController<void>.broadcast();
+
+  Stream<T> _watch<T>(T Function() read) async* {
+    yield read();
+    yield* _changed.stream.map((_) => read());
+  }
+
+  @override
+  Stream<List<LifeGoal>> watchGoals() => _watch(() => [...goals]);
+  @override
+  Stream<List<GoalStep>> watchSteps() => _watch(() => [...steps]);
+
+  @override
+  Future<void> saveGoal(LifeGoal goal) async {
+    goals = [...goals.where((g) => g.id != goal.id), goal];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> saveStep(GoalStep step) async {
+    steps = [...steps.where((s) => s.id != step.id), step];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeStep(GoalStep step) async {
+    steps = [...steps.where((s) => s.id != step.id)];
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeGoal(GoalPlan plan) async {
+    goals = [...goals.where((g) => g.id != plan.goal.id)];
+    steps = [...steps.where((s) => s.goalId != plan.goal.id)];
+    _changed.add(null);
+  }
 }
 
 /// In-memory habits and weight.
@@ -543,6 +648,11 @@ ProviderContainer sampleContainer({
   FakeRewards? rewards,
   HabitReminder? reminder,
   BedtimeReminder? bedtime,
+  PhoneActivity? activity,
+  WaterReminder? water,
+  PaymentReminder? payments,
+  FakeLife? life,
+  Map<String, Money>? balances,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -576,24 +686,32 @@ ProviderContainer sampleContainer({
     fitnessRepositoryProvider.overrideWithValue(
       fitness ?? FakeFitness(empty: empty),
     ),
+    lifeRepositoryProvider.overrideWithValue(life ?? FakeLife(empty: empty)),
     rewardsRepositoryProvider.overrideWithValue(
       rewards ?? FakeRewards(empty: empty),
     ),
     habitReminderProvider.overrideWithValue(reminder),
     bedtimeReminderProvider.overrideWithValue(bedtime),
+    phoneActivityProvider.overrideWithValue(activity),
+    waterReminderProvider.overrideWithValue(water),
+    paymentReminderProvider.overrideWithValue(payments),
+    syncFirstProvider.overrideWithValue(() async {}),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     if (!week) pendingWeekProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
     ),
-    accountBalancesProvider.overrideWithValue({
-      if (!empty) ...{
-        'bac': _l(4523075),
-        'visa': _l(-1258773),
-        'coop': _l(1200000),
-        'cash': _l(85000),
-      },
-    }),
+    accountBalancesProvider.overrideWithValue(
+      balances ??
+          {
+            if (!empty) ...{
+              'bac': _l(4523075),
+              'visa': _l(-1258773),
+              'coop': _l(1200000),
+              'cash': _l(85000),
+            },
+          },
+    ),
     userStatsProvider.overrideWith(
       (_) => Stream.value(
         empty
@@ -623,7 +741,7 @@ class SampleApp extends StatelessWidget {
       routerConfig: container.read(routerProvider),
       builder: (_, child) => ColoredBox(
         color: OrdoColors.night,
-        child: LockGate(child: child!),
+        child: AmountPrivacy(child: LockGate(child: child!)),
       ),
     ),
   );
