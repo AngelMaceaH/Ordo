@@ -21,6 +21,7 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/achievements_card.dart';
 import 'package:ordo/features/fitness/presentation/checkin_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/food_page.dart';
@@ -92,6 +93,7 @@ class FitnessPage extends ConsumerWidget {
                     ],
                   ),
           ),
+          const NewAchievement(),
           const SizedBox(height: OrdoSpace.lg),
           LayoutBuilder(
             builder: (_, c) {

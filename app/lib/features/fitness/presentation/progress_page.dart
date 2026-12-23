@@ -17,9 +17,11 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/fitness/presentation/achievements_card.dart';
+import 'package:ordo/features/fitness/presentation/constancy_card.dart';
 import 'package:ordo/features/fitness/presentation/day_bars.dart';
 import 'package:ordo/features/fitness/presentation/fitness_page.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
+import 'package:ordo/features/fitness/presentation/mood_patterns_card.dart';
 import 'package:ordo/features/fitness/presentation/sleep_chart.dart';
 import 'package:ordo/features/fitness/presentation/week_summary_dialog.dart';
 import 'package:ordo/features/fitness/presentation/weight_chart.dart';
@@ -92,6 +94,8 @@ class ProgressPage extends ConsumerWidget {
             onAction: () => context.go(AppRoutes.fitness),
           ),
         const AchievementsCard(),
+        const ConstancyCard(),
+        const MoodPatternsCard(),
         const _Section(
           'Ejercicio y peso',
           area: HabitArea.exercise,

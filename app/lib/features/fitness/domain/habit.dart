@@ -98,6 +98,21 @@ final class HabitProgress {
 
   bool doneOn(DateTime day) => days.contains(dayOf(day));
 
+  /// The first day that counts; null without any.
+  DateTime? get first =>
+      days.isEmpty ? null : days.reduce((a, b) => a.isBefore(b) ? a : b);
+
+  /// Whether it was being followed on [day]: since it was created, or since
+  /// the first day marked when that is earlier.
+  bool existedOn(DateTime day) {
+    final created = habit.createdAt;
+    final since = switch ((created == null ? null : dayOf(created), first)) {
+      (final c?, final f?) => c.isBefore(f) ? c : f,
+      (final c, final f) => c ?? f,
+    };
+    return since != null && !dayOf(day).isBefore(since);
+  }
+
   /// Marked days of the week starting on [monday].
   int inWeek(DateTime monday) => [
     for (var i = 0; i < 7; i++)
@@ -119,6 +134,13 @@ final class HabitProgress {
       count++;
     }
   }
+}
+
+/// How many of the habits followed on [day] were done, and how many they
+/// were.
+({int done, int of}) doneOf(List<HabitProgress> habits, DateTime day) {
+  final then = habits.where((h) => h.existedOn(day));
+  return (done: then.where((h) => h.doneOn(day)).length, of: then.length);
 }
 
 /// Last day with nothing left to mark, so no reminder until it is over: today

@@ -83,13 +83,65 @@ final weekSummaryProvider = Provider.family<WeekSummary?, DateTime>((
 final achievementsProvider = Provider<List<Achievement>>((ref) {
   final habits = ref.watch(habitProgressProvider).value;
   final checkins = ref.watch(checkinsProvider).value;
-  if (habits == null || checkins == null) return const [];
+  final plan = ref.watch(trainingPlanProvider);
+  // Which habit is the routine changes a count: a level would look new.
+  if (habits == null || checkins == null || plan.isLoading) return const [];
   final all = achievementsOf(
     habits,
     checkins,
-    routineId: ref.watch(trainingPlanProvider).value?.habitId,
+    routineId: plan.value?.habitId,
   );
   return all.any((a) => a.count > 0) ? all : const [];
+});
+
+const _levelsKey = 'ordo.achievements';
+
+/// The level of each achievement the user already saw in Progreso, by name.
+/// Null inside until the first visit. On this device.
+final seenLevelsProvider = AsyncNotifierProvider<SeenLevels, Map<String, int>?>(
+  SeenLevels.new,
+);
+
+class SeenLevels extends AsyncNotifier<Map<String, int>?> {
+  @override
+  Future<Map<String, int>?> build() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_levelsKey);
+      if (saved == null) return null;
+      return {
+        for (final s in saved)
+          if (s.split(':') case [final name, final level])
+            name: int.tryParse(level) ?? 0,
+      };
+    } on Exception {
+      return null;
+    }
+  }
+
+  Future<void> see(List<Achievement> all) async {
+    final levels = {for (final a in all) a.kind.name: a.level};
+    state = AsyncData(levels);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_levelsKey, [
+        for (final e in levels.entries) '${e.key}:${e.value}',
+      ]);
+    } on Exception {
+      // New again the next time, at worst.
+    }
+  }
+}
+
+/// The achievements that went up since the last visit to Progreso. None before
+/// the first one: everything would be new.
+final newAchievementsProvider = Provider<List<Achievement>>((ref) {
+  final seen = ref.watch(seenLevelsProvider).value;
+  if (seen == null) return const [];
+  return [
+    for (final a in ref.watch(achievementsProvider))
+      if (a.level > (seen[a.kind.name] ?? 0)) a,
+  ];
 });
 
 const _seenKey = 'ordo.weekSeen';

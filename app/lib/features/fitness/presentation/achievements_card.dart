@@ -1,21 +1,80 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/progress_ring.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/fitness/domain/achievement.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/progress_page.dart';
 
-/// What keeping at it has earned, and what the next level takes.
-class AchievementsCard extends ConsumerWidget {
-  const AchievementsCard({super.key});
+/// Tells in Hoy that one went up, until Progreso is opened.
+class NewAchievement extends ConsumerWidget {
+  const NewAchievement({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final fresh = ref.watch(newAchievementsProvider);
+    if (fresh.isEmpty) return const SizedBox.shrink();
+    final first = fresh.first;
+    return Padding(
+      padding: const EdgeInsets.only(top: OrdoSpace.sm),
+      child: GlassCard(
+        key: const Key('fitness.newAchievement'),
+        onTap: () => context.go(AppRoutes.fitnessProgress),
+        child: Row(
+          children: [
+            Icon(Icons.emoji_events_outlined, color: OrdoColors.warning),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                fresh.length == 1
+                    ? 'Nuevo logro: ${first.kind.label}, nivel ${first.level}'
+                    : 'Tienes ${fresh.length} logros nuevos',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 20, color: OrdoColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What keeping at it has earned, and what the next level takes.
+class AchievementsCard extends ConsumerStatefulWidget {
+  const AchievementsCard({super.key});
+
+  @override
+  ConsumerState<AchievementsCard> createState() => _AchievementsCardState();
+}
+
+class _AchievementsCardState extends ConsumerState<AchievementsCard> {
+  /// Told as new until the page is left.
+  final _fresh = <AchievementKind>{};
+
+  void _see(List<Achievement> all) {
+    final seen = ref.read(seenLevelsProvider);
+    if (all.isEmpty || !seen.hasValue) return;
+    final fresh = [for (final a in ref.read(newAchievementsProvider)) a.kind];
+    if (seen.value != null && fresh.isEmpty) return;
+    _fresh.addAll(fresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(seenLevelsProvider.notifier).see(all));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final all = ref.watch(achievementsProvider);
+    ref.watch(seenLevelsProvider);
+    _see(all);
     if (all.isEmpty) return const SizedBox.shrink();
     final reached = all.fold(0, (sum, a) => sum + a.level);
     final total = all.fold(0, (sum, a) => sum + a.kind.steps.length);
@@ -35,7 +94,9 @@ class AchievementsCard extends ConsumerWidget {
             ),
             const SizedBox(height: OrdoSpace.sm),
             ResponsiveColumns(
-              items: [for (final a in all) _Row(a)],
+              items: [
+                for (final a in all) _Row(a, fresh: _fresh.contains(a.kind)),
+              ],
             ),
           ],
         ),
@@ -45,9 +106,10 @@ class AchievementsCard extends ConsumerWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.achievement);
+  const _Row(this.achievement, {required this.fresh});
 
   final Achievement achievement;
+  final bool fresh;
 
   static (IconData, Color) _look(AchievementKind kind) => switch (kind) {
     AchievementKind.streak => (
@@ -104,6 +166,11 @@ class _Row extends StatelessWidget {
                       : '${a.kind.label} · nivel ${a.level}',
                   style: theme.titleSmall,
                 ),
+                if (fresh)
+                  Text(
+                    '¡Nuevo nivel!',
+                    style: theme.labelMedium?.copyWith(color: color),
+                  ),
                 Text(
                   next == null
                       ? '${a.count} ${a.kind.unit(a.count)}. ¡Todos los '
