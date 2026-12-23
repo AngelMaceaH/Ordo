@@ -72,7 +72,7 @@ final _money = RegExp(
 );
 
 final _otherModules = RegExp(
-  r'\b(?:habitos?|bienestar|ejercicios?|peso|nivel|rachas?|recompensas?|'
+  r'\b(?:habitos?|bienestar|ejercicios?|peso|sueno|dorm\w*|duerm\w*|animo|nivel|rachas?|recompensas?|'
   r'canje\w*)\b',
 );
 final _xp = RegExp(r'\bxp\b');

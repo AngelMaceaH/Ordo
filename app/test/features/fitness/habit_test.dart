@@ -42,6 +42,49 @@ void main() {
     expect(h.streakWeeks, 2);
   });
 
+  test('a counted habit needs its whole amount', () {
+    const water = Habit(
+      id: 'h',
+      name: 'Agua',
+      icon: 'water',
+      weeklyTarget: 7,
+      dailyAmount: 8,
+      unit: 'vasos',
+    );
+    final yesterday = DateTime(2026, 12, 22);
+    final h = HabitProgress.fromLogs(water, {
+      today: (amount: 7, goal: 8),
+      // Done when it only had to be marked: it stays done.
+      yesterday: (amount: 1, goal: 1),
+    }, today);
+    expect(h.doneOn(today), isFalse);
+    expect(h.amountOn(today), 7);
+    expect(h.doneOn(yesterday), isTrue);
+    expect(h.thisWeek, 1);
+  });
+
+  test('a goal takes a dozen taps at most', () {
+    for (final (amount, step) in [
+      (1, 1),
+      (8, 1),
+      (12, 1),
+      (20, 5),
+      (60, 5),
+      (100, 10),
+      (10000, 1000),
+      (100000, 10000),
+    ]) {
+      final h = Habit(
+        id: 'h',
+        name: 'x',
+        icon: 'run',
+        weeklyTarget: 1,
+        dailyAmount: amount,
+      );
+      expect(h.step, step, reason: '$amount');
+    }
+  });
+
   group('the reminder is quiet', () {
     test('never while something is missing today', () {
       expect(quietThrough([habit(3, [])], today), isNull);

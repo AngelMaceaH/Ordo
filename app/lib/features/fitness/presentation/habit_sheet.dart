@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/segmented_tabs.dart';
 import 'package:ordo/app/ui/sheet.dart';
 import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/util/uuid.dart';
@@ -25,20 +27,34 @@ class _HabitSheetState extends ConsumerState<_HabitSheet> {
   late final _name = TextEditingController(text: widget.habit?.name);
   late String _icon = widget.habit?.icon ?? habitIcons.first;
   late int _target = widget.habit?.weeklyTarget ?? 3;
+  late bool _counted = widget.habit?.counted ?? false;
+  late final _amount = TextEditingController(
+    text: (widget.habit?.counted ?? false)
+        ? '${widget.habit!.dailyAmount}'
+        : null,
+  );
+  late final _unit = TextEditingController(text: widget.habit?.unit);
   String? _error;
+  String? _amountError;
 
   @override
   void dispose() {
     _name.dispose();
+    _amount.dispose();
+    _unit.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = 'Ponle un nombre');
-      return;
-    }
+    final amount = _counted ? int.tryParse(_amount.text) ?? 0 : 1;
+    setState(() {
+      _error = name.isEmpty ? 'Ponle un nombre' : null;
+      _amountError = _counted && (amount < 2 || amount > Habit.maxAmount)
+          ? 'Más de 1'
+          : null;
+    });
+    if (_error != null || _amountError != null) return;
     await ref
         .read(fitnessRepositoryProvider)
         .saveHabit(
@@ -47,6 +63,8 @@ class _HabitSheetState extends ConsumerState<_HabitSheet> {
             name: name,
             icon: _icon,
             weeklyTarget: _target,
+            dailyAmount: amount,
+            unit: _counted ? _unit.text.trim() : '',
             createdAt: widget.habit?.createdAt ?? DateTime.now(),
           ),
         );
@@ -107,6 +125,60 @@ class _HabitSheetState extends ConsumerState<_HabitSheet> {
             errorText: _error,
           ),
         ),
+        const SizedBox(height: 12),
+        SegmentedTabs<bool>(
+          options: const [(false, 'Solo marcar'), (true, 'Por cantidad')],
+          selected: _counted,
+          onSelected: (c) => setState(() => _counted = c),
+        ),
+        if (_counted) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('habit.amount'),
+                  controller: _amount,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: 'Meta al día',
+                    errorText: _amountError,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  key: const Key('habit.unit'),
+                  controller: _unit,
+                  maxLength: Habit.maxUnit,
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    labelText: 'De qué',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final u in const ['vasos', 'minutos', 'páginas', 'pasos'])
+                ActionChip(
+                  label: Text(u),
+                  onPressed: () => setState(() => _unit.text = u),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           children: [

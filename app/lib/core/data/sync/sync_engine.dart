@@ -53,6 +53,7 @@ final class SyncEngine {
     'habit_logs',
     'weight_logs',
     'fitness_settings',
+    'daily_checkins',
     'rewards',
   ];
 

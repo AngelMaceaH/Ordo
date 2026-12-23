@@ -23,10 +23,12 @@ import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/repositories/transaction_repository.dart';
 import 'package:ordo/features/finance/presentation/finance_providers.dart';
+import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
 import 'package:ordo/features/gamification/domain/user_stats.dart';
 import 'package:ordo/features/lock/domain/device_auth.dart';
@@ -304,11 +306,27 @@ final class FakeFitness implements FitnessRepository {
           name: h.name,
           icon: h.icon,
           weeklyTarget: h.weeklyTarget,
+          dailyAmount: h.dailyAmount,
+          unit: h.unit,
         ),
       );
     }
-    marks['h0'] = {for (var d = 7; d < 60; d += 2) addDays(today, -d)};
-    marks['h1'] = {for (var d = 1; d < 40; d++) addDays(today, -d)};
+    logs['h0'] = {
+      for (var d = 7; d < 60; d += 2) addDays(today, -d): (amount: 1, goal: 1),
+    };
+    logs['h1'] = {
+      today: (amount: 3, goal: 8),
+      for (var d = 1; d < 40; d++) addDays(today, -d): (amount: 8, goal: 8),
+    };
+    checkins.addAll([
+      for (var d = 40; d >= 1; d--)
+        Checkin(
+          day: addDays(today, -d),
+          // Better nights after the days with exercise.
+          sleepMinutes: 400 + d % 3 * 10 + (d >= 6 && d.isEven ? 45 : 0),
+          mood: Mood.values[2 + d % 3],
+        ),
+    ]);
     weights.addAll([
       for (var w = 10; w >= 1; w--)
         WeightEntry(day: addDays(today, -7 * w), grams: 80000 + w * 150),
@@ -316,7 +334,8 @@ final class FakeFitness implements FitnessRepository {
   }
 
   final habits = <Habit>[];
-  final marks = <String, Set<DateTime>>{};
+  final logs = <String, Map<DateTime, DayLog>>{};
+  final checkins = <Checkin>[];
   final weights = <WeightEntry>[];
   FitnessSettings settings = const FitnessSettings(targetGrams: 77000);
   final _changed = StreamController<void>.broadcast();
@@ -329,10 +348,14 @@ final class FakeFitness implements FitnessRepository {
   @override
   Stream<List<Habit>> watchHabits() => _watch(() => [...habits]);
   @override
-  Stream<Map<String, Set<DateTime>>> watchMarks() => _watch(
+  Stream<Map<String, Map<DateTime, DayLog>>> watchLogs() => _watch(
     () => {
-      for (final e in marks.entries) e.key: {...e.value},
+      for (final e in logs.entries) e.key: {...e.value},
     },
+  );
+  @override
+  Stream<List<Checkin>> watchCheckins() => _watch(
+    () => [...checkins]..sort((a, b) => a.day.compareTo(b.day)),
   );
   @override
   Stream<List<WeightEntry>> watchWeights() => _watch(
@@ -354,10 +377,28 @@ final class FakeFitness implements FitnessRepository {
     _changed.add(null);
   }
 
+  /// The days of a habit that count.
+  Set<DateTime> done(String id) => {
+    for (final e in (logs[id] ?? const <DateTime, DayLog>{}).entries)
+      if (e.value.amount >= e.value.goal) e.key,
+  };
+
   @override
-  Future<void> mark(String habitId, DateTime day, {required bool done}) async {
-    final days = marks[habitId] ??= {};
-    done ? days.add(day) : days.remove(day);
+  Future<void> setAmount(Habit habit, DateTime day, int amount) async {
+    final days = logs[habit.id] ??= {};
+    if (amount < 1) {
+      days.remove(day);
+    } else {
+      days[day] = (amount: amount, goal: habit.dailyAmount);
+    }
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> saveCheckin(Checkin checkin) async {
+    checkins
+      ..removeWhere((c) => c.day == checkin.day)
+      ..add(checkin);
     _changed.add(null);
   }
 
@@ -451,7 +492,8 @@ final class NoAdvice implements AdviceService {
 
 /// The signed-in app over made-up data, with its real router and theme.
 /// With [empty] it is a new user's; [movements] replaces the usual ones.
-/// Unless [celebrate], the close of the last month was already seen.
+/// Unless [celebrate], the close of the last month was already seen; unless
+/// [week], so was the summary of the last week.
 /// With [deviceAuth] it is a phone's, which starts locked. With [installer]
 /// it looks for new versions in [releases].
 ProviderContainer sampleContainer({
@@ -459,6 +501,7 @@ ProviderContainer sampleContainer({
   List<Transaction>? movements,
   AdviceService advice = const NoAdvice(),
   bool celebrate = false,
+  bool week = false,
   DeviceAuth? deviceAuth,
   UpdateInstaller? installer,
   ReleaseSource? releases,
@@ -503,6 +546,7 @@ ProviderContainer sampleContainer({
     ),
     habitReminderProvider.overrideWithValue(reminder),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
+    if (!week) pendingWeekProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
     ),

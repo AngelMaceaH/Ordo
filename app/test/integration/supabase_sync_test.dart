@@ -17,6 +17,7 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/fitness/data/local_fitness_repository.dart';
+import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/planning/data/planning_store.dart';
@@ -142,16 +143,19 @@ void main() {
         (db, engine, 80000),
         (db2, engine2, 79500),
       ]) {
-        await fitness(on).mark(habit.id, today, done: true);
+        await fitness(on).setAmount(habit, today, 1);
         await fitness(on).saveWeight(WeightEntry(day: today, grams: grams));
+        await fitness(on).saveCheckin(
+          Checkin(day: today, sleepMinutes: grams ~/ 200, mood: Mood.good),
+        );
         await sync.sync();
         expect(sync.phase, SyncPhase.idle);
         expect(await on.select(on.pendingDocs).get(), isEmpty);
       }
       await engine.sync();
       expect((await fitness(db).watchWeights().first).single.grams, 79500);
-      expect(await fitness(db).watchMarks().first, {
-        habit.id: {today},
+      expect(await fitness(db).watchLogs().first, {
+        habit.id: {today: (amount: 1, goal: 1)},
       });
       final rewards = RewardStore(
         DocStore(db, onLocalChange: () {}),
@@ -172,14 +176,18 @@ void main() {
         RedeemOutcome.notEnoughXp,
       );
       final after = await LocalUserStatsRepository(db).watch().first;
-      expect((after.totalXp, after.balance), (25, 5));
+      expect((after.totalXp, after.balance), (30, 10));
+      expect(
+        (await fitness(db).watchCheckins().first).single.sleepMinutes,
+        397,
+      );
       expect((await rewards.watchRedemptions().first).single.name, 'Café');
 
       // Unmarked on one, gone on the other.
-      await fitness(db).mark(habit.id, today, done: false);
+      await fitness(db).setAmount(habit, today, 0);
       await engine.sync();
       await engine2.sync();
-      expect(await fitness(db2).watchMarks().first, isEmpty);
+      expect(await fitness(db2).watchLogs().first, isEmpty);
 
       await engine.dispose();
       await engine2.dispose();

@@ -131,6 +131,12 @@ final List<(String, String, List<Finder>, Finder)> windows = [
     _key('habit.save'),
   ),
   (
+    'habit amount',
+    AppRoutes.fitness,
+    [_key('fitness.addHabit'), find.text('Por cantidad')],
+    _key('habit.save'),
+  ),
+  (
     'edit habit',
     AppRoutes.fitness,
     [_key('habit.edit.Ejercicio')],
@@ -245,6 +251,16 @@ void main() {
         _reachable(tester, button, phone.keyboard, '$name while writing');
       });
     }
+
+    // Nothing is written in it, so without the keyboard.
+    testWidgets('the week can be closed at ${_name(phone)}', (tester) async {
+      final container = await open(tester, phone);
+      container.read(routerProvider).go(AppRoutes.fitnessProgress);
+      await tester.pumpAndSettle();
+      await tester.tap(_key('progress.week'));
+      await tester.pumpAndSettle();
+      _reachable(tester, _key('week.done'), _bottom, 'week');
+    });
 
     testWidgets('every page fits ${_name(phone)}', (tester) async {
       final container = await open(tester, phone);

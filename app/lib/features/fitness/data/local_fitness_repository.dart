@@ -1,5 +1,6 @@
 import 'package:ordo/core/data/local/doc_store.dart';
 import 'package:ordo/core/util/dates.dart';
+import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/fitness_repository.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
@@ -24,18 +25,30 @@ final class LocalFitnessRepository implements FitnessRepository {
       );
 
   @override
-  Stream<Map<String, Set<DateTime>>> watchMarks() => _docs
+  Stream<Map<String, Map<DateTime, DayLog>>> watchLogs() => _docs
       .watch(
         'habit_logs',
-        (r) => (r['habit_id'] as String, DateTime.parse(r['day'] as String)),
+        (r) => (
+          r['habit_id'] as String,
+          DateTime.parse(r['day'] as String),
+          (
+            amount: (r['amount'] as num?)?.toInt() ?? 1,
+            goal: (r['goal'] as num?)?.toInt() ?? 1,
+          ),
+        ),
       )
       .map((logs) {
-        final result = <String, Set<DateTime>>{};
-        for (final (habit, day) in logs) {
-          (result[habit] ??= {}).add(day);
+        final result = <String, Map<DateTime, DayLog>>{};
+        for (final (habit, day, log) in logs) {
+          (result[habit] ??= {})[day] = log;
         }
         return result;
       });
+
+  @override
+  Stream<List<Checkin>> watchCheckins() => _docs
+      .watch('daily_checkins', Checkin.fromRow)
+      .map((c) => c..sort((a, b) => a.day.compareTo(b.day)));
 
   @override
   Stream<List<WeightEntry>> watchWeights() => _docs
@@ -53,6 +66,8 @@ final class LocalFitnessRepository implements FitnessRepository {
     'name': h.name,
     'icon': h.icon,
     'weekly_target': h.weeklyTarget,
+    'daily_amount': h.dailyAmount,
+    'unit': h.unit,
     'created_at': (h.createdAt ?? DateTime.now()).toUtc().toIso8601String(),
   };
 
@@ -72,17 +87,29 @@ final class LocalFitnessRepository implements FitnessRepository {
       _docs.remove('habits', _habitRow(habit));
 
   @override
-  Future<void> mark(String habitId, DateTime day, {required bool done}) {
+  Future<void> setAmount(Habit habit, DateTime day, int amount) {
     final row = {
-      'id': '$habitId:${dayKey(day)}',
+      'id': '${habit.id}:${dayKey(day)}',
       'user_id': _userId,
-      'habit_id': habitId,
+      'habit_id': habit.id,
       'day': dayKey(day),
+      // The server takes no empty rows, removed or not.
+      'amount': amount < 1 ? 1 : amount,
+      'goal': habit.dailyAmount,
     };
-    return done
-        ? _docs.put('habit_logs', row)
-        : _docs.remove('habit_logs', row);
+    return amount < 1
+        ? _docs.remove('habit_logs', row)
+        : _docs.put('habit_logs', row);
   }
+
+  @override
+  Future<void> saveCheckin(Checkin checkin) => _docs.put('daily_checkins', {
+    'id': '$_userId:${dayKey(checkin.day)}',
+    'user_id': _userId,
+    'day': dayKey(checkin.day),
+    'sleep_minutes': checkin.sleepMinutes,
+    'mood': checkin.mood?.level,
+  });
 
   @override
   Future<void> saveWeight(WeightEntry entry) =>

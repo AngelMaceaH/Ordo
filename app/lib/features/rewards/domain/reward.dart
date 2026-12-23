@@ -75,6 +75,7 @@ enum XpSource {
   habits('Hábitos marcados', {'habit_done'}),
   weeks('Metas semanales', {'habit_week'}),
   weight('Peso registrado', {'weight_week'}),
+  checkin('Sueño y ánimo', {'checkin_day'}),
   finance('Control Monetario', {});
 
   const XpSource(this.label, this.kinds);

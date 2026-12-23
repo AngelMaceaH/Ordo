@@ -18,6 +18,8 @@ import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
 import 'package:ordo/features/fitness/presentation/fitness_page.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
+import 'package:ordo/features/fitness/presentation/sleep_chart.dart';
+import 'package:ordo/features/fitness/presentation/week_summary_dialog.dart';
 import 'package:ordo/features/fitness/presentation/weight_chart.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
@@ -33,6 +35,14 @@ class ProgressPage extends ConsumerWidget {
     final best = habits.fold(0, (m, h) => math.max(m, h.streakWeeks));
     return ShellPage(
       title: 'Progreso',
+      action: PageAction(
+        key: const Key('progress.week'),
+        label: 'Ver mi semana',
+        icon: Icons.auto_awesome_outlined,
+        onPressed: () => unawaited(
+          showWeekSummary(context, mondayOf(ref.read(todayProvider))),
+        ),
+      ),
       children: [
         if (habits.isNotEmpty) ...[
           KpiGrid(
@@ -59,6 +69,8 @@ class ProgressPage extends ConsumerWidget {
           ),
           const SizedBox(height: OrdoSpace.md),
         ],
+        const SleepCard(),
+        const SizedBox(height: OrdoSpace.md),
         const _Weight(),
         const SizedBox(height: OrdoSpace.md),
         const CardHeader('Hábitos por semana'),

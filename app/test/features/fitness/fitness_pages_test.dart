@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/app/router.dart';
 import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/auth/domain/session_status.dart';
+import 'package:ordo/features/fitness/domain/checkin.dart';
 import 'package:ordo/features/fitness/domain/habit_reminder.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/sample_app.dart';
 
@@ -38,7 +40,7 @@ void main() {
     String route = AppRoutes.fitness,
     HabitReminder? reminder,
   }) async {
-    tester.view.physicalSize = const Size(375, 1800);
+    tester.view.physicalSize = const Size(375, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final container = sampleContainer(fitness: fitness, reminder: reminder);
@@ -56,10 +58,10 @@ void main() {
     await tester.tap(find.byKey(const Key('habit.Ejercicio')));
     await tester.pumpAndSettle();
     expect(find.text('1 de 3 hechos'), findsOneWidget);
-    expect(fitness.marks['h0'], contains(today));
+    expect(fitness.done('h0'), contains(today));
     await tester.tap(find.byKey(const Key('habit.Ejercicio')));
     await tester.pumpAndSettle();
-    expect(fitness.marks['h0'], isNot(contains(today)));
+    expect(fitness.done('h0'), isNot(contains(today)));
   });
 
   testWidgets('yesterday can still be marked', (tester) async {
@@ -67,9 +69,13 @@ void main() {
     await open(tester, fitness);
     await tester.tap(find.text('Ayer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('habit.Leer o estudiar')));
-    await tester.pumpAndSettle();
-    expect(fitness.marks['h2'], {addDays(today, -1)});
+    // Twenty minutes, five by five.
+    for (var i = 0; i < 4; i++) {
+      expect(fitness.done('h2'), isEmpty);
+      await tester.tap(find.byKey(const Key('habit.Leer o estudiar')));
+      await tester.pumpAndSettle();
+    }
+    expect(fitness.done('h2'), {addDays(today, -1)});
   });
 
   testWidgets('a new user starts with three habits in one tap', (tester) async {
@@ -136,9 +142,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(reminder.at, (hour: 20, minute: 0));
     expect(find.byKey(const Key('reminder.time')), findsOneWidget);
-    for (final h in ['Ejercicio', 'Tomar agua', 'Leer o estudiar']) {
-      await tester.tap(find.byKey(Key('habit.$h')));
-      await tester.pumpAndSettle();
+    for (final (h, taps) in [
+      ('Ejercicio', 1),
+      ('Tomar agua', 5),
+      ('Leer o estudiar', 4),
+    ]) {
+      for (var i = 0; i < taps; i++) {
+        await tester.tap(find.byKey(Key('habit.$h')));
+        await tester.pumpAndSettle();
+      }
     }
     expect(find.text('¡Todo listo!'), findsOneWidget);
     expect(reminder.quiet.last, isNotNull);
@@ -150,5 +162,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Permite las notificaciones'), findsOneWidget);
     expect(find.byKey(const Key('reminder.time')), findsNothing);
+  });
+
+  testWidgets('an amount adds up and can be taken back', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    expect(find.text('3 de 8 vasos'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('habit.Tomar agua')));
+    await tester.pumpAndSettle();
+    expect(find.text('4 de 8 vasos'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const Key('habit.less.Tomar agua')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('0 de 8 vasos'), findsOneWidget);
+    expect(fitness.logs['h1'], isNot(contains(today)));
+  });
+
+  testWidgets('a habit can get an amount', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    await tester.tap(find.byKey(const Key('habit.edit.Ejercicio')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Por cantidad'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('habit.save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Más de 1'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('habit.amount')), '45');
+    await tester.tap(find.text('minutos'));
+    await tester.tap(find.byKey(const Key('habit.save')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 de 45 minutos'), findsOneWidget);
+    // The days already done stay done.
+    expect(fitness.done('h0'), isNotEmpty);
+  });
+
+  testWidgets('sleep and mood are saved with a tap each', (tester) async {
+    final fitness = FakeFitness();
+    await open(tester, fitness);
+    await tester.tap(find.byKey(const Key('mood.good')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sleep.7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sleep.more')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dormiste 7 h 15 min'), findsOneWidget);
+    final saved = fitness.checkins.singleWhere((c) => c.day == today);
+    expect((saved.mood, saved.sleepMinutes), (Mood.good, 435));
+  });
+
+  testWidgets('the week that ended is shown once', (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final container = sampleContainer(week: true);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(SampleApp(container: container));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('week.summary')), findsNothing);
+    final router = container.read(routerProvider)..go(AppRoutes.fitness);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('week.summary')), findsOneWidget);
+    expect(find.byKey(const Key('week.met')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('week.done')));
+    await tester.pumpAndSettle();
+    router.go(AppRoutes.fitnessProgress);
+    await tester.pumpAndSettle();
+    router.go(AppRoutes.fitness);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('week.summary')), findsNothing);
   });
 }

@@ -126,6 +126,7 @@ class _Rules extends StatelessWidget {
       ('Marcar un hábito, hasta 3 al día', '5'),
       ('Cumplir la meta semanal, hasta 3', '10'),
       ('Registrar tu peso, una vez por semana', '10'),
+      ('Anotar tu sueño o tu ánimo, una vez al día', '5'),
     ],
   };
 

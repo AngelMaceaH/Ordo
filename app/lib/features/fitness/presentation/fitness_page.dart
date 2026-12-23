@@ -17,10 +17,12 @@ import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/core/util/uuid.dart';
 import 'package:ordo/features/fitness/domain/habit.dart';
 import 'package:ordo/features/fitness/domain/weight.dart';
+import 'package:ordo/features/fitness/presentation/checkin_card.dart';
 import 'package:ordo/features/fitness/presentation/fitness_providers.dart';
 import 'package:ordo/features/fitness/presentation/habit_sheet.dart';
 import 'package:ordo/features/fitness/presentation/progress_page.dart';
 import 'package:ordo/features/fitness/presentation/reminder_providers.dart';
+import 'package:ordo/features/fitness/presentation/week_summary_dialog.dart';
 import 'package:ordo/features/fitness/presentation/weight_sheet.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
@@ -36,51 +38,58 @@ class FitnessPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reminder = ref.watch(habitReminderProvider) != null;
     final today = ref.watch(todayProvider);
-    return ShellPage(
-      title: 'Hoy',
-      subtitle: toBeginningOfSentenceCase(
-        DateFormat("EEEE d 'de' MMMM", 'es').format(today),
-      ),
-      action: PageAction(
-        key: const Key('fitness.addHabit'),
-        label: 'Nuevo hábito',
-        icon: Icons.add,
-        onPressed: () => unawaited(showHabitSheet(context)),
-      ),
-      children: [
-        LayoutBuilder(
-          builder: (_, c) {
-            final wide = c.maxWidth >= 820;
-            final side = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _WeightCard(),
-                if (reminder) ...[
-                  const SizedBox(height: OrdoSpace.sm),
-                  const ReminderCard(),
-                ],
-              ],
-            );
-            return wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Expanded(flex: 2, child: _Habits(withWeeks: true)),
-                      const SizedBox(width: OrdoSpace.lg),
-                      Expanded(child: side),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _Habits(),
-                      const SizedBox(height: OrdoSpace.md),
-                      side,
-                    ],
-                  );
-          },
+    return WeekSummaryWatcher(
+      child: ShellPage(
+        title: 'Hoy',
+        subtitle: toBeginningOfSentenceCase(
+          DateFormat("EEEE d 'de' MMMM", 'es').format(today),
         ),
-      ],
+        action: PageAction(
+          key: const Key('fitness.addHabit'),
+          label: 'Nuevo hábito',
+          icon: Icons.add,
+          onPressed: () => unawaited(showHabitSheet(context)),
+        ),
+        children: [
+          LayoutBuilder(
+            builder: (_, c) {
+              final wide = c.maxWidth >= 820;
+              final side = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CheckinCard(),
+                  const SizedBox(height: OrdoSpace.sm),
+                  const _WeightCard(),
+                  if (reminder) ...[
+                    const SizedBox(height: OrdoSpace.sm),
+                    const ReminderCard(),
+                  ],
+                ],
+              );
+              return wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Expanded(
+                          flex: 2,
+                          child: _Habits(withWeeks: true),
+                        ),
+                        const SizedBox(width: OrdoSpace.lg),
+                        Expanded(child: side),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _Habits(),
+                        const SizedBox(height: OrdoSpace.md),
+                        side,
+                      ],
+                    );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -109,6 +118,8 @@ class _HabitsState extends ConsumerState<_Habits> {
           name: h.name,
           icon: h.icon,
           weeklyTarget: h.weeklyTarget,
+          dailyAmount: h.dailyAmount,
+          unit: h.unit,
           // In this order.
           createdAt: now.add(Duration(milliseconds: i)),
         ),
@@ -132,8 +143,8 @@ class _HabitsState extends ConsumerState<_Habits> {
         icon: Icons.fitness_center,
         title: 'Empieza con tres hábitos',
         detail:
-            'Ejercicio 3 días por semana, tomar agua a diario y leer o '
-            'estudiar 4 días. Luego los cambias como quieras.',
+            'Ejercicio 3 días por semana, 8 vasos de agua al día y 20 minutos '
+            'de leer o estudiar 4 días. Luego los cambias como quieras.',
         actionLabel: 'Empezar con estos',
         onAction: () => unawaited(_start()),
       );
@@ -186,7 +197,7 @@ class _HabitsState extends ConsumerState<_Habits> {
   }
 }
 
-/// The whole card marks the habit.
+/// The whole card marks the habit, or adds to it when it has an amount.
 class _HabitCard extends ConsumerWidget {
   const _HabitCard({required this.progress, required this.day});
 
@@ -198,6 +209,7 @@ class _HabitCard extends ConsumerWidget {
     final p = progress;
     final h = p.habit;
     final done = p.doneOn(day);
+    final amount = p.amountOn(day);
     final weeks = p.streakWeeks;
     final monday = mondayOf(p.today);
     return Semantics(
@@ -209,13 +221,25 @@ class _HabitCard extends ConsumerWidget {
         onTap: () {
           unawaited(HapticFeedback.lightImpact());
           unawaited(
-            ref.read(fitnessRepositoryProvider).mark(h.id, day, done: !done),
+            ref
+                .read(fitnessRepositoryProvider)
+                .setAmount(
+                  h,
+                  day,
+                  h.counted
+                      ? amount + h.step
+                      : done
+                      ? 0
+                      : 1,
+                ),
           );
         },
         child: Row(
           children: [
             ProgressRing(
-              value: p.thisWeek / h.weeklyTarget,
+              value: h.counted
+                  ? amount / h.dailyAmount
+                  : p.thisWeek / h.weeklyTarget,
               size: 54,
               stroke: 5,
               child: AnimatedSwitcher(
@@ -234,6 +258,11 @@ class _HabitCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(h.name, style: Theme.of(context).textTheme.titleSmall),
+                  if (h.counted)
+                    Text(
+                      '$amount de ${h.dailyAmount} ${h.unit}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   Text(
                     [
                       '${p.thisWeek} de ${h.weeklyTarget} esta semana',
@@ -244,19 +273,35 @@ class _HabitCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   ExcludeSemantics(
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < 7; i++)
-                          _Dot(
-                            on: p.doneOn(addDays(monday, i)),
-                            current: addDays(monday, i) == day,
-                          ),
-                      ],
+                    // On the narrowest phones, next to both buttons.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < 7; i++)
+                            _Dot(
+                              on: p.doneOn(addDays(monday, i)),
+                              current: addDays(monday, i) == day,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+            if (h.counted && amount > 0)
+              IconButton(
+                key: Key('habit.less.${h.name}'),
+                tooltip: 'Quitar ${h.step} ${h.unit}',
+                icon: const Icon(Icons.remove_circle_outline, size: 20),
+                onPressed: () => unawaited(
+                  ref
+                      .read(fitnessRepositoryProvider)
+                      .setAmount(h, day, amount - h.step),
+                ),
+              ),
             IconButton(
               key: Key('habit.edit.${h.name}'),
               tooltip: 'Editar ${h.name}',

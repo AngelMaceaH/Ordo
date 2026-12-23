@@ -9,6 +9,8 @@ final class Habit {
     required this.name,
     required this.icon,
     required this.weeklyTarget,
+    this.dailyAmount = 1,
+    this.unit = '',
     this.createdAt,
   });
 
@@ -17,10 +19,14 @@ final class Habit {
     name: r['name'] as String,
     icon: r['icon'] as String,
     weeklyTarget: (r['weekly_target'] as num).toInt(),
+    dailyAmount: (r['daily_amount'] as num?)?.toInt() ?? 1,
+    unit: r['unit'] as String? ?? '',
     createdAt: DateTime.tryParse(r['created_at'] as String? ?? ''),
   );
 
   static const int maxName = 60;
+  static const int maxUnit = 20;
+  static const int maxAmount = 100000;
 
   final String id;
   final String name;
@@ -28,19 +34,67 @@ final class Habit {
 
   /// Days of the week it is meant to be done, 1 to 7.
   final int weeklyTarget;
+
+  /// How much makes a day count (8 glasses); 1 when it is only marked.
+  final int dailyAmount;
+
+  /// "vasos"; empty when it is only marked.
+  final String unit;
   final DateTime? createdAt;
+
+  bool get counted => dailyAmount > 1;
+
+  /// What a tap adds: the goal takes a dozen taps at most.
+  int get step {
+    if (dailyAmount <= 12) return 1;
+    for (var size = 1; ; size *= 10) {
+      for (final step in [size, size * 5]) {
+        if (step > 1 && dailyAmount / step <= 12) return step;
+      }
+    }
+  }
 }
 
-/// One habit's marked days.
+/// What was done of a habit in a day, and what it took then to count.
+typedef DayLog = ({int amount, int goal});
+
+/// One habit's days.
 @immutable
 final class HabitProgress {
-  const HabitProgress(this.habit, this.days, this.today);
+  const HabitProgress(
+    this.habit,
+    this.days,
+    this.today, {
+    this.amounts = const {},
+  });
+
+  factory HabitProgress.fromLogs(
+    Habit habit,
+    Map<DateTime, DayLog> logs,
+    DateTime today,
+  ) => HabitProgress(
+    habit,
+    {
+      for (final MapEntry(key: day, value: log) in logs.entries)
+        if (log.amount >= log.goal) day,
+    },
+    today,
+    amounts: {
+      for (final MapEntry(key: day, value: log) in logs.entries)
+        day: log.amount,
+    },
+  );
 
   final Habit habit;
 
-  /// Midnight of each marked day.
+  /// Midnight of each day that counts.
   final Set<DateTime> days;
   final DateTime today;
+
+  /// What was done each day, also when it was not enough.
+  final Map<DateTime, int> amounts;
+
+  int amountOn(DateTime day) => amounts[dayOf(day)] ?? 0;
 
   bool doneOn(DateTime day) => days.contains(dayOf(day));
 
@@ -78,8 +132,29 @@ DateTime? quietThrough(List<HabitProgress> habits, DateTime today) {
 }
 
 /// What a new user can start with in one tap.
-const List<({String name, String icon, int weeklyTarget})> starterHabits = [
-  (name: 'Ejercicio', icon: 'fitness', weeklyTarget: 3),
-  (name: 'Tomar agua', icon: 'water', weeklyTarget: 7),
-  (name: 'Leer o estudiar', icon: 'book', weeklyTarget: 4),
+const List<
+  ({String name, String icon, int weeklyTarget, int dailyAmount, String unit})
+>
+starterHabits = [
+  (
+    name: 'Ejercicio',
+    icon: 'fitness',
+    weeklyTarget: 3,
+    dailyAmount: 1,
+    unit: '',
+  ),
+  (
+    name: 'Tomar agua',
+    icon: 'water',
+    weeklyTarget: 7,
+    dailyAmount: 8,
+    unit: 'vasos',
+  ),
+  (
+    name: 'Leer o estudiar',
+    icon: 'book',
+    weeklyTarget: 4,
+    dailyAmount: 20,
+    unit: 'minutos',
+  ),
 ];
