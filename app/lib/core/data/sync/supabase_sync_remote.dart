@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,7 +55,15 @@ final class SupabaseSyncRemote implements SyncRemote {
       if (code.startsWith('22') || code.startsWith('23')) {
         throw SyncRejected('${e.code}: ${e.message}');
       }
-      rethrow;
+      throw syncErrorOf(e);
+    }
+  }
+
+  static Future<T> _read<T>(Future<T> Function() op) async {
+    try {
+      return await op();
+    } on PostgrestException catch (e) {
+      throw syncErrorOf(e);
     }
   }
 
@@ -78,10 +87,12 @@ final class SupabaseSyncRemote implements SyncRemote {
   }) => _changedSince(table, '*', since, limit);
 
   @override
-  Future<Map<String, dynamic>?> userStats() => _client
-      .from('user_stats')
-      .select('user_id, total_xp, spent_xp, current_streak, longest_streak')
-      .maybeSingle();
+  Future<Map<String, dynamic>?> userStats() => _read(
+    () => _client
+        .from('user_stats')
+        .select('user_id, total_xp, spent_xp, current_streak, longest_streak')
+        .maybeSingle(),
+  );
 
   Future<List<Map<String, dynamic>>> _changedSince(
     String table,
@@ -91,6 +102,21 @@ final class SupabaseSyncRemote implements SyncRemote {
   ) {
     var query = _client.from(table).select(columns);
     if (since != null) query = query.gt('updated_at', since);
-    return query.order('updated_at').limit(limit);
+    return _read(() => query.order('updated_at').limit(limit));
   }
 }
+
+/// [e] as a [SyncUnsupported] when what fails is the table, column or
+/// function itself, in Postgres or in the cache of its API.
+@visibleForTesting
+Exception syncErrorOf(PostgrestException e) =>
+    const {
+      '42P01', // table
+      '42703', // column
+      '42883', // function
+      'PGRST202', // function
+      'PGRST204', // column
+      'PGRST205', // table
+    }.contains(e.code)
+    ? SyncUnsupported('${e.code}: ${e.message}')
+    : e;

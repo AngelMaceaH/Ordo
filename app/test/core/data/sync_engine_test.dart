@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/core/data/local/app_database.dart';
 import 'package:ordo/core/data/local/doc_store.dart';
 import 'package:ordo/core/data/local/local_repositories.dart';
+import 'package:ordo/core/data/sync/supabase_sync_remote.dart';
 import 'package:ordo/core/data/sync/sync_engine.dart';
 import 'package:ordo/core/data/sync/sync_remote.dart';
 import 'package:ordo/core/money/money.dart';
@@ -23,6 +24,13 @@ final class FakeRemote implements SyncRemote {
   Map<String, dynamic>? stats;
   bool offline = false;
   Set<String> rejectIds = {};
+
+  /// Tables the server does not have.
+  Set<String> missing = {};
+  void _need(String table) {
+    if (missing.contains(table)) throw SyncUnsupported('42P01: $table');
+  }
+
   Future<void> Function()? duringUpsert;
 
   @override
@@ -45,6 +53,7 @@ final class FakeRemote implements SyncRemote {
     List<Map<String, dynamic>> rows,
   ) async {
     if (offline) throw Exception('offline');
+    _need(table);
     await duringDocs?.call();
     if (rows.any((r) => rejectIds.contains(r['id']))) {
       throw const SyncRejected('23514: check violation');
@@ -95,7 +104,10 @@ final class FakeRemote implements SyncRemote {
     String table,
     String? since, {
     required int limit,
-  }) async => _page(serverDocs[table] ?? const [], since, limit);
+  }) async {
+    _need(table);
+    return _page(serverDocs[table] ?? const [], since, limit);
+  }
 
   @override
   Future<Map<String, dynamic>?> userStats() async => stats;
@@ -387,6 +399,75 @@ void main() {
           .first;
       expect(names, unorderedEquals(['h1 Nadar', 'h2 Correr']));
     });
+  });
+
+  group('a server without the newest tables', () {
+    late DocStore store;
+    const habit = {'id': 'h1', 'user_id': _user, 'name': 'Correr'};
+    const log = {'id': 'h1:2026-12-22', 'user_id': _user, 'habit_id': 'h1'};
+
+    setUp(() => store = DocStore(db, onLocalChange: () {}));
+
+    test('still syncs everything else', () async {
+      remote
+        ..missing = {'training_plans'}
+        ..serverTx = [serverRow('s1', '2026-12-20T10:00:00+00:00')]
+        ..stats = {
+          'user_id': _user,
+          'total_xp': 120,
+          'current_streak': 3,
+          'longest_streak': 5,
+        };
+      await store.put('training_plans', {'id': _user, 'user_id': _user});
+      await store.put('rewards', {'id': 'r1', 'user_id': _user});
+      await engine.sync();
+
+      expect(engine.phase, SyncPhase.failed);
+      expect(remote.docUpserts.map((u) => u.$1), ['rewards']);
+      expect((await local('s1')).status, 'pending_review');
+      expect((await LocalUserStatsRepository(db).watch().first).totalXp, 120);
+
+      remote.missing = {};
+      await engine.sync();
+      expect(engine.phase, SyncPhase.idle);
+      expect(remote.docUpserts.last.$1, 'training_plans');
+    });
+
+    test('keeps the days of a habit it could not send', () async {
+      remote.missing = {'habits'};
+      await store.put('habits', habit);
+      await store.put('habit_logs', log);
+      await engine.sync();
+      expect(remote.docUpserts, isEmpty);
+
+      remote.missing = {};
+      await engine.sync();
+      expect(remote.docUpserts.map((u) => u.$1), ['habits', 'habit_logs']);
+    });
+  });
+
+  test('opening the app gives a rejected row another chance', () async {
+    await repo.save(manual('t1'));
+    remote.rejectIds = {'t1'};
+    await engine.sync();
+    remote.rejectIds = {};
+    await engine.sync();
+    expect((await local('t1')).dirty, isTrue);
+
+    final reopened = SyncEngine(db, remote);
+    addTearDown(reopened.dispose);
+    await reopened.sync();
+    expect((await local('t1')).dirty, isFalse);
+    expect((await local('t1')).syncError, isNull);
+  });
+
+  test('only what the server lacks counts as unsupported', () {
+    Exception of(String code) =>
+        syncErrorOf(PostgrestException(message: 'x', code: code));
+    expect(of('42P01'), isA<SyncUnsupported>());
+    expect(of('PGRST205'), isA<SyncUnsupported>());
+    expect(of('PGRST301'), isA<PostgrestException>());
+    expect(of('42501'), isA<PostgrestException>());
   });
 
   group('pull', () {

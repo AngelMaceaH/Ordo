@@ -1,7 +1,8 @@
 /// Server side of the sync protocol. Rows use the Postgres column names.
 abstract interface class SyncRemote {
   /// Upserts by `id`. Throws [SyncRejected] when the server refuses the data
-  /// itself (constraint / validation), or any other exception for transient
+  /// itself (constraint / validation), [SyncUnsupported] when it lacks what
+  /// is asked for (reads too), or any other exception for transient
   /// failures (network, auth) that should be retried later.
   Future<void> upsertTransactions(List<Map<String, Object?>> rows);
 
@@ -36,6 +37,18 @@ abstract interface class SyncRemote {
 
   /// The signed-in user's `user_stats` row, if any.
   Future<Map<String, dynamic>?> userStats();
+}
+
+/// The server answered that it does not have the table, column or function
+/// asked for, as when this version of the app is newer than its database.
+/// The rest can still sync.
+final class SyncUnsupported implements Exception {
+  const SyncUnsupported(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'SyncUnsupported($message)';
 }
 
 /// The server permanently rejected the payload; retrying will not help.

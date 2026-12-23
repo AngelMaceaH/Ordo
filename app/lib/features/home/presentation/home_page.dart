@@ -45,32 +45,11 @@ String greeting(DateTime now) => switch (now.hour) {
 
 /// How the user is doing at a glance: net worth, the month, what needs them
 /// and the latest movements. The detail lives in each section.
-class HomePage extends ConsumerStatefulWidget {
+class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
-  ConsumerState<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends ConsumerState<HomePage> {
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () => ref.read(syncControllerProvider).syncNow(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
     final side = wide ? OrdoSpace.lg : 20.0;
     return Scaffold(
