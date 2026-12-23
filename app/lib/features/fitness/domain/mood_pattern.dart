@@ -57,9 +57,12 @@ List<MoodPattern> moodPatterns(
     for (final h in habits)
       if (h.days.isNotEmpty)
         // Before its first mark, the habit was not being followed.
-        ?compare(h.habit, felt.where((c) => !c.day.isBefore(h.first!)), (c) {
-          return h.doneOn(c.day);
-        }),
+        // Today it may still be done.
+        ?compare(
+          h.habit,
+          felt.where((c) => !c.day.isBefore(h.first!) && c.day != h.today),
+          (c) => h.doneOn(c.day),
+        ),
   ]..sort((a, b) => b.difference.compareTo(a.difference));
   return all;
 }

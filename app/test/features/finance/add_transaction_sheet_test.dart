@@ -101,6 +101,35 @@ Future<_Repo> _pump(
 }
 
 void main() {
+  testWidgets('repeating a purchase in dollars asks for its amount', (
+    tester,
+  ) async {
+    final last = Transaction(
+      id: 'old',
+      userId: 'u1',
+      direction: TransactionDirection.expense,
+      amount: const Money(1500, Currency.usd),
+      occurredAt: DateTime(2026, 12, 20),
+      source: TransactionSource.email,
+      status: TransactionStatus.confirmed,
+      merchant: 'STEAM',
+      accountId: 'bac',
+    );
+    final repo = await _pump(
+      tester,
+      frequent: [FrequentExpense(last: last, times: 3, usual: last.amount)],
+    );
+    await tester.tap(find.text('Gasto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steam'));
+    await tester.pumpAndSettle();
+    expect(find.text('15.00'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('tx.save')));
+    await tester.tap(find.byKey(const Key('tx.save')));
+    await tester.pumpAndSettle();
+    expect(repo.saved, isEmpty);
+  });
+
   testWidgets('a frequent expense is repeated in one tap', (tester) async {
     final last = Transaction(
       id: 'old',

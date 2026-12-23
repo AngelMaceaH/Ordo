@@ -1,4 +1,5 @@
 import 'package:ordo/core/money/money.dart';
+import 'package:ordo/core/util/dates.dart';
 import 'package:ordo/features/finance/domain/entities/account.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
 import 'package:ordo/features/finance/domain/money_month.dart';
@@ -294,8 +295,9 @@ Money? monthlyToReach(Money target, Money now, DateTime? date, DateTime today) {
 const int savingPaceDays = 90;
 
 /// The month the savings of [accountIds] get to [target] keeping the pace of
-/// the last [savingPaceDays]. Null when they are not growing, when it is
-/// further than ten years or when what is known is shorter than a month.
+/// the last [savingPaceDays], or of the days known when they are fewer: since
+/// the first of [transactions], of any account. Null when they are not
+/// growing, when it is further than ten years or with less than a month known.
 DateTime? reachesTarget({
   required Money target,
   required Money saved,
@@ -310,21 +312,21 @@ DateTime? reachesTarget({
   DateTime? first;
   for (final t in transactions) {
     if (t.status != TransactionStatus.confirmed ||
-        t.amount.currency != target.currency ||
         t.occurredAt.isBefore(since) ||
         t.occurredAt.isAfter(today)) {
       continue;
     }
+    if (first == null || t.occurredAt.isBefore(first)) first = t.occurredAt;
+    if (t.amount.currency != target.currency) continue;
     for (final id in accountIds) {
-      final effect = t.effectOn(id).minorUnits;
-      if (effect == 0) continue;
-      gained += effect;
-      if (first == null || t.occurredAt.isBefore(first)) first = t.occurredAt;
+      gained += t.effectOn(id).minorUnits;
     }
   }
-  if (gained <= 0 || today.difference(first!).inDays < 30) return null;
+  if (gained <= 0) return null;
+  final known = daysBetween(first!, today);
+  if (known < 30) return null;
   // Rounded up: it is reached some day of that month.
-  final days = (left * savingPaceDays + gained - 1) ~/ gained;
+  final days = (left * known + gained - 1) ~/ gained;
   if (days > 3650) return null;
   final at = DateTime(today.year, today.month, today.day + days);
   return DateTime(at.year, at.month);

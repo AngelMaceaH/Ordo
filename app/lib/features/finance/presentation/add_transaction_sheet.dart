@@ -199,7 +199,12 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     _merchant.text = last.merchant ?? '';
     _categoryId = last.categoryId;
     _categoryTouched = last.categoryId != null;
-    final text = (f.usual ?? last.amount).toDecimalString();
+    // Bought in dollars with a card in lempiras, the number means another
+    // amount here.
+    final amount = f.usual ?? last.amount;
+    final text = account?.currency == amount.currency
+        ? amount.toDecimalString()
+        : '';
     _amount.value = TextEditingValue(
       text: text,
       selection: TextSelection(baseOffset: 0, extentOffset: text.length),

@@ -220,9 +220,24 @@ void main() {
         move(50, 30000),
         move(10, 10000, out: true),
       ];
-      // 60,000 in 90 days: 120,000 more take 180.
-      expect(at(txs), DateTime(2027, 6));
+      // 60,000 in the 80 days known: 120,000 more take 160.
+      expect(at(txs), DateTime(2027, 5));
       expect(at(txs, saved: 60000), DateTime(2027, 3));
+    });
+
+    test('savings that just began are spread over all that is known', () {
+      final lunch = Transaction(
+        id: 'lunch',
+        userId: 'u',
+        direction: TransactionDirection.expense,
+        amount: const Money(500, Currency.usd),
+        occurredAt: today.subtract(const Duration(days: 60)),
+        source: TransactionSource.manual,
+        status: TransactionStatus.confirmed,
+        accountId: 'card',
+      );
+      // 60,000 in 60 days: 120,000 more take 120.
+      expect(at([lunch, move(10, 60000)]), DateTime(2027, 4));
     });
 
     test('says nothing without a pace', () {

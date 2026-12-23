@@ -50,6 +50,11 @@ void main() {
       expect(path(), AppRoutes.fitness);
       await press(tester, LogicalKeyboardKey.digit1);
       expect(path(), AppRoutes.home);
+
+      container.read(routerProvider).go(AppRoutes.settings);
+      await tester.pumpAndSettle();
+      expect(find.text('Atajos de teclado'), findsOneWidget);
+      expect(find.text('Ctrl + N'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

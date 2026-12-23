@@ -121,8 +121,17 @@ void main() {
     await tester.pumpAndSettle();
     final repo =
         container.read(transactionRepositoryProvider) as FakeTransactions;
+    // A small phone with a large font.
+    tester.view.physicalSize = const Size(360, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pending.confirmAll')));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('pending.confirmAll.yes')).hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(repo.confirmed, isEmpty);
