@@ -25,6 +25,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         NotificationChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
         UpdateChannelHandler(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        ScreenActivity(this).register(flutterEngine.dartExecutor.binaryMessenger)
         reminder.register(flutterEngine.dartExecutor.binaryMessenger)
     }
 
