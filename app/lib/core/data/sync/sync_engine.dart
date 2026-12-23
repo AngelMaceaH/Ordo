@@ -434,6 +434,7 @@ final class SyncEngine {
             currentStreak: (row['current_streak'] as num).toInt(),
             longestStreak: (row['longest_streak'] as num).toInt(),
             spentXp: Value((row['spent_xp'] as num?)?.toInt() ?? 0),
+            lastActivity: Value(row['last_activity_date'] as String?),
           ),
         );
   }

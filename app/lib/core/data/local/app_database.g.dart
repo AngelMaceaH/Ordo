@@ -2126,6 +2126,17 @@ class $LocalUserStatsTable extends LocalUserStats
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _lastActivityMeta = const VerificationMeta(
+    'lastActivity',
+  );
+  @override
+  late final GeneratedColumn<String> lastActivity = GeneratedColumn<String>(
+    'last_activity',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     userId,
@@ -2133,6 +2144,7 @@ class $LocalUserStatsTable extends LocalUserStats
     currentStreak,
     longestStreak,
     spentXp,
+    lastActivity,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2190,6 +2202,15 @@ class $LocalUserStatsTable extends LocalUserStats
         spentXp.isAcceptableOrUnknown(data['spent_xp']!, _spentXpMeta),
       );
     }
+    if (data.containsKey('last_activity')) {
+      context.handle(
+        _lastActivityMeta,
+        lastActivity.isAcceptableOrUnknown(
+          data['last_activity']!,
+          _lastActivityMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2219,6 +2240,10 @@ class $LocalUserStatsTable extends LocalUserStats
         DriftSqlType.int,
         data['${effectivePrefix}spent_xp'],
       )!,
+      lastActivity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_activity'],
+      ),
     );
   }
 
@@ -2236,12 +2261,16 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
 
   /// XP already exchanged for rewards.
   final int spentXp;
+
+  /// The last day with XP, as "YYYY-MM-DD".
+  final String? lastActivity;
   const UserStatsRow({
     required this.userId,
     required this.totalXp,
     required this.currentStreak,
     required this.longestStreak,
     required this.spentXp,
+    this.lastActivity,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2251,6 +2280,9 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
     map['current_streak'] = Variable<int>(currentStreak);
     map['longest_streak'] = Variable<int>(longestStreak);
     map['spent_xp'] = Variable<int>(spentXp);
+    if (!nullToAbsent || lastActivity != null) {
+      map['last_activity'] = Variable<String>(lastActivity);
+    }
     return map;
   }
 
@@ -2261,6 +2293,9 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       currentStreak: Value(currentStreak),
       longestStreak: Value(longestStreak),
       spentXp: Value(spentXp),
+      lastActivity: lastActivity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastActivity),
     );
   }
 
@@ -2275,6 +2310,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       currentStreak: serializer.fromJson<int>(json['currentStreak']),
       longestStreak: serializer.fromJson<int>(json['longestStreak']),
       spentXp: serializer.fromJson<int>(json['spentXp']),
+      lastActivity: serializer.fromJson<String?>(json['lastActivity']),
     );
   }
   @override
@@ -2286,6 +2322,7 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
       'currentStreak': serializer.toJson<int>(currentStreak),
       'longestStreak': serializer.toJson<int>(longestStreak),
       'spentXp': serializer.toJson<int>(spentXp),
+      'lastActivity': serializer.toJson<String?>(lastActivity),
     };
   }
 
@@ -2295,12 +2332,14 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
     int? currentStreak,
     int? longestStreak,
     int? spentXp,
+    Value<String?> lastActivity = const Value.absent(),
   }) => UserStatsRow(
     userId: userId ?? this.userId,
     totalXp: totalXp ?? this.totalXp,
     currentStreak: currentStreak ?? this.currentStreak,
     longestStreak: longestStreak ?? this.longestStreak,
     spentXp: spentXp ?? this.spentXp,
+    lastActivity: lastActivity.present ? lastActivity.value : this.lastActivity,
   );
   UserStatsRow copyWithCompanion(LocalUserStatsCompanion data) {
     return UserStatsRow(
@@ -2313,6 +2352,9 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
           ? data.longestStreak.value
           : this.longestStreak,
       spentXp: data.spentXp.present ? data.spentXp.value : this.spentXp,
+      lastActivity: data.lastActivity.present
+          ? data.lastActivity.value
+          : this.lastActivity,
     );
   }
 
@@ -2323,14 +2365,21 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
           ..write('totalXp: $totalXp, ')
           ..write('currentStreak: $currentStreak, ')
           ..write('longestStreak: $longestStreak, ')
-          ..write('spentXp: $spentXp')
+          ..write('spentXp: $spentXp, ')
+          ..write('lastActivity: $lastActivity')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(userId, totalXp, currentStreak, longestStreak, spentXp);
+  int get hashCode => Object.hash(
+    userId,
+    totalXp,
+    currentStreak,
+    longestStreak,
+    spentXp,
+    lastActivity,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2339,7 +2388,8 @@ class UserStatsRow extends DataClass implements Insertable<UserStatsRow> {
           other.totalXp == this.totalXp &&
           other.currentStreak == this.currentStreak &&
           other.longestStreak == this.longestStreak &&
-          other.spentXp == this.spentXp);
+          other.spentXp == this.spentXp &&
+          other.lastActivity == this.lastActivity);
 }
 
 class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
@@ -2348,6 +2398,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
   final Value<int> currentStreak;
   final Value<int> longestStreak;
   final Value<int> spentXp;
+  final Value<String?> lastActivity;
   final Value<int> rowid;
   const LocalUserStatsCompanion({
     this.userId = const Value.absent(),
@@ -2355,6 +2406,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     this.currentStreak = const Value.absent(),
     this.longestStreak = const Value.absent(),
     this.spentXp = const Value.absent(),
+    this.lastActivity = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalUserStatsCompanion.insert({
@@ -2363,6 +2415,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     required int currentStreak,
     required int longestStreak,
     this.spentXp = const Value.absent(),
+    this.lastActivity = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : userId = Value(userId),
        totalXp = Value(totalXp),
@@ -2374,6 +2427,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     Expression<int>? currentStreak,
     Expression<int>? longestStreak,
     Expression<int>? spentXp,
+    Expression<String>? lastActivity,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2382,6 +2436,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
       if (currentStreak != null) 'current_streak': currentStreak,
       if (longestStreak != null) 'longest_streak': longestStreak,
       if (spentXp != null) 'spent_xp': spentXp,
+      if (lastActivity != null) 'last_activity': lastActivity,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2392,6 +2447,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     Value<int>? currentStreak,
     Value<int>? longestStreak,
     Value<int>? spentXp,
+    Value<String?>? lastActivity,
     Value<int>? rowid,
   }) {
     return LocalUserStatsCompanion(
@@ -2400,6 +2456,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
       currentStreak: currentStreak ?? this.currentStreak,
       longestStreak: longestStreak ?? this.longestStreak,
       spentXp: spentXp ?? this.spentXp,
+      lastActivity: lastActivity ?? this.lastActivity,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2422,6 +2479,9 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
     if (spentXp.present) {
       map['spent_xp'] = Variable<int>(spentXp.value);
     }
+    if (lastActivity.present) {
+      map['last_activity'] = Variable<String>(lastActivity.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2436,6 +2496,7 @@ class LocalUserStatsCompanion extends UpdateCompanion<UserStatsRow> {
           ..write('currentStreak: $currentStreak, ')
           ..write('longestStreak: $longestStreak, ')
           ..write('spentXp: $spentXp, ')
+          ..write('lastActivity: $lastActivity, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4251,6 +4312,7 @@ typedef $$LocalUserStatsTableCreateCompanionBuilder =
       required int currentStreak,
       required int longestStreak,
       Value<int> spentXp,
+      Value<String?> lastActivity,
       Value<int> rowid,
     });
 typedef $$LocalUserStatsTableUpdateCompanionBuilder =
@@ -4260,6 +4322,7 @@ typedef $$LocalUserStatsTableUpdateCompanionBuilder =
       Value<int> currentStreak,
       Value<int> longestStreak,
       Value<int> spentXp,
+      Value<String?> lastActivity,
       Value<int> rowid,
     });
 
@@ -4294,6 +4357,11 @@ class $$LocalUserStatsTableFilterComposer
 
   ColumnFilters<int> get spentXp => $composableBuilder(
     column: $table.spentXp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastActivity => $composableBuilder(
+    column: $table.lastActivity,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4331,6 +4399,11 @@ class $$LocalUserStatsTableOrderingComposer
     column: $table.spentXp,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get lastActivity => $composableBuilder(
+    column: $table.lastActivity,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalUserStatsTableAnnotationComposer
@@ -4360,6 +4433,11 @@ class $$LocalUserStatsTableAnnotationComposer
 
   GeneratedColumn<int> get spentXp =>
       $composableBuilder(column: $table.spentXp, builder: (column) => column);
+
+  GeneratedColumn<String> get lastActivity => $composableBuilder(
+    column: $table.lastActivity,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalUserStatsTableTableManager
@@ -4400,6 +4478,7 @@ class $$LocalUserStatsTableTableManager
                 Value<int> currentStreak = const Value.absent(),
                 Value<int> longestStreak = const Value.absent(),
                 Value<int> spentXp = const Value.absent(),
+                Value<String?> lastActivity = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalUserStatsCompanion(
                 userId: userId,
@@ -4407,6 +4486,7 @@ class $$LocalUserStatsTableTableManager
                 currentStreak: currentStreak,
                 longestStreak: longestStreak,
                 spentXp: spentXp,
+                lastActivity: lastActivity,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4416,6 +4496,7 @@ class $$LocalUserStatsTableTableManager
                 required int currentStreak,
                 required int longestStreak,
                 Value<int> spentXp = const Value.absent(),
+                Value<String?> lastActivity = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalUserStatsCompanion.insert(
                 userId: userId,
@@ -4423,6 +4504,7 @@ class $$LocalUserStatsTableTableManager
                 currentStreak: currentStreak,
                 longestStreak: longestStreak,
                 spentXp: spentXp,
+                lastActivity: lastActivity,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -179,6 +179,13 @@ final _recentTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
       );
 });
 
+/// Whether [accountBalancesProvider] already counts every movement.
+final balancesReadyProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(accountsProvider).hasValue &&
+      ref.watch(_balanceTransactionsProvider).hasValue,
+);
+
 /// Average spent per month in the main currency; null with no expenses.
 final monthlySpendProvider = Provider<Money?>(
   (ref) => monthlySpend(

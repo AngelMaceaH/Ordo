@@ -15,6 +15,8 @@ import 'package:ordo/features/capture/presentation/kash_settings.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_settings.dart';
 import 'package:ordo/features/gamification/presentation/level_avatar.dart';
+import 'package:ordo/features/home_widgets/presentation/home_widget_providers.dart';
+import 'package:ordo/features/home_widgets/presentation/home_widget_settings.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/lock/presentation/lock_settings.dart';
 import 'package:ordo/features/updates/presentation/update_providers.dart';
@@ -32,6 +34,7 @@ class SettingsPage extends ConsumerWidget {
     final alerts = ref.watch(systemAlertsProvider) != null;
     final lock = ref.watch(deviceAuthProvider) != null;
     final updates = ref.watch(updateInstallerProvider) != null;
+    final widgets = ref.watch(homeWidgetsProvider) != null;
     return ShellPage(
       title: 'Configuración',
       children: [
@@ -41,6 +44,7 @@ class SettingsPage extends ConsumerWidget {
             3.4,
             1.6,
             if (lock) 1.6,
+            if (widgets) 5.2,
             if (alerts) 2.8,
             if (notifications) 5,
             6,
@@ -75,6 +79,15 @@ class SettingsPage extends ConsumerWidget {
                     'Ordo se bloquea cada vez que sales de la app. Tus compras '
                     'del banco se siguen leyendo.',
                 child: LockSettings(),
+              ),
+            if (widgets)
+              const _Section(
+                title: 'Widgets',
+                description:
+                    'Ordo en la pantalla de inicio de tu teléfono. Lo que '
+                    'puedes gastar sale oculto; toca el ojo del widget para '
+                    'verlo por unos segundos.',
+                child: HomeWidgetSettings(),
               ),
             if (alerts)
               const _Section(

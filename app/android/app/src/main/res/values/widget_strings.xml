@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_spend_about">Cuánto puedes gastar hasta tu salario, y anotar un gasto.</string>
+    <string name="widget_water_about">Tu agua de hoy, y marcar un vaso sin abrir Ordo.</string>
+    <string name="widget_streak_about">Tus días seguidos y lo que falta para subir de nivel.</string>
+    <string name="widget_sleep_about">Cuánto dormiste anoche y a qué hora acostarte hoy.</string>
+    <string name="widget_weight_about">Tu último peso, y anotar el de hoy.</string>
+</resources>

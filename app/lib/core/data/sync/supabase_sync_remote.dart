@@ -90,7 +90,10 @@ final class SupabaseSyncRemote implements SyncRemote {
   Future<Map<String, dynamic>?> userStats() => _read(
     () => _client
         .from('user_stats')
-        .select('user_id, total_xp, spent_xp, current_streak, longest_streak')
+        .select(
+          'user_id, total_xp, spent_xp, current_streak, longest_streak, '
+          'last_activity_date',
+        )
         .maybeSingle(),
   );
 

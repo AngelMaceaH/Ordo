@@ -8,6 +8,7 @@ final class UserStats {
     required this.currentStreak,
     required this.longestStreak,
     this.spentXp = 0,
+    this.lastActivity,
   });
 
   static const UserStats empty = UserStats(
@@ -22,6 +23,9 @@ final class UserStats {
 
   /// XP already exchanged for rewards. The level does not go down with it.
   final int spentXp;
+
+  /// The last day with XP, which the streak counts up to.
+  final DateTime? lastActivity;
 
   /// XP left to exchange.
   int get balance => totalXp - spentXp;
