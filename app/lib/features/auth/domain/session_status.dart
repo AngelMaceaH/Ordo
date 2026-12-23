@@ -20,6 +20,9 @@ abstract final class AppRoutes {
   static const String goals = '/goals';
   static const String monthClose = '/month-close';
 
+  /// How to share out the salary.
+  static const String payday = '/payday';
+
   /// Habits of the day and the weight.
   static const String fitness = '/fitness';
   static const String fitnessTraining = '/fitness/training';

@@ -32,6 +32,7 @@ import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/home/presentation/overview_cards.dart';
 import 'package:ordo/features/insights/presentation/notices_card.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
+import 'package:ordo/features/planning/presentation/payday_page.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/reports/presentation/reports_page.dart';
 
@@ -99,6 +100,7 @@ class _TwoColumns extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _NetWorth(large: true),
+              const PaydayCardLink(),
               const SizedBox(height: OrdoSpace.lg),
               FadeSlideIn.nth(
                 1,
@@ -148,6 +150,7 @@ class _OneColumn extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _NetWorth(large: pairs),
+      const PaydayCardLink(),
       const SizedBox(height: OrdoSpace.md),
       FadeSlideIn.nth(1, child: _MonthCard(bars: pairs)),
       const CardRoomCard(),

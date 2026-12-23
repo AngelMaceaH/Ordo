@@ -60,7 +60,7 @@ class _Dest {
 
 const _financeSections = [
   _Dest(
-    [AppRoutes.home, AppRoutes.pending],
+    [AppRoutes.home, AppRoutes.pending, AppRoutes.payday],
     'Inicio',
     Icons.home_outlined,
     Icons.home_rounded,

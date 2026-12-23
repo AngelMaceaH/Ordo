@@ -14,6 +14,7 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
 import 'package:ordo/features/planning/presentation/month_close_text.dart';
+import 'package:ordo/features/planning/presentation/payday_providers.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/planning/presentation/star_rating.dart';
 
@@ -66,7 +67,14 @@ class _MonthCloseWatcherState extends ConsumerState<MonthCloseWatcher> {
           );
       // Now that its budgets are recorded, with its final rating.
       if (!mounted) return;
-      await showMonthClose(context, close.period.month);
+      final router = GoRouter.maybeOf(context);
+      final start = await showMonthClose(context, close.period.month);
+      // The month starts by sharing out its salary.
+      if (start &&
+          mounted &&
+          (ref.read(paydayPlanProvider)?.stepsLeft ?? 0) > 0) {
+        router?.go(AppRoutes.payday);
+      }
     } finally {
       _showing = false;
     }
@@ -90,8 +98,9 @@ class _MonthCloseWatcherState extends ConsumerState<MonthCloseWatcher> {
   }
 }
 
-/// The animated summary of [month], full screen.
-Future<void> showMonthClose(BuildContext context, DateTime month) async {
+/// The animated summary of [month], full screen. True when the user chose to
+/// start the new one.
+Future<bool> showMonthClose(BuildContext context, DateTime month) async {
   final router = GoRouter.maybeOf(context);
   final detail = await showGeneralDialog<bool>(
     context: context,
@@ -101,6 +110,7 @@ Future<void> showMonthClose(BuildContext context, DateTime month) async {
     pageBuilder: (_, _, _) => MonthCloseCelebration(month: month),
   );
   if (detail ?? false) router?.go(AppRoutes.monthClose);
+  return detail == false;
 }
 
 class MonthCloseCelebration extends ConsumerStatefulWidget {

@@ -16,6 +16,7 @@ import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/capture/presentation/notification_providers.dart';
 import 'package:ordo/features/fitness/presentation/water_reminder_card.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
+import 'package:ordo/features/planning/presentation/payment_reminder_card.dart';
 
 class OrdoApp extends ConsumerStatefulWidget {
   const OrdoApp({super.key});
@@ -54,7 +55,8 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
         const Duration(minutes: 1),
         (_) => ref
           ..read(pendingAlertsProvider)
-          ..read(waterRemindersProvider),
+          ..read(waterRemindersProvider)
+          ..read(paymentRemindersProvider),
       );
     }
     if (ref.read(windowPresenceProvider) != null) ref.read(keepOpenProvider);
@@ -72,6 +74,7 @@ class _OrdoAppState extends ConsumerState<OrdoApp> {
     ref
       ..watch(pendingAlertsProvider)
       ..watch(waterRemindersProvider)
+      ..watch(paymentRemindersProvider)
       ..listen(authUserProvider, (before, now) {
         final signedOut =
             before?.value != null && now.hasValue && now.value == null;

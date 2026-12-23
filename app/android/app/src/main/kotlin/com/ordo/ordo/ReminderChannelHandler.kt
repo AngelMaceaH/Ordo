@@ -9,7 +9,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** Bridge to `HabitReminder`, `BedtimeReminder` and `WaterReminder` in Dart. */
+/** Bridge to the reminders in Dart: habits, bedtime, water and payments. */
 class ReminderChannelHandler(private val activity: Activity) : MethodChannel.MethodCallHandler {
     /** What to turn on once the user answers Android's question. */
     private var asking: Pair<() -> Unit, MethodChannel.Result>? = null
@@ -77,6 +77,17 @@ class ReminderChannelHandler(private val activity: Activity) : MethodChannel.Met
             "waterAnswered" -> result.success(WaterReminder.drunk(activity))
             "forgetWater" -> {
                 WaterReminder.forgetDrunk(activity, call.arguments<Map<String, Int>>()!!)
+                result.success(null)
+            }
+            "payments" -> result.success(PaymentReminder.isOn(activity))
+            "turnOnPayments" -> turnOn(result) { PaymentReminder.turnOn(activity) }
+            "turnOffPayments" -> {
+                PaymentReminder.turnOff(activity)
+                result.success(null)
+            }
+            "tellPayments" -> {
+                val notices = call.arguments<Map<String, List<String>>>()!!
+                PaymentReminder.tell(activity, notices.mapValues { (_, words) -> words[0] to words[1] })
                 result.success(null)
             }
             else -> result.notImplemented()

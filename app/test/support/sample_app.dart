@@ -43,8 +43,10 @@ import 'package:ordo/features/lock/domain/device_auth.dart';
 import 'package:ordo/features/lock/presentation/lock_gate.dart';
 import 'package:ordo/features/lock/presentation/lock_providers.dart';
 import 'package:ordo/features/planning/domain/month_close.dart';
+import 'package:ordo/features/planning/domain/payment_reminder.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_repository.dart';
+import 'package:ordo/features/planning/presentation/payment_reminder_card.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 import 'package:ordo/features/profile/domain/profile.dart';
 import 'package:ordo/features/rewards/domain/reward.dart';
@@ -73,6 +75,7 @@ const List<String> sampleRoutes = [
   AppRoutes.recurring,
   AppRoutes.goals,
   AppRoutes.monthClose,
+  AppRoutes.payday,
   AppRoutes.fitness,
   AppRoutes.fitnessTraining,
   AppRoutes.fitnessSleep,
@@ -553,6 +556,8 @@ ProviderContainer sampleContainer({
   BedtimeReminder? bedtime,
   PhoneActivity? activity,
   WaterReminder? water,
+  PaymentReminder? payments,
+  Map<String, Money>? balances,
 }) => ProviderContainer(
   overrides: [
     sessionStatusProvider.overrideWithValue(SessionStatus.ready),
@@ -593,20 +598,24 @@ ProviderContainer sampleContainer({
     bedtimeReminderProvider.overrideWithValue(bedtime),
     phoneActivityProvider.overrideWithValue(activity),
     waterReminderProvider.overrideWithValue(water),
+    paymentReminderProvider.overrideWithValue(payments),
     syncFirstProvider.overrideWithValue(() async {}),
     if (!celebrate) pendingCloseProvider.overrideWithValue(null),
     if (!week) pendingWeekProvider.overrideWithValue(null),
     accountsProvider.overrideWith(
       (_) => Stream.value(empty ? const [] : _accounts),
     ),
-    accountBalancesProvider.overrideWithValue({
-      if (!empty) ...{
-        'bac': _l(4523075),
-        'visa': _l(-1258773),
-        'coop': _l(1200000),
-        'cash': _l(85000),
-      },
-    }),
+    accountBalancesProvider.overrideWithValue(
+      balances ??
+          {
+            if (!empty) ...{
+              'bac': _l(4523075),
+              'visa': _l(-1258773),
+              'coop': _l(1200000),
+              'cash': _l(85000),
+            },
+          },
+    ),
     userStatsProvider.overrideWith(
       (_) => Stream.value(
         empty

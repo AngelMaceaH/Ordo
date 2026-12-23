@@ -24,6 +24,7 @@ import 'package:ordo/features/finance/presentation/transaction_tile.dart';
 import 'package:ordo/features/home/presentation/due_row.dart';
 import 'package:ordo/features/planning/domain/planning.dart';
 import 'package:ordo/features/planning/domain/planning_logic.dart';
+import 'package:ordo/features/planning/presentation/payment_reminder_card.dart';
 import 'package:ordo/features/planning/presentation/planning_providers.dart';
 
 /// What needs the user: movements captured from the banks to confirm or
@@ -118,9 +119,20 @@ class PendingPage extends ConsumerWidget {
                     _BeforePayday(due: due),
                     RowGroup(children: [for (final d in due) DueRow(item: d)]),
                   ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('pending.payday'),
+                      onPressed: () => context.go(AppRoutes.payday),
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: const Text('Preparar mi día de pago'),
+                    ),
+                  ),
                 ],
               ),
             ),
+            if (ref.watch(paymentReminderProvider) != null)
+              const PaymentReminderCard(),
           ],
         ),
       ],
