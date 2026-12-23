@@ -6,15 +6,29 @@ import 'package:ordo/features/auth/domain/session_status.dart';
 enum AppModule {
   finance(
     'Control Monetario',
+    'Cuentas, gastos, presupuestos y metas',
     Icons.account_balance_wallet_outlined,
     AppRoutes.home,
   ),
-  fitness('Bienestar', Icons.fitness_center, AppRoutes.fitness),
-  xp('Recompensas', Icons.emoji_events_outlined, AppRoutes.rewards);
+  fitness(
+    'Bienestar',
+    'Ejercicio, sueño, comida y hábitos',
+    Icons.fitness_center,
+    AppRoutes.fitness,
+  ),
+  xp(
+    'Recompensas',
+    'Tu nivel y los premios que canjeas',
+    Icons.emoji_events_outlined,
+    AppRoutes.rewards,
+  );
 
-  const AppModule(this.label, this.icon, this.home);
+  const AppModule(this.label, this.about, this.icon, this.home);
 
   final String label;
+
+  /// What is in it, for the menu.
+  final String about;
   final IconData icon;
 
   /// Where choosing it goes.

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ordo/app/module.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/app_footer.dart';
+import 'package:ordo/app/ui/module_menu.dart';
 import 'package:ordo/app/ui/module_switcher.dart';
 import 'package:ordo/app/ui/ordo_logo.dart';
 import 'package:ordo/core/data/data_providers.dart';
@@ -292,11 +293,8 @@ class _AppShellState extends State<AppShell> {
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: ModuleSwitcher(
-              current: _module,
-              shape: SwitcherShape.strip,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: ModuleMenuButton(current: _module),
           ),
         ),
       Expanded(
@@ -373,7 +371,7 @@ class _SideBar extends ConsumerWidget {
                     const SizedBox(height: OrdoSpace.md),
                     ModuleSwitcher(
                       current: module,
-                      shape: full ? SwitcherShape.rows : SwitcherShape.icons,
+                      full: full,
                     ),
                     const SizedBox(height: OrdoSpace.sm),
                     for (final (i, d) in _sectionsOf(module).indexed)
@@ -598,15 +596,23 @@ class _BarItem extends StatelessWidget {
           children: [
             Icon(icon, size: 23, color: color),
             const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: sora(
-                  11,
-                  selected ? FontWeight.w700 : FontWeight.w500,
-                ).copyWith(color: color),
+            Padding(
+              // The names of five sections never touch.
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  // The whole bar has to fit whatever the size of the letters.
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.15),
+                  style: sora(
+                    11,
+                    selected ? FontWeight.w700 : FontWeight.w500,
+                  ).copyWith(color: color),
+                ),
               ),
             ),
           ],
