@@ -215,8 +215,11 @@ final class FakeTransactions implements TransactionRepository {
     _saved.add(null);
   }
 
+  final confirmed = <String>[];
+
   @override
-  Future<void> confirm(String transactionId) async {}
+  Future<void> confirm(String transactionId) async =>
+      confirmed.add(transactionId);
   @override
   Future<void> delete(String transactionId) async {}
 }

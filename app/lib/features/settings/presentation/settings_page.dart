@@ -46,6 +46,7 @@ class SettingsPage extends ConsumerWidget {
             6,
             1.6,
             1.6,
+            if (hasShortcuts) 2.4,
             if (updates) 1.6,
           ],
           items: [
@@ -107,6 +108,18 @@ class SettingsPage extends ConsumerWidget {
               title: 'Sincronización',
               child: _SyncCard(),
             ),
+            if (hasShortcuts)
+              _Section(
+                title: 'Atajos de teclado',
+                child: GlassCard(
+                  child: RowGroup(
+                    children: [
+                      for (final (keys, what) in keyboardShortcuts)
+                        ListRow(title: what, trailing: Text(keys)),
+                    ],
+                  ),
+                ),
+              ),
             if (updates)
               const _Section(title: 'Versión', child: UpdateSettings()),
           ],

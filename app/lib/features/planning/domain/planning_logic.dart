@@ -290,6 +290,46 @@ Money? monthlyToReach(Money target, Money now, DateTime? date, DateTime today) {
   return Money((left + m - 1) ~/ m, target.currency);
 }
 
+/// Days looked back for the pace of the savings.
+const int savingPaceDays = 90;
+
+/// The month the savings of [accountIds] get to [target] keeping the pace of
+/// the last [savingPaceDays]. Null when they are not growing, when it is
+/// further than ten years or when what is known is shorter than a month.
+DateTime? reachesTarget({
+  required Money target,
+  required Money saved,
+  required Set<String> accountIds,
+  required Iterable<Transaction> transactions,
+  required DateTime today,
+}) {
+  final left = target.minorUnits - saved.minorUnits;
+  if (left <= 0) return null;
+  final since = _day(today).subtract(const Duration(days: savingPaceDays));
+  var gained = 0;
+  DateTime? first;
+  for (final t in transactions) {
+    if (t.status != TransactionStatus.confirmed ||
+        t.amount.currency != target.currency ||
+        t.occurredAt.isBefore(since) ||
+        t.occurredAt.isAfter(today)) {
+      continue;
+    }
+    for (final id in accountIds) {
+      final effect = t.effectOn(id).minorUnits;
+      if (effect == 0) continue;
+      gained += effect;
+      if (first == null || t.occurredAt.isBefore(first)) first = t.occurredAt;
+    }
+  }
+  if (gained <= 0 || today.difference(first!).inDays < 30) return null;
+  // Rounded up: it is reached some day of that month.
+  final days = (left * savingPaceDays + gained - 1) ~/ gained;
+  if (days > 3650) return null;
+  final at = DateTime(today.year, today.month, today.day + days);
+  return DateTime(at.year, at.month);
+}
+
 /// What kind of payment a [DueItem] is.
 enum DueKind { loan, card, recurring }
 

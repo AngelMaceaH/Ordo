@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ordo/app/router.dart';
+import 'package:ordo/core/data/data_providers.dart';
 import 'package:ordo/core/money/money.dart';
 import 'package:ordo/core/util/dates.dart';
+import 'package:ordo/features/auth/domain/session_status.dart';
 import 'package:ordo/features/finance/domain/entities/transaction.dart';
+import 'package:ordo/features/home/presentation/home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/sample_app.dart';
@@ -91,6 +95,44 @@ void main() {
       expect(find.textContaining('4/8'), findsOneWidget);
     });
   }
+
+  testWidgets('several movements are confirmed at once', (tester) async {
+    Transaction tx(String id, TransactionDirection direction) => Transaction(
+      id: id,
+      userId: 'u',
+      direction: direction,
+      amount: const Money(45000, Currency.hnl),
+      occurredAt: DateTime.now(),
+      source: TransactionSource.email,
+      status: TransactionStatus.pendingReview,
+      merchant: 'Compra $id',
+      accountId: 'visa',
+    );
+    await pump(
+      tester,
+      movements: [
+        for (final id in ['1', '2', '3']) tx(id, TransactionDirection.expense),
+        tx('4', TransactionDirection.transfer),
+      ],
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomePage)),
+    )..read(routerProvider).go(AppRoutes.pending);
+    await tester.pumpAndSettle();
+    final repo =
+        container.read(transactionRepositoryProvider) as FakeTransactions;
+    await tester.tap(find.byKey(const Key('pending.confirmAll')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(repo.confirmed, isEmpty);
+    await tester.tap(find.byKey(const Key('pending.confirmAll')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pending.confirmAll.yes')));
+    await tester.pumpAndSettle();
+    // The transfer still needs its destination.
+    expect(repo.confirmed, ['1', '2', '3']);
+  });
 
   testWidgets('a notice says what is wrong and can be hidden', (tester) async {
     final now = DateTime.now();

@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ordo/app/module.dart';
+import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/theme.dart';
 import 'package:ordo/app/ui/app_footer.dart';
 import 'package:ordo/app/ui/module_menu.dart';
@@ -183,21 +186,69 @@ List<_Dest> _phoneSectionsOf(AppModule module) => [
       ),
     };
 
+/// Where there is always a keyboard.
+bool get hasShortcuts => defaultTargetPlatform == TargetPlatform.windows;
+
+/// Each combination and what it does, as the settings list them.
+const List<(String, String)> keyboardShortcuts = [
+  ('Ctrl + N', 'Registrar en el módulo abierto'),
+  ('Ctrl + H', 'Ocultar o mostrar los montos'),
+  ('Ctrl + 1', 'Control Monetario'),
+  ('Ctrl + 2', 'Bienestar'),
+  ('Ctrl + 3', 'Recompensas'),
+];
+
 /// Navigation frame around the signed-in screens, in the colors of the
 /// module they belong to.
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({required this.location, required this.child, super.key});
 
   final String location;
   final Widget child;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   /// The settings and the chat keep the module they were opened from.
   late AppModule _module = AppModule.of(widget.location) ?? AppModule.finance;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  /// See [keyboardShortcuts]. Not through the focus: nothing has it until a
+  /// field is tapped.
+  bool _onKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (!hasShortcuts ||
+        event is! KeyDownEvent ||
+        !keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isShiftPressed ||
+        // A window is open.
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return false;
+    }
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.keyN:
+        _addIn(_module).$2(context);
+      case LogicalKeyboardKey.keyH:
+        unawaited(ref.read(hideAmountsProvider.notifier).toggle());
+      case LogicalKeyboardKey.digit1:
+        context.go(AppRoutes.home);
+      case LogicalKeyboardKey.digit2:
+        context.go(AppRoutes.fitness);
+      case LogicalKeyboardKey.digit3:
+        context.go(AppRoutes.rewards);
+      default:
+        return false;
+    }
+    return true;
+  }
 
   @override
   void didUpdateWidget(AppShell old) {
@@ -207,6 +258,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     // Signed out: the login has the app's own colors.
     OrdoColors.module = AppModule.finance;
     super.dispose();

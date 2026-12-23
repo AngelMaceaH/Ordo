@@ -48,7 +48,22 @@ class PendingPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const CardHeader('Por revisar'),
+                  CardHeader(
+                    'Por revisar',
+                    trailing: _confirmable(review.value).length < 3
+                        ? null
+                        : TextButton(
+                            key: const Key('pending.confirmAll'),
+                            onPressed: () => unawaited(
+                              _confirmAll(
+                                context,
+                                ref,
+                                _confirmable(review.value),
+                              ),
+                            ),
+                            child: const Text('Confirmar todos'),
+                          ),
+                  ),
                   const SizedBox(height: 8),
                   review.when(
                     loading: SkeletonList.new,
@@ -110,6 +125,60 @@ class PendingPage extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Those that only need a yes: a transfer without its destination needs more.
+List<Transaction> _confirmable(List<Transaction>? items) => [
+  for (final t in items ?? const <Transaction>[])
+    if (!t.isTransfer || t.toAccountId != null) t,
+];
+
+Future<void> _confirmAll(
+  BuildContext context,
+  WidgetRef ref,
+  List<Transaction> items,
+) async {
+  final repo = ref.read(transactionRepositoryProvider);
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('¿Confirmar ${items.length} movimientos?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final t in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(transactionTitle(t))),
+                    const SizedBox(width: 12),
+                    TransactionAmount(tx: t),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('pending.confirmAll.yes'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Confirmar'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true) return;
+  for (final t in items) {
+    await repo.confirm(t.id);
   }
 }
 
