@@ -31,13 +31,17 @@ const String _moneyLocale = 'es_419';
 const String previousDebtName = 'Deuda anterior';
 
 /// The people who owe the user money: what each one owes, what they have
-/// paid back, and the history with them.
+/// paid back, and the history with them. What was paid back before the user's
+/// running month is folded away.
 class LoansPage extends ConsumerWidget {
   const LoansPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loans = ref.watch(personalLoansProvider);
+    final from = ref.watch(
+      moneyMonthsProvider.select((months) => months.current.from),
+    );
     return ShellPage(
       title: 'Cuentas',
       amounts: true,
@@ -54,33 +58,36 @@ class LoansPage extends ConsumerWidget {
           loading: SkeletonList.new,
           error: (_, _) => StateView.error(
             title: 'No se pudieron cargar los préstamos',
-            onRetry: () => ref.invalidate(personalLoansProvider),
+            onRetry: () => ref.invalidate(allMovementsProvider),
           ),
-          data: (list) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (list.isNotEmpty) ...[
-                _Totals(loans: list),
-                const SizedBox(height: 16),
+          data: (list) {
+            final (:current, :past) = splitSettledLoans(list, from);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (list.isNotEmpty) ...[
+                  _Totals(loans: list),
+                  const SizedBox(height: 16),
+                ],
+                if (current.isEmpty)
+                  StateView.empty(
+                    icon: Icons.handshake_outlined,
+                    title: 'Nadie te debe por ahora',
+                    detail:
+                        'Anota una deuda, o marca un gasto como préstamo al '
+                        'registrarlo.',
+                    actionLabel: 'Agregar deuda',
+                    onAction: () => unawaited(_addDebt(context)),
+                  )
+                else
+                  _PersonCards(loans: current),
+                if (past.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _PastLoans(loans: past),
+                ],
               ],
-              if (list.isEmpty)
-                StateView.empty(
-                  icon: Icons.handshake_outlined,
-                  title: 'Nadie te debe por ahora',
-                  detail:
-                      'Anota una deuda, o marca un gasto como préstamo al '
-                      'registrarlo.',
-                  actionLabel: 'Agregar deuda',
-                  onAction: () => unawaited(_addDebt(context)),
-                )
-              else
-                ResponsiveColumns(
-                  minWidth: 420,
-                  weights: [for (final l in list) 2.0 + l.movements.length],
-                  items: [for (final l in list) _PersonCard(loan: l)],
-                ),
-            ],
-          ),
+            );
+          },
         ),
       ],
     );
@@ -132,6 +139,57 @@ class _Totals extends StatelessWidget {
     ];
     return KpiGrid(tiles: tiles, maxPerRow: 3);
   }
+}
+
+class _PersonCards extends StatelessWidget {
+  const _PersonCards({required this.loans});
+
+  final List<PersonalLoan> loans;
+
+  @override
+  Widget build(BuildContext context) => ResponsiveColumns(
+    minWidth: 420,
+    weights: [for (final l in loans) 2.0 + l.movements.length],
+    items: [for (final l in loans) _PersonCard(loan: l)],
+  );
+}
+
+/// Loans paid back in earlier months, folded until the user asks for them.
+class _PastLoans extends StatefulWidget {
+  const _PastLoans({required this.loans});
+
+  final List<PersonalLoan> loans;
+
+  @override
+  State<_PastLoans> createState() => _PastLoansState();
+}
+
+class _PastLoansState extends State<_PastLoans> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Center(
+        child: TextButton.icon(
+          key: const Key('loans.past'),
+          onPressed: () => setState(() => _open = !_open),
+          iconAlignment: IconAlignment.end,
+          icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
+          label: Text(
+            _open
+                ? 'Ocultar préstamos pagados'
+                : 'Ver préstamos pagados (${widget.loans.length})',
+          ),
+        ),
+      ),
+      if (_open) ...[
+        const SizedBox(height: 8),
+        _PersonCards(loans: widget.loans),
+      ],
+    ],
+  );
 }
 
 class _PersonCard extends ConsumerWidget {
@@ -203,6 +261,13 @@ class _PersonCard extends ConsumerWidget {
             '${moneyText(context, loan.lent)}',
             style: theme.textTheme.bodySmall,
           ),
+          if (loan.credit > 0)
+            Text(
+              'Incluye '
+              '${moneyText(context, Money(loan.credit, loan.lent.currency))} '
+              'que te pagó de más antes',
+              style: theme.textTheme.bodySmall,
+            ),
           if (!loan.isSettled) _DueLine(loan: loan),
           const SizedBox(height: 8),
           for (final t in loan.movements) _HistoryRow(tx: t),
