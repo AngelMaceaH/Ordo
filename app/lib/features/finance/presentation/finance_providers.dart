@@ -196,9 +196,6 @@ final monthlySpendProvider = Provider<Money?>(
 );
 
 /// Money the user has lent, per person, from every confirmed movement.
-final personalLoansProvider = StreamProvider<List<PersonalLoan>>(
-  (ref) => ref
-      .watch(transactionRepositoryProvider)
-      .watchRange(from: DateTime(1970), to: DateTime(9999))
-      .map(personalLoans),
+final personalLoansProvider = Provider<AsyncValue<List<PersonalLoan>>>(
+  (ref) => ref.watch(allMovementsProvider).whenData(personalLoans),
 );
