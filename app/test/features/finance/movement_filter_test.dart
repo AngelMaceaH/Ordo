@@ -15,6 +15,7 @@ Transaction _tx(
   String? note,
   String? account,
   String? category,
+  LoanRole? loan,
 }) => Transaction(
   id: id,
   userId: 'u',
@@ -27,6 +28,8 @@ Transaction _tx(
   note: note,
   accountId: account,
   categoryId: category,
+  loan: loan,
+  counterparty: loan == null ? null : 'Ana',
 );
 
 void main() {
@@ -101,6 +104,19 @@ void main() {
   test('filters by direction and account', () {
     expect(ids(const MovementFilter(direction: _inc)), ['c']);
     expect(ids(const MovementFilter(accountId: 'bac')), ['d', 'b']);
+  });
+
+  test('money lent is not an expense, but stays among all', () {
+    final lent = [
+      _tx('spent', 100, 2),
+      _tx('lent', 100, 1, loan: LoanRole.lent),
+    ];
+    List<String> of(MovementFilter f) => [
+      for (final t in applyMovementFilter(lent, f)) t.id,
+    ];
+    expect(of(const MovementFilter(direction: _exp)), ['spent']);
+    expect(of(const MovementFilter()), ['spent', 'lent']);
+    expect(of(const MovementFilter(query: '1.00')), ['spent', 'lent']);
   });
 
   test('searches merchant, note, account and amount, ignoring accents', () {
