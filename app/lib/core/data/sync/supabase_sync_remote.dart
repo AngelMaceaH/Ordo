@@ -105,7 +105,7 @@ final class SupabaseSyncRemote implements SyncRemote {
   ) {
     var query = _client.from(table).select(columns);
     if (since != null) query = query.gt('updated_at', since);
-    return _read(() => query.order('updated_at').limit(limit));
+    return _read(() => query.order('updated_at', ascending: true).limit(limit));
   }
 }
 
