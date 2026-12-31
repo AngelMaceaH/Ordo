@@ -26,7 +26,8 @@ final class MovementFilter {
   /// Free text matched against merchant, note, account name and amount.
   final String query;
 
-  /// Only incomes or only expenses; null for both.
+  /// Only this kind of movement; null for all. Expenses leave out the money
+  /// lent, which is not spending.
   final TransactionDirection? direction;
 
   /// Only this account; null for all.
@@ -90,6 +91,9 @@ List<Transaction> applyMovementFilter(
 
   bool matches(Transaction t) {
     if (filter.direction != null && t.direction != filter.direction) {
+      return false;
+    }
+    if (filter.direction == TransactionDirection.expense && t.loan != null) {
       return false;
     }
     if (filter.accountId != null &&

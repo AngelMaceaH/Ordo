@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:ordo/app/privacy.dart';
 import 'package:ordo/app/shell.dart';
 import 'package:ordo/app/theme.dart';
+import 'package:ordo/app/ui/glass.dart';
 import 'package:ordo/app/ui/page.dart';
 import 'package:ordo/app/ui/segmented_tabs.dart';
 import 'package:ordo/app/ui/sheet.dart';
@@ -676,9 +677,84 @@ class _MovementsTableState extends ConsumerState<_MovementsTable> {
                   ),
                 ),
               ),
+            if (ref.watch(movementFilterProvider).direction ==
+                TransactionDirection.expense)
+              _TotalRow(expenses: txs, wide: wide),
           ],
         );
       },
+    );
+  }
+}
+
+/// Closes the list of expenses with what they add up to, also those not
+/// loaded yet. Same figure as in [_Totals]; what it leaves out is told.
+class _TotalRow extends ConsumerWidget {
+  const _TotalRow({required this.expenses, required this.wide});
+
+  final List<Transaction> expenses;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final main =
+        ref.watch(profileProvider).value?.defaultCurrency ?? Currency.hnl;
+    final totals = summarize(expenses);
+    final total = (totals[main] ?? CurrencyTotals.zero(main)).expense;
+    final inInstallments = expenses.where((t) => t.installments != null).length;
+    final leftOut = [
+      for (final e in totals.entries)
+        if (e.key != main) moneyText(context, e.value.expense),
+      if (inInstallments > 0)
+        inInstallments == 1
+            ? '1 compra a cuotas'
+            : '$inInstallments compras a cuotas',
+    ];
+    final theme = Theme.of(context).textTheme;
+    final amount = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Text(
+        moneyText(context, total),
+        style: sora(16, FontWeight.w600).copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+    return MergeSemantics(
+      child: Container(
+        key: const Key('movements.total'),
+        margin: const EdgeInsets.only(top: 4),
+        padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 0, vertical: 16),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: OrdoColors.textMuted)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Total gastado', style: theme.titleSmall),
+                  if (leftOut.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Sin incluir ${leftOut.join(' ni ')}',
+                      style: theme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (wide) ...[
+              SizedBox(width: _amountWidth, child: amount),
+              const SizedBox(width: _actionsWidth),
+            ] else
+              RowEnd(child: amount),
+          ],
+        ),
+      ),
     );
   }
 }
