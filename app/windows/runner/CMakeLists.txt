@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "app_updates.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "toast_alerts.cpp"
@@ -35,9 +36,21 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "propsys.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "windowsapp.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Opens the newest installed version (see launcher.cpp). It has to start on
+# any PC, so it carries the C++ runtime inside.
+add_executable(ordo_launcher WIN32 "launcher.cpp" "Runner.rc"
+  "runner.exe.manifest")
+apply_standard_settings(ordo_launcher)
+target_compile_definitions(ordo_launcher PRIVATE "NOMINMAX")
+set_property(TARGET ordo_launcher PROPERTY MSVC_RUNTIME_LIBRARY
+  "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# Next to the app's folder, not in it: only the installer carries it.
+set_target_properties(ordo_launcher PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/launcher")

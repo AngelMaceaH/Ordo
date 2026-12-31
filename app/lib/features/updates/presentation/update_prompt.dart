@@ -98,6 +98,7 @@ class UpdateDialog extends ConsumerWidget {
     final small = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: OrdoColors.textMuted);
+    final restarts = ref.watch(updateInstallerProvider)?.restarts ?? false;
     final megas = (release.sizeBytes / (1024 * 1024)).ceil();
     final downloading = status.step == UpdateStep.downloading;
     return PopScope(
@@ -126,6 +127,8 @@ class UpdateDialog extends ConsumerWidget {
               Text(
                 downloading
                     ? 'Descargando… ${(status.progress * 100).floor()} %'
+                    : restarts
+                    ? 'Instalando… Ordo se reiniciará en un momento.'
                     : 'Instalando… Si Android te pide permiso o analizar la '
                           'app, acéptalo.',
                 style: small,
@@ -138,8 +141,9 @@ class UpdateDialog extends ConsumerWidget {
               )
             else
               Text(
-                'Ordo se cierra al terminar; ábrelo de nuevo. Tus datos y '
-                'ajustes se conservan.',
+                '${restarts ? 'Ordo se reinicia al terminar.' : 'Ordo se '
+                          'cierra al terminar; ábrelo de nuevo.'} '
+                'Tus datos y ajustes se conservan.',
                 style: small,
               ),
           ],
@@ -152,7 +156,7 @@ class UpdateDialog extends ConsumerWidget {
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('Más tarde'),
                 ),
-                // Android's own window may be left without an answer: only
+                // The system's own window may be left without an answer: only
                 // "later" stays then.
                 if (!status.busy)
                   FilledButton(

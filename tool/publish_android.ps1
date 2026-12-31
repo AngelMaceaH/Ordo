@@ -18,33 +18,13 @@ $ErrorActionPreference = 'Stop'
 
 # Phones only take updates signed with the key of the installed app.
 $signer = 'c2ef8b96797df24a4c23bc39dff5951c8de49fb0e0d62563cc888bbed38b4d44'
-$captureInbox = 'ordo.aapp@gmail.com'
 $maxBytes = 50MB
 $keep = 3
 
 $repo = Split-Path $PSScriptRoot
 $app = "$repo/app"
 
-# Runs a program and stops when it fails. Its output is returned.
-function Invoke-Tool([string]$Name, [string[]]$Arguments) {
-    $output = & $Name @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Name $($Arguments[0..1] -join ' ') failed ($LASTEXITCODE)." }
-    $output
-}
-
-function Invoke-Sql([string]$Sql, [switch]$Write) {
-    # From a file: accents and quotes arrive as they are.
-    $file = New-TemporaryFile
-    try {
-        Set-Content $file $Sql -Encoding utf8NoBOM
-        $mode = $Write ? '--yes' : '--read-only'
-        $json = Invoke-Tool npx @('supabase', 'db', 'query', '--remote', $mode, '--output-format', 'json', '--file', "$file")
-        $text = $json -join "`n"
-        $start = $text.IndexOf('{')
-        if ($start -lt 0) { throw 'The database gave no answer.' }
-        , @(($text.Substring($start) | ConvertFrom-Json).rows)
-    } finally { Remove-Item $file }
-}
+. "$PSScriptRoot/release.ps1"
 
 Push-Location $repo
 try {
@@ -63,21 +43,15 @@ try {
     $base = (Select-String -Path "$app/pubspec.yaml" -Pattern '^version:\s*(\d+\.\d+)\.').Matches[0].Groups[1].Value
     $name = "$base.$code"
 
-    $ref = (Get-Content "$repo/supabase/.temp/project-ref" -Raw).Trim()
-    $keys = (Invoke-Tool npx @('supabase', 'projects', 'api-keys', '--output-format', 'json')) -join "`n" | ConvertFrom-Json
-    $key = @($keys.keys | Where-Object type -EQ 'publishable')[0].api_key
-    if ($key -notlike 'sb_publishable_*') { throw 'No publishable key found.' }
+    $defines = Get-DartDefines $repo
 
     Write-Host "Building Ordo $name..."
     Push-Location $app
     try {
         # Only 64-bit phones: with every architecture it goes over $maxBytes.
-        Invoke-Tool flutter @(
-            'build', 'apk', '--release', '--target-platform', 'android-arm64', "--build-number=$code", "--build-name=$name",
-            "--dart-define=SUPABASE_URL=https://$ref.supabase.co",
-            "--dart-define=SUPABASE_PUBLISHABLE_KEY=$key",
-            "--dart-define=CAPTURE_INBOX_ADDRESS=$captureInbox"
-        ) | Out-Host
+        Invoke-Tool flutter (@(
+            'build', 'apk', '--release', '--target-platform', 'android-arm64', "--build-number=$code", "--build-name=$name"
+        ) + $defines) | Out-Host
     } finally { Pop-Location }
 
     $apk = "$app/build/app/outputs/flutter-apk/app-release.apk"

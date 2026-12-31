@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "app_updates.h"
 #include "resource.h"
 
 namespace {
@@ -29,6 +30,9 @@ constexpr wchar_t kShowMessage[] = L"Ordo.Show";
 
 // Empty when the path does not fit.
 std::wstring StartCommand() {
+  // Each update has its own folder; the launcher stays.
+  const std::wstring launcher = LauncherPath();
+  if (!launcher.empty()) return L"\"" + launcher + L"\" --background";
   wchar_t exe[MAX_PATH];
   const DWORD length = ::GetModuleFileNameW(nullptr, exe, MAX_PATH);
   if (length == 0 || length == MAX_PATH) return L"";
@@ -173,9 +177,10 @@ void WindowPresence::ShowMenu() {
                                        cursor.x, cursor.y, 0, window_, nullptr);
   ::DestroyMenu(menu);
   if (choice == kMenuOpen) BringToFront(window_);
-  // Posted: destroying the window destroys this object.
-  if (choice == kMenuExit) {
-    keep_open_ = false;
-    ::PostMessageW(window_, WM_CLOSE, 0, 0);
-  }
+  if (choice == kMenuExit) Quit();
+}
+
+void WindowPresence::Quit() {
+  keep_open_ = false;
+  ::PostMessageW(window_, WM_CLOSE, 0, 0);
 }
