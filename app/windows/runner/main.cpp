@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+#include "app_updates.h"
+#include "exit_codes.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -33,8 +35,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // With the window closed Ordo is still running: opening it again shows that
   // one instead of a second app over the same data. Released on exit.
-  ::CreateMutexW(nullptr, FALSE, kInstanceName);
-  if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+  HANDLE instance_mutex = ::CreateMutexW(nullptr, FALSE, kInstanceName);
+  bool running = ::GetLastError() == ERROR_ALREADY_EXISTS;
+  if (std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                kAfterUpdateArgument) != command_line_arguments.end()) {
+    // The version that installed this one is closing.
+    for (int tries = 0; running && tries < 200; ++tries) {
+      if (instance_mutex) ::CloseHandle(instance_mutex);
+      ::Sleep(100);
+      instance_mutex = ::CreateMutexW(nullptr, FALSE, kInstanceName);
+      running = ::GetLastError() == ERROR_ALREADY_EXISTS;
+    }
+  }
+  if (running) {
     if (!background) {
       ::AllowSetForegroundWindow(ASFW_ANY);
       ::PostMessageW(HWND_BROADCAST, ShowInstanceMessage(), 0, 0);
@@ -54,7 +67,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"Ordo", origin, size)) {
-    return EXIT_FAILURE;
+    return kNotStartedExitCode;
   }
   window.SetQuitOnClose(true);
 

@@ -17,6 +17,10 @@ AppRelease newRelease({int code = 2, String notes = 'Más rápido.'}) =>
 final class FakeInstaller implements UpdateInstaller {
   FakeInstaller([this.outcome = InstallOutcome.cancelled]);
 
+  /// As on Windows.
+  @override
+  bool restarts = false;
+
   InstallOutcome outcome;
 
   /// Digests of what it was asked to install.

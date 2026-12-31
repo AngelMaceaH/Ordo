@@ -30,6 +30,9 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), GetHandle());
   presence_ = std::make_unique<WindowPresence>(
       flutter_controller_->engine()->messenger(), GetHandle(), background_);
+  updates_ = std::make_unique<AppUpdates>(
+      flutter_controller_->engine()->messenger(), GetHandle(),
+      [this] { presence_->Quit(); });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -45,6 +48,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  updates_ = nullptr;
   toast_alerts_ = nullptr;
   presence_ = nullptr;
   if (flutter_controller_) {

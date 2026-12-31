@@ -16,10 +16,10 @@ abstract interface class ReleaseSource {
 enum InstallOutcome {
   installed,
 
-  /// The user said no to Android.
+  /// The user said no to the system.
   cancelled,
 
-  /// Stopped by the phone's protection.
+  /// Stopped by the device's protection.
   blocked,
   noSpace,
 
@@ -30,6 +30,9 @@ enum InstallOutcome {
 
 /// Installs a new version over this one.
 abstract interface class UpdateInstaller {
+  /// Whether Ordo opens again by itself in the new version.
+  bool get restarts;
+
   Future<InstalledVersion> installed();
 
   /// Checks the file against [sha256] and installs it. When it works the app

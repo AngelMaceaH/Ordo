@@ -9,6 +9,9 @@ final class ChannelUpdateInstaller implements UpdateInstaller {
   static const _channel = MethodChannel('ordo/updates');
 
   @override
+  bool get restarts => false;
+
+  @override
   Future<InstalledVersion> installed() async {
     final m = (await _channel.invokeMapMethod<String, Object?>('installed'))!;
     return (code: m['code']! as int, name: m['name']! as String);

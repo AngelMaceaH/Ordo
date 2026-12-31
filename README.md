@@ -39,16 +39,15 @@ Copia `app/env/example.json` a `app/env/local.json` y rellena las claves que mue
 
 ## Instalar una versión
 
-Las builds de release necesitan las mismas claves que `flutter run`: `--dart-define-from-file=env/local.json` o las `--dart-define` sueltas (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `CAPTURE_INBOX_ADDRESS`). Sin ellas la app instalada no se conecta.
+Los scripts ponen solos las claves públicas de la app, con la sesión de la CLI de Supabase. Una build de release hecha a mano necesita las mismas que `flutter run`.
 
 **Windows**
 
 ```powershell
-cd app
-flutter build windows --release --dart-define-from-file=env/local.json
+./tool/publish_windows.ps1 -Notes 'Lo nuevo de esta versión.'
 ```
 
-La app queda en `app/build/windows/x64/runner/Release/`. Copia esa carpeta completa (por ejemplo a `%LOCALAPPDATA%\Programs\Ordo`) y crea un acceso directo a `ordo.exe`. El `.exe` necesita los `.dll` y la carpeta `data` que están a su lado.
+Compila la app y la publica; las PC que ya la tienen ofrecen actualizarse. La primera vez se instala a mano: se descomprime el ZIP que queda en `app/build/windows` y se abre `Instalar Ordo`. Los detalles están en [docs/windows-updates.md](docs/windows-updates.md).
 
 **Android**
 

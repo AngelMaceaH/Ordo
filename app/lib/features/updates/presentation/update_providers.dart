@@ -5,21 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ordo/features/auth/presentation/session_providers.dart';
 import 'package:ordo/features/updates/data/channel_update_installer.dart';
 import 'package:ordo/features/updates/data/supabase_release_source.dart';
+import 'package:ordo/features/updates/data/windows_update_installer.dart';
 import 'package:ordo/features/updates/domain/app_release.dart';
 import 'package:ordo/features/updates/domain/update_ports.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Null where the app does not update itself: off Android, and while
-/// developing, when any published version would look newer.
-final updateInstallerProvider = Provider<UpdateInstaller?>(
-  (ref) =>
-      kReleaseMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-      ? const ChannelUpdateInstaller()
-      : null,
-);
+/// Null where the app does not update itself: on other systems, on Windows
+/// when it was not installed with its ZIP, and while developing, when any
+/// published version would look newer.
+final updateInstallerProvider = Provider<UpdateInstaller?>((ref) {
+  if (!kReleaseMode || kIsWeb) return null;
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => const ChannelUpdateInstaller(),
+    TargetPlatform.windows => WindowsUpdateInstaller.ofThisApp(),
+    _ => null,
+  };
+});
 
 final releaseSourceProvider = Provider<ReleaseSource>(
-  (ref) => SupabaseReleaseSource(ref.watch(supabaseClientProvider)),
+  (ref) => defaultTargetPlatform == TargetPlatform.windows
+      ? SupabaseReleaseSource.windows(ref.watch(supabaseClientProvider))
+      : SupabaseReleaseSource.android(ref.watch(supabaseClientProvider)),
 );
 
 enum UpdateStep { idle, downloading, installing }
@@ -78,7 +84,7 @@ class UpdateController extends Notifier<UpdateStatus> {
 
   DateTime? _checkedAt;
 
-  /// Changes when the user stops waiting for Android, whose answer to that
+  /// Changes when the user stops waiting for the system, whose answer to that
   /// attempt no longer counts.
   int _attempt = 0;
 
@@ -118,7 +124,7 @@ class UpdateController extends Notifier<UpdateStatus> {
     }
   }
 
-  /// Downloads and installs the new version. Android closes the app when it
+  /// Downloads and installs the new version. The app is closed when it
   /// works, so coming back from here usually means it did not.
   Future<void> update() async {
     final installer = ref.read(updateInstallerProvider);
@@ -159,7 +165,12 @@ class UpdateController extends Notifier<UpdateStatus> {
       // Told below, like any other failure.
     }
     if (!ref.mounted || attempt != _attempt) return;
-    state = state._at(UpdateStep.idle, problem: _problem(outcome));
+    state = state._at(
+      UpdateStep.idle,
+      problem: installer.restarts
+          ? _windowsProblem(outcome)
+          : _androidProblem(outcome),
+    );
   }
 
   /// Not now: it is offered again after [laterFor].
@@ -194,7 +205,7 @@ class UpdateController extends Notifier<UpdateStatus> {
     }
   }
 
-  static String? _problem(InstallOutcome outcome) => switch (outcome) {
+  static String? _androidProblem(InstallOutcome outcome) => switch (outcome) {
     InstallOutcome.installed || InstallOutcome.cancelled => null,
     InstallOutcome.blocked =>
       'Tu teléfono bloqueó la instalación (Play Protect o el Bloqueador '
@@ -205,5 +216,17 @@ class UpdateController extends Notifier<UpdateStatus> {
       'La descarga llegó dañada y no se instaló. Intenta otra vez.',
     InstallOutcome.failed =>
       'Android no pudo instalarla. Tu versión actual sigue funcionando.',
+  };
+
+  static String? _windowsProblem(InstallOutcome outcome) => switch (outcome) {
+    InstallOutcome.cancelled => null,
+    // It should have closed by now.
+    InstallOutcome.installed =>
+      'Ya está instalada. Cierra Ordo y ábrelo de nuevo para usarla.',
+    InstallOutcome.damaged =>
+      'La descarga llegó dañada y no se instaló. Intenta otra vez.',
+    InstallOutcome.blocked || InstallOutcome.noSpace || InstallOutcome.failed =>
+      'No se pudo instalar. Revisa que haya espacio en el disco e intenta '
+          'otra vez. Tu versión actual sigue funcionando.',
   };
 }

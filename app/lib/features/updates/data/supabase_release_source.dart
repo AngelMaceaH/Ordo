@@ -6,11 +6,21 @@ import 'package:ordo/features/updates/domain/update_ports.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Table `app_releases` and the private bucket `app-releases`.
+/// The versions for one platform. Each has its own table, so that no app is
+/// offered a file of the other; the files share the private bucket
+/// `app-releases`.
 final class SupabaseReleaseSource implements ReleaseSource {
-  const SupabaseReleaseSource(this._client);
+  const SupabaseReleaseSource.android(this._client)
+    : _table = 'app_releases',
+      _file = 'ordo-update.apk';
+
+  const SupabaseReleaseSource.windows(this._client)
+    : _table = 'windows_releases',
+      _file = 'ordo-update.zip';
 
   final SupabaseClient _client;
+  final String _table;
+  final String _file;
 
   static const _timeout = Duration(seconds: 20);
 
@@ -20,7 +30,7 @@ final class SupabaseReleaseSource implements ReleaseSource {
   @override
   Future<AppRelease?> latest() async {
     final row = await _client
-        .from('app_releases')
+        .from(_table)
         .select('version_code, version_name, path, size_bytes, sha256, notes')
         .order('version_code', ascending: false)
         .limit(1)
@@ -47,7 +57,7 @@ final class SupabaseReleaseSource implements ReleaseSource {
         .createSignedUrl(release.path, _linkSeconds)
         .timeout(_timeout);
     final folder = await getTemporaryDirectory();
-    final file = File('${folder.path}/ordo-update.apk');
+    final file = File('${folder.path}/$_file');
     await downloadFile(
       Uri.parse(url),
       file,

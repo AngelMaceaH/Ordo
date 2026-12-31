@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "app_updates.h"
 #include "toast_alerts.h"
 #include "win32_window.h"
 #include "window_presence.h"
@@ -37,6 +38,9 @@ class FlutterWindow : public Win32Window {
 
   // Tray icon and start with Windows.
   std::unique_ptr<WindowPresence> presence_;
+
+  // Restarts in a new version. After presence_, which it uses to close.
+  std::unique_ptr<AppUpdates> updates_;
 
   const bool background_;
 };

@@ -32,6 +32,10 @@ class WindowPresence {
   std::optional<LRESULT> HandleMessage(UINT message, WPARAM wparam,
                                        LPARAM lparam);
 
+  // Closes Ordo, also when it would stay next to the clock. Posted:
+  // destroying the window destroys this object.
+  void Quit();
+
  private:
   void SetKeepOpen(bool keep_open);
   void AddIcon();

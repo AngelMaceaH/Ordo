@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 
-/// The version of Ordo on this phone.
+/// The version of Ordo on this device.
 typedef InstalledVersion = ({int code, String name});
 
 /// A published version of the app.

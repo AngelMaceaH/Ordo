@@ -121,6 +121,22 @@ void main() {
     expect(find.textContaining('No se pudo descargar'), findsOneWidget);
   });
 
+  testWidgets('on Windows it restarts by itself', (tester) async {
+    installer
+      ..restarts = true
+      ..waiting = Completer();
+    await open(tester);
+    await wait(tester);
+    expect(find.textContaining('Ordo se reinicia al terminar'), findsOneWidget);
+    await tester.tap(_key('update.install'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('se reiniciará en un momento'), findsOneWidget);
+    installer.waiting!.complete(InstallOutcome.failed);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No se pudo instalar'), findsOneWidget);
+    expect(find.textContaining('Android'), findsNothing);
+  });
+
   testWidgets('"later" lasts a day, for that version only', (tester) async {
     final container = await open(tester);
     await wait(tester);
